@@ -8,7 +8,8 @@ const text = (page, sceneKey, name) =>
   page.evaluate(([k, n]) => window.__GAME__.scene.getScene(k)[n].text, [sceneKey, name]);
 const day = (page, sceneKey) => page.evaluate((k) => window.__GAME__.scene.getScene(k).day, sceneKey);
 /** How far the course ground has scrolled. */
-const scrolled = (page) => page.evaluate(() => window.__GAME__.scene.getScene('Course').grass.tilePositionY);
+const scrolled = (page) =>
+  page.evaluate(() => window.__GAME__.scene.getScene('Course').view.ground.grass.tilePositionY);
 
 test('boots through Preload to Title', async ({ page }) => {
   const problems = await openGame(page);

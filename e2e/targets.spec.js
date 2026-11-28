@@ -39,14 +39,15 @@ test('an arrow landing on a target scores, leaves a hit mark and pops up its poi
   await page.waitForFunction(targetNearby);
   const key = await shootNextTarget(page);
   await page.waitForFunction(() => window.__GAME__.scene.getScene('Course').engine.score > 0);
+  // The popup itself lasts 600 ms of game time, which a slow frame can skip, so read the last one made.
   const hit = await page.evaluate(() => {
     const scene = window.__GAME__.scene.getScene('Course');
     return {
       score: scene.engine.score,
       targetsHit: scene.engine.targetsHit,
-      hitMarks: scene.hitMarks.length,
-      stuckMarks: scene.marks.length,
-      popup: scene.popups[0]?.text.text,
+      hitMarks: scene.view.arrows.hitMarks.length,
+      stuckMarks: scene.view.arrows.marks.length,
+      popup: scene.view.popups.last,
     };
   });
   // 2 px from the center is ring 9 on either butt, at Trot.
@@ -54,7 +55,7 @@ test('an arrow landing on a target scores, leaves a hit mark and pops up its poi
 
   await waitFrames(page, 2);
   const shown = await page.evaluate(() => ({
-    markShown: window.__GAME__.scene.getScene('Course').hitMarkImages[0].visible,
+    markShown: window.__GAME__.scene.getScene('Course').view.arrows.hitMarkImages[0].visible,
     scoreText: window.__GAME__.scene.getScene('UI').scoreText.text,
   }));
   expect(shown).toEqual({ markShown: true, scoreText: 'SCORE 9' });

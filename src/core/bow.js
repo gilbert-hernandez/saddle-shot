@@ -80,6 +80,30 @@ export function wobbleAmount(draw) {
 }
 
 /**
+ * Where a release with these values would land before any wobble, and the wobble for the draw (px).
+ * buildArrow starts from this spot, so a clean release lands exactly here.
+ * @param {{side: Side, x: number, y: number, speed: number, draw: number}} shot
+ *   x and y: the rider's position; speed: its forward speed (sub-px per tick)
+ * @returns {{x: number, y: number, flight: number, range: number, wobble: number}}
+ */
+export function aimFor({ side, x, y, speed, draw }) {
+  const range = drawRange(draw);
+  const flight = Math.max(1, ceilDiv(range, RULES.bow.arrowSpeed));
+  return { x: x + side * range, y: y + speed * flight, flight, range, wobble: wobbleAmount(draw) };
+}
+
+/**
+ * The aim of the draw in progress, from the rider's current position and speed, or null when the
+ * bow is idle or the rider is crashing. Reads the state only.
+ * @param {{bow: Bow, rider: import('./rider.js').Rider, world: {distance: number}}} state
+ */
+export function aimOf({ bow, rider, world }) {
+  if (bow.side === 0 || rider.crash > 0) return null;
+  const side = /** @type {Side} */ (bow.side);
+  return { side, ...aimFor({ side, x: rider.x, y: world.distance, speed: rider.speed, draw: bow.draw }) };
+}
+
+/**
  * The arrow fired by a release. Wobble shifts the landing spot sideways, then forward, by amounts
  * drawn from the run RNG; with no wobble nothing is drawn.
  * @param {{side: Side, x: number, y: number, speed: number, pace: import('./rider.js').Pace, draw: number, rng: number}} shot
@@ -87,21 +111,18 @@ export function wobbleAmount(draw) {
  * @returns {{arrow: Arrow, rng: number, range: number}}
  */
 export function buildArrow({ side, x, y, speed, pace, draw, rng }) {
-  const range = drawRange(draw);
-  let dx = 0;
-  let dy = 0;
-  const amp = wobbleAmount(draw) * SUB;
-  if (amp > 0) {
-    const a = nextInt(rng, 2 * amp + 1);
-    const b = nextInt(a.rng, 2 * amp + 1);
-    dx = a.value - amp;
-    dy = b.value - amp;
-    rng = b.rng;
+  const aim = aimFor({ side, x, y, speed, draw });
+  if (aim.wobble === 0) {
+    const arrow = { side, fromX: x, fromY: y, toX: aim.x, toY: aim.y, age: 0, flight: aim.flight, pace };
+    return { arrow, rng, range: aim.range };
   }
-  const toX = x + side * range + dx;
+  const amp = aim.wobble * SUB;
+  const a = nextInt(rng, 2 * amp + 1);
+  const b = nextInt(a.rng, 2 * amp + 1);
+  const toX = aim.x + a.value - amp;
   const flight = Math.max(1, ceilDiv(Math.abs(toX - x), RULES.bow.arrowSpeed));
-  const toY = y + speed * flight + dy;
-  return { arrow: { side, fromX: x, fromY: y, toX, toY, age: 0, flight, pace }, rng, range };
+  const toY = y + speed * flight + b.value - amp;
+  return { arrow: { side, fromX: x, fromY: y, toX, toY, age: 0, flight, pace }, rng: b.rng, range: aim.range };
 }
 
 /**

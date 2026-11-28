@@ -25,11 +25,15 @@ During a course, keys SHALL map to engine input bits by key position, from one c
 - **THEN** no draw starts, as the bow's rules say for both draw bits
 
 ### Requirement: Taps reach the engine
-A key pressed and released between two ticks SHALL still set its bit for the next tick. A key held down SHALL set its bit on every tick until released. Keyboard auto-repeat SHALL NOT count as new presses.
+A key pressed and released between two ticks SHALL still set its bit for the next tick. A key held down SHALL set its bit on every tick until released. A key pressed again while its bit was set on the previous tick SHALL have its bit left out for one tick, so the engine sees both presses. Keyboard auto-repeat SHALL NOT count as new presses.
 
 #### Scenario: Quick tap
 - **WHEN** W is pressed and released within a single frame at Trot
 - **THEN** the pace becomes Canter
+
+#### Scenario: Quick double tap
+- **WHEN** W is tapped twice in quick succession at Trot, the second tap arriving right after the tick that took the first
+- **THEN** the pace becomes Gallop
 
 #### Scenario: Auto-repeat
 - **WHEN** W is held long enough for the system to repeat it, at Trot

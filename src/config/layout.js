@@ -19,7 +19,12 @@ export const LAYOUT = {
     },
     courseIntro: { day: { x: 480, y: 220, size: 56 }, subtitle: { x: 480, y: 290, size: 18 } },
     // The playfield is centered; the HUD sits in the side panels either side of it.
-    course: { playfield: { x: 304, y: 0 }, rider: { bottom: 96 } },
+    // The rider's height on screen per pace, inside the bottom third (bottom <= 180): faster paces sit
+    // lower so more of the course ahead shows. The camera eases between them (SS-8).
+    course: {
+      playfield: { x: 304, y: 0 },
+      rider: { trot: { bottom: 168 }, canter: { bottom: 132 }, gallop: { bottom: 96 } },
+    },
     ui: {
       leftPanel: { x: 152, y: 270, width: 304, height: 540 },
       rightPanel: { x: 808, y: 270, width: 304, height: 540 },

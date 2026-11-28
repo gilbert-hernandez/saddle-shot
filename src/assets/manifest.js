@@ -97,6 +97,7 @@ export const MANIFEST = [
   image('ss_ui_side_panel.png', 304, 540, 'SS-27'),
   image('ss_ui_draw_frame.png', 64, 12, 'SS-27'),
   image('ss_ui_draw_fill.png', 60, 8, 'SS-27', { color: '#22c55e' }),
+  image('ss_ui_aim_marker.png', 16, 16, 'SS-27', { color: '#fde047' }),
   image('ss_ui_crowd_frame.png', 160, 16, 'SS-27'),
   image('ss_ui_crowd_fill.png', 156, 12, 'SS-27', { color: '#f59e0b' }),
   image('ss_ui_icon_arrow.png', 16, 16, 'SS-27'),

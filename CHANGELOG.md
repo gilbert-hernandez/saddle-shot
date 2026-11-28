@@ -4,6 +4,21 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.0.8] - 2026-11-28
+
+### Added
+
+- **Course view** (SS-8): the course is drawn in world space under a camera that follows the engine's distance. The rider sits in the lower third, lower at faster paces (Trot, Canter, Gallop) so more of the course ahead shows, and the camera eases between those heights. A jump lifts the rider, not the camera. The drawing lives in small pieces under `src/view/` that only read the engine.
+- **Aim marker:** while drawing, a marker shows where a release now would land, forward drift included. A ring around it shows how far the wobble may move the shot. It comes from the engine's own release math (`aimOf`), so a clean release lands exactly where the marker says, one tick of riding aside. New asset `ui_aim_marker` (SS-27).
+- **Rider animation from state:** each pace plays its own strip at its own speed, and the rider shows the jump strip in the air, the draw strip while drawing, the shoot strip just after a release, and the crash strip in a crash.
+- **Keyboard input layer** (`src/input/`): keys map to engine input by key position from `src/config/controls.js`. A tap shorter than a tick still counts, and a quick second press waits a tick so the engine sees both. Every held key is let go when Pause opens or the window loses focus. Arrow keys and Space don't scroll the page.
+- A browser smoke test for the view (`e2e/course-view.spec.js`), and unit tests for the key layer, the camera maths and the aim prediction.
+
+### Changed
+
+- **Draw keys are J (left) and K (right).** The temporary Q and E keys from SS-6 are gone.
+- `CourseScene` is now just the loop: input, fixed step, events to the view. The drawing-only numbers moved to `src/config/view.js`, and `layout.course.rider` now has one height per pace. Engine and course fingerprints are unchanged, and `rulesVersion` stays 1.
+
 ## [0.0.7] - 2026-11-28
 
 ### Added

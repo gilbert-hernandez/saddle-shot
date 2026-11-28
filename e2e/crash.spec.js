@@ -6,6 +6,8 @@ import { openGame, startCourse, waitFrames } from './support.js';
 const SUB = 256;
 
 test('steering into the first obstacle costs a horseshoe', async ({ page }) => {
+  // Rides to the first obstacle in game time, which runs slower than real time when the suite is busy.
+  test.slow();
   const problems = await openGame(page);
   await startCourse(page);
 

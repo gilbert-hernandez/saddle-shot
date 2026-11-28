@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RULES, SUB } from '../../src/config/rules.js';
-import { MAX_DRAW, arrowPosition, buildArrow, drawRange, wobbleAmount } from '../../src/core/bow.js';
-import { INPUT, createState, step } from '../../src/core/engine.js';
+import { MAX_DRAW, aimFor, aimOf, arrowPosition, buildArrow, drawRange, wobbleAmount } from '../../src/core/bow.js';
+import { INPUT, createState, fingerprint, step } from '../../src/core/engine.js';
 import { fixtureCourse, numbersIn, run } from './helpers.js';
 
 const { minDrawTicks, fullDrawTicks, minRange, maxRange, arrowSpeed, wobble } = RULES.bow;
@@ -412,5 +412,89 @@ describe('bow during crashes and after the run', () => {
     expect(ofType(events, 'drawStarted')).toEqual([]);
     expect(ofType(events, 'dryDraw')).toEqual([]);
     expect(state.arrows).toEqual([]);
+  });
+});
+
+describe('aim prediction', () => {
+  it('matches a clean release exactly, at any pace and draw up to full', () => {
+    for (const speed of RULES.paceSpeeds) {
+      for (const draw of [minDrawTicks, (minDrawTicks + fullDrawTicks) >> 1, fullDrawTicks]) {
+        for (const side of /** @type {(-1 | 1)[]} */ ([-1, 1])) {
+          const aim = aimFor({ side, x: X, y: Y, speed, draw });
+          const { arrow } = shoot({ side, speed, draw });
+          expect([arrow.toX, arrow.toY, arrow.flight]).toEqual([aim.x, aim.y, aim.flight]);
+          expect(aim.wobble).toBe(0);
+        }
+      }
+    }
+  });
+
+  it('matches the release in the engine, from the state the release tick leaves', () => {
+    for (const spurs of [0, 2]) {
+      for (const draw of [minDrawTicks, 20, fullDrawTicks]) {
+        const before = play([
+          [SPUR, 1],
+          [0, 1],
+          [SPUR, spurs > 1 ? 1 : 0],
+          [0, 60],
+          [DR, draw],
+        ]).state;
+        const out = step(before, 0, { objects: [] });
+        const [arrow] = out.state.arrows;
+        // The bow runs last in the step, so the rider and world it fired from are the new state's.
+        const aim = aimFor({
+          side: 1,
+          x: out.state.rider.x,
+          y: out.state.world.distance,
+          speed: out.state.rider.speed,
+          draw: before.bow.draw,
+        });
+        expect([arrow.toX, arrow.toY]).toEqual([aim.x, aim.y]);
+      }
+    }
+  });
+
+  it('reports the wobble past full draw, and every landing stays within it', () => {
+    const draw = MAX_DRAW;
+    const aim = aimFor({ side: 1, x: X, y: Y, speed: GALLOP, draw });
+    expect(aim.wobble).toBe(wobbleAmount(draw));
+    expect(aim.wobble).toBeGreaterThan(0);
+    const amp = aim.wobble * SUB;
+    let moved = 0;
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const { arrow } = shoot({ speed: GALLOP, draw, rng: (seed * 2654435761) >>> 0 });
+      expect(Math.abs(arrow.toX - aim.x)).toBeLessThanOrEqual(amp);
+      // Forward: the wobble shift plus the flight change from the sideways shift.
+      const extraFlight = arrow.flight - aim.flight;
+      expect(Math.abs(arrow.toY - GALLOP * extraFlight - aim.y)).toBeLessThanOrEqual(amp);
+      if (arrow.toX !== aim.x || arrow.toY !== aim.y) moved += 1;
+    }
+    expect(moved).toBeGreaterThan(0);
+  });
+
+  it('is null when the bow is idle or the rider is crashing', () => {
+    const idle = createState(1);
+    expect(aimOf(idle)).toBeNull();
+    const drawing = play([[DR, 10]]).state;
+    expect(aimOf(drawing)).toEqual(expect.objectContaining({ side: 1, wobble: 0 }));
+    expect(aimOf({ ...drawing, rider: { ...drawing.rider, crash: 5 } })).toBeNull();
+  });
+
+  it('leaves the run alone', () => {
+    const script = /** @type {[number, number][]} */ ([
+      [DR, 50],
+      [0, 30],
+      [DL, 70],
+      [0, 40],
+    ]);
+    const plain = play(script).state;
+    let state = createState(1);
+    for (const [mask, ticks] of script) {
+      for (let i = 0; i < ticks; i += 1) {
+        aimOf(state);
+        state = step(state, mask, { objects: [] }).state;
+      }
+    }
+    expect(fingerprint(state)).toBe(fingerprint(plain));
   });
 });

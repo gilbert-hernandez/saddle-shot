@@ -57,9 +57,11 @@ GitHub Actions runs check, build and e2e on every push and pull request; a faile
 
 ```
 src/main.js                Phaser.Game config (960×540, FIT, pixelArt, no physics)
-src/config/                tunables: rules (engine), display, course playfield, flow, layout (landscape + portrait)
+src/config/                tunables: rules (engine), display, course playfield, flow, layout, controls, view (drawing only)
 src/core/                  the pure engine: rng, input, rider, world, engine (no Phaser)
 src/util/fixedStep.js      frame time → whole 60 Hz engine ticks
+src/input/                 keys → one engine input mask per tick (keyboard.js), and the Phaser glue (bindKeyboard.js)
+src/view/                  the course view: camera maths, ground, objects, rider, arrows and marks, aim, popups
 src/layout/layout.js       the active layout (landscape until SS-16)
 src/assets/manifest.js     every graphic, plus validate()
 src/assets/placeholders.js generated stand-ins for missing art
@@ -72,6 +74,30 @@ ASSETS.md                  the art spec
 PLAN.md                    the overall plan
 openspec/                  specs and changes
 ```
+
+## Controls
+
+| Action            | Keys     |
+| ----------------- | -------- |
+| Steer             | A/D, ←/→ |
+| Spur / rein       | W/↑, S/↓ |
+| Draw left (hold)  | J        |
+| Draw right (hold) | K        |
+| Jump              | Space    |
+| Pause             | Esc      |
+
+Keys are matched by position (`KeyboardEvent.code`), from the table in `src/config/controls.js`. `src/input/keyboard.js` turns them into one engine input mask per tick: a tap shorter than a tick still counts, a press that would run into the previous tick's (a quick double tap) waits one tick so the engine sees both, auto-repeat doesn't, and two keys for one action act as one. Every held key is let go when Pause opens or the window loses focus or is hidden, so nothing sticks; a key still down afterwards acts only once pressed again (a draw held through a focus loss is released and fires if it was long enough). Arrow keys and Space don't scroll the page. The temporary Q/E draw keys from SS-6 are gone.
+
+## Course view
+
+The Course scene runs the engine and hands its state and each tick's events to the pieces in `src/view/`. The pieces only read; nothing they do changes a run.
+
+- **World space and camera:** everything on the course sits at `x = playfield left + x / SUB`, `y = −y / SUB` (riding forward moves up the screen). The main camera scrolls in whole pixels so the rider sits at its pace's height: `layout.course.rider.{trot,canter,gallop}.bottom`, all in the bottom third, lower at faster paces to show more ahead. It eases between them (`VIEW.camera.easeMs`) and ignores the jump height. The ground strips are fixed to the screen and scroll their texture with the camera, so tile rows line up with course rows.
+- **Rider:** shows the crash strip, else the draw strip (frame from draw strength), else the shoot strip for `VIEW.rider.shootMs` after a release, else the jump strip in the air, else its pace's strip at `VIEW.rider.frameRate[pace]`. It grows a little in the air and blinks while invulnerable.
+- **Aim:** while drawing, the meter above the rider fills and shakes with wobble. The `ui_aim_marker` sits where a release now would land (`aimOf`, the engine's own release math), kept on the playfield and dimmed when the shot would land off it, with a ring the size of the wobble.
+- **Arrows and marks:** arrows fly with a small drawn arc; each landing leaves a stuck arrow, or a hit mark on a target, kept up to `VIEW.marks`. Hits float their points; missed targets dim; collected bundles vanish.
+- **Order:** ground, objects, marks, rider, arrows, aim, popups (`VIEW.depth`). Objects outside the view (plus `VIEW.cullMargin`) are hidden.
+- **Dev hooks:** `scene.view` holds the pieces (for example `view.aim.last` is the last aim drawn), read by the browser tests through `window.__GAME__`.
 
 ## Engine
 
@@ -159,6 +185,7 @@ The bow is engine rules too (`src/core/bow.js`); every number is in `src/config/
 - **Range:** the arrow flies sideways from the rider, from `bow.minRange` px at the minimum draw to `bow.maxRange` px at full draw (`bow.fullDrawTicks`), linearly. A long shot from the middle of the trail can fly off the playfield.
 - **Leading:** an arrow keeps the rider's forward speed at release and flies sideways at a fixed speed, so it lands ahead of where it was fired by speed × flight time. Lead targets, more at a gallop. Pace changes after release don't move it.
 - **Wobble:** holding past full draw makes the aim wobble, growing to `bow.wobble.max` px. At release the landing spot is shifted sideways and forward by amounts drawn from the **run's seeded RNG**, so replays match. A clean release draws nothing from it. Any new use of the run RNG must come after the bow in the step, or recorded runs change.
+- **Aim prediction:** `aimFor` gives where a release would land before wobble, and the wobble in px; `aimOf(state)` does it for the draw in progress (null when idle or crashing). `buildArrow` starts from the same spot, so a clean release lands exactly there. The course view's aim marker draws it. Reading it never changes the run.
 - **Reload:** `bow.reloadTicks` after each shot. Holding a draw bit through the reload starts the next draw as soon as it ends; after a crash or an empty quiver, press again.
 - **Quiver:** 12 arrows, never more. With none left, a press reports `dryDraw`. Riding over an arrow bundle adds `pickups.arrowBundle.arrows`, capped at 12. Each bundle is collected once per run (by its tile, in the state's `picked`), even if a crash puts the rider back before it; with a full quiver it's left for later.
 - **Landing:** only the landing spot counts; arrows pass over everything in flight. `arrowLanded` gives the spot in course coordinates and `offField`. A landing on a target scores (see Targets); penalty objects are checked in SS-10.

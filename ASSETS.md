@@ -103,6 +103,7 @@ Sizes are per frame (W×H). The playfield is 352 px wide (11 tiles: a 3-tile tra
 | SS-27  | `ss_ui_side_panel.png`       | 304×540 | 1      | Landscape HUD panel background, left and right of the course (opaque) |
 | SS-27  | `ss_ui_draw_frame.png`       | 64×12   | 1      | Draw-strength meter frame                                             |
 | SS-27  | `ss_ui_draw_fill.png`        | 60×8    | 1      | Draw-strength meter fill; cropped from the left in game               |
+| SS-27  | `ss_ui_aim_marker.png`       | 16×16   | 1      | Aim marker on the ground where a release would land; centered, small  |
 | SS-27  | `ss_ui_crowd_frame.png`      | 160×16  | 1      | Crowd meter frame                                                     |
 | SS-27  | `ss_ui_crowd_fill.png`       | 156×12  | 1      | Crowd meter fill; cropped from the left in game                       |
 | SS-27  | `ss_ui_icon_arrow.png`       | 16×16   | 1      | One arrow in the quiver count                                         |

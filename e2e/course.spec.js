@@ -14,7 +14,7 @@ test('Day 1 draws the built course, and its obstacles scroll into view', async (
     return {
       equal: JSON.stringify(scene.course) === JSON.stringify(expected),
       day: scene.course.day,
-      images: scene.objects.length,
+      images: scene.view.objects.items.length,
       objects: expected.objects.length,
     };
   });
@@ -25,7 +25,9 @@ test('Day 1 draws the built course, and its obstacles scroll into view', async (
   await page.keyboard.press('w');
   await page.waitForFunction(() => {
     const scene = window.__GAME__.scene.getScene('Course');
-    return scene.objects.some(({ image }, i) => scene.course.objects[i].category === 'obstacle' && image.visible);
+    return scene.view.objects.items.some(
+      ({ image }, i) => scene.course.objects[i].category === 'obstacle' && image.visible,
+    );
   });
   expect(problems).toEqual([]);
 });

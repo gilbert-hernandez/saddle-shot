@@ -43,7 +43,7 @@ test('the course scrolls on its own, and D steers right until the trail edge', a
 
   const sprite = await page.evaluate(() => {
     const course = window.__GAME__.scene.getScene('Course');
-    return course.rider.x - course.grass.x;
+    return course.view.rider.sprite.x - course.view.ground.grass.x;
   });
   expect(sprite).toBe(214);
   expect(problems).toEqual([]);

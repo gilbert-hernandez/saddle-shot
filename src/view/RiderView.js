@@ -1,0 +1,84 @@
+import { RULES, SUB, VIEW } from '../config/index.js';
+
+/** Animation key per strip, made once per game. */
+const STRIPS = [
+  ...RULES.paces.map((pace) => ({
+    key: `rider_${pace}`,
+    texture: `rider_archer_${pace}`,
+    frameRate: VIEW.rider.frameRate[pace],
+    repeat: -1,
+  })),
+  { key: 'rider_jump', texture: 'rider_archer_jump', frameRate: VIEW.rider.jumpFrameRate, repeat: 0 },
+  { key: 'rider_crash', texture: 'rider_archer_crash', frameRate: VIEW.rider.crashFrameRate, repeat: 0 },
+  ...['left', 'right'].map((side) => ({
+    key: `rider_shoot_${side}`,
+    texture: `rider_archer_shoot_${side}`,
+    frameRate: Math.round((2 * 1000) / VIEW.rider.shootMs),
+    repeat: 0,
+  })),
+];
+
+// The archer on horseback, drawn from the engine's rider and bow. What shows, first match wins:
+// crash, draw (frame from draw strength), shoot (just after a release), jump, the pace's strip.
+export default class RiderView {
+  /**
+   * @param {Phaser.Scene} scene
+   * @param {import('./types.js').ViewContext} ctx
+   */
+  constructor(scene, { x0 }) {
+    this.x0 = x0;
+    for (const { key, texture, frameRate, repeat } of STRIPS) {
+      if (!scene.anims.exists(key))
+        scene.anims.create({ key, frames: scene.anims.generateFrameNumbers(texture), frameRate, repeat });
+    }
+    this.sprite = scene.add.sprite(0, 0, 'rider_archer_trot').setDepth(VIEW.depth.rider);
+    /** What is showing: an animation key, or 'draw'. */
+    this.mode = '';
+    this.shootUntil = -Infinity;
+    this.shootSide = 'right';
+  }
+
+  /**
+   * @param {import('../core/engine.js').Event} event
+   * @param {number} now
+   */
+  onEvent(event, now) {
+    if (event.type === 'fired') {
+      this.shootUntil = now + VIEW.rider.shootMs;
+      this.shootSide = event.side;
+    } else if (event.type === 'crashed') {
+      this.shootUntil = -Infinity;
+    }
+  }
+
+  /**
+   * @param {import('../core/engine.js').State} state
+   * @param {import('./types.js').Frame} frame
+   */
+  update({ rider, bow }, { now, scrolled }) {
+    const lift = rider.height / SUB;
+    this.sprite.setPosition(this.x0 + rider.x / SUB, -scrolled - lift);
+    this.sprite.setScale(1 + lift * VIEW.rider.jumpScale);
+
+    if (rider.crash > 0) this.show('rider_crash');
+    else if (bow.side !== 0) {
+      this.mode = 'draw';
+      this.sprite.anims.stop();
+      // The draw strip's frame follows the draw strength (last frame = full draw).
+      const frame = Math.min(2, Math.floor((bow.draw * 3) / (RULES.bow.fullDrawTicks + 1)));
+      this.sprite.setTexture(bow.side < 0 ? 'rider_archer_draw_left' : 'rider_archer_draw_right', frame);
+    } else if (now < this.shootUntil) this.show(`rider_shoot_${this.shootSide}`);
+    else if (rider.air > 0) this.show('rider_jump');
+    else this.show(`rider_${rider.pace}`);
+
+    // Blink while invulnerable: shown on even 4-tick blocks.
+    this.sprite.setVisible(rider.safe === 0 || ((rider.safe >> 2) & 1) === 0);
+  }
+
+  /** Starts an animation when what shows changes. */
+  show(key) {
+    if (this.mode === key) return;
+    this.mode = key;
+    this.sprite.play(key);
+  }
+}

@@ -1,0 +1,35 @@
+// Drawing-only tunables for the course view (SS-8). Nothing here affects the engine or scores.
+export const VIEW = {
+  camera: {
+    // Time constant of the camera's ease to a new pace height, ms (about 63% of the way per easeMs).
+    easeMs: 250,
+  },
+  rider: {
+    // Frames per second of each pace's strip.
+    frameRate: { trot: 6, canter: 9, gallop: 12 },
+    jumpFrameRate: 10,
+    crashFrameRate: 12,
+    // How long the shoot strip shows after a release, ms.
+    shootMs: 160,
+    // Extra scale per px of jump height (1/64: +25% at the 16 px peak).
+    jumpScale: 1 / 64,
+  },
+  marks: {
+    stuck: 48, // most stuck-arrow marks kept; the oldest is reused
+    hits: 64, // most hit marks kept on targets
+  },
+  popup: { ms: 600, rise: 16 },
+  // Height of an arrow's drawn arc at mid-flight, px.
+  arcPx: 12,
+  // Missed targets are drawn at this alpha.
+  missedAlpha: 0.5,
+  aim: {
+    ringColor: 0xfde047,
+    ringAlpha: 0.8,
+    clampedAlpha: 0.4, // marker alpha when the landing is off the playfield
+  },
+  // Objects this far outside the camera's view are hidden, px.
+  cullMargin: 32,
+  // Draw order, back to front. The dev labels sit above all of these.
+  depth: { ground: 0, objects: 1, marks: 2, rider: 3, arrows: 4, aim: 5, popups: 6, label: 100 },
+};

@@ -29,7 +29,7 @@ describe('layout', () => {
   it('turns bottom offsets into y', () => {
     const layout = currentLayout();
     expect(layout.title.version).toEqual({ x: 8, y: 540 - 8, size: 14 });
-    expect(layout.course.rider.y).toBe(540 - LAYOUT.landscape.course.rider.bottom);
+    expect(layout.course.rider.gallop.y).toBe(540 - LAYOUT.landscape.course.rider.gallop.bottom);
   });
 
   it('reads positions from the config', () => {
