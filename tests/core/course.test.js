@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCourse, courseGrid, courseToAscii } from '../../src/core/course.js';
+import { buildCourse, cachedCourses, courseFor, courseGrid, courseToAscii } from '../../src/core/course.js';
 import { parseSegment, validateGrid } from '../../src/core/courseCheck.js';
 import { createState } from '../../src/core/engine.js';
 import { hashJson } from '../../src/core/hash.js';
@@ -15,7 +15,27 @@ const SEEDS = Array.from({ length: 200 }, (_, i) => Math.imul(i + 1, 2654435761)
 // Recorded with seed 12345. A change here means course content or the building rules changed:
 // update on purpose, and once scores exist, bump rulesVersion.
 const COURSE_SEED = 12345;
-const COURSE_FINGERPRINTS = [2980493368, 139578213, 1687371552, 2236113585, 926038236, 3031388337, 575612713];
+const COURSE_FINGERPRINTS = [2035234814, 20508778, 520040876, 1710611681, 2325496702, 2957836399, 1447231686];
+
+describe('courseFor', () => {
+  it('returns the same frozen course for the same day and seed', () => {
+    const course = courseFor(2, 4242);
+    expect(courseFor(2, 4242)).toBe(course);
+    expect(course).toEqual(buildCourse(2, 4242));
+    expect(Object.isFrozen(course)).toBe(true);
+    expect(Object.isFrozen(course.objects[0])).toBe(true);
+  });
+
+  it('builds different courses for different keys', () => {
+    expect(courseFor(2, 4242)).not.toEqual(courseFor(3, 4242));
+    expect(courseFor(2, 4242)).not.toEqual(courseFor(2, 4243));
+  });
+
+  it('keeps the cache small', () => {
+    for (let seed = 0; seed < 50; seed += 1) courseFor(1, seed);
+    expect(cachedCourses()).toBeLessThanOrEqual(8);
+  });
+});
 
 describe('buildCourse', () => {
   it('gives identical courses for the same day and seed', () => {
@@ -50,6 +70,28 @@ describe('buildCourse', () => {
 
   it.each([-1, 0.5, 2 ** 32])('rejects seed %s', (seed) => {
     expect(() => buildCourse(1, seed)).toThrow(`got ${String(seed)}`);
+  });
+
+  it('gives moving objects a seeded direction, forced for rivals on edge columns', () => {
+    const dirs = new Set();
+    let rivals = 0;
+    for (const seed of SEEDS.slice(0, 50)) {
+      for (const object of buildCourse(4, seed).objects) {
+        const moving = ['chicken', 'pig', 'rival'].includes(object.kind);
+        expect('dir' in object, `${object.kind} at row ${object.row}`).toBe(moving);
+        if (!moving) continue;
+        expect([-1, 1]).toContain(object.dir);
+        dirs.add(object.dir);
+        if (object.kind === 'rival') {
+          rivals += 1;
+          // It starts one column the other way from where it moves, and that must be on the trail.
+          expect(object.col - object.dir).toBeGreaterThanOrEqual(4);
+          expect(object.col - object.dir).toBeLessThanOrEqual(6);
+        }
+      }
+    }
+    expect(dirs).toEqual(new Set([-1, 1]));
+    expect(rivals).toBeGreaterThan(0);
   });
 
   it('gives integer-only plain data', () => {

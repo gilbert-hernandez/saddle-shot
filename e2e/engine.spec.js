@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { SCRIPT_FINGERPRINT, SCRIPT_SEED } from '../tests/core/script.js';
-import { openGame, startCourse, waitFrames } from './support.js';
+import { makeInvulnerable, openGame, startCourse, waitFrames } from './support.js';
 
 // The SS-3 engine in the browser: same results as Node, and the stub course runs on it.
 
@@ -23,6 +23,7 @@ test('the browser runs the shared script to the fingerprint recorded in Node', a
 test('the course scrolls on its own, and D steers right until the trail edge', async ({ page }) => {
   const problems = await openGame(page);
   await startCourse(page);
+  await makeInvulnerable(page);
 
   const start = await engineState(page);
   await waitFrames(page, 10);
@@ -51,6 +52,7 @@ test('the course scrolls on its own, and D steers right until the trail edge', a
 test('quick taps reach the engine: W/S change pace and Space jumps', async ({ page }) => {
   const problems = await openGame(page);
   await startCourse(page);
+  await makeInvulnerable(page);
   const pace = () => engineState(page).then((s) => s.rider.pace);
   // press() sends down and up at once, shorter than a tick.
   await page.keyboard.press('w');

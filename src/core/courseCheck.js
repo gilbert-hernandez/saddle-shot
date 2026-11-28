@@ -1,5 +1,5 @@
 import { RULES } from '../config/rules.js';
-import { EMPTY, LEGEND } from '../courses/legend.js';
+import { BY_KIND, EMPTY, LEGEND } from '../courses/legend.js';
 
 // Reading segments and checking that a segment or a whole course is fair. A grid is a column of 32 px
 // rows: row 0 is the first row the rider meets. Segments are written top row first, as on screen, so
@@ -12,6 +12,7 @@ import { EMPTY, LEGEND } from '../courses/legend.js';
  * @property {number} col tile column, 0..10
  * @property {number} row the row it starts on (its bottom end)
  * @property {number} rows how many rows it covers
+ * @property {number} [dir] a moving object's direction: -1 moves left, 1 moves right (built courses only)
  */
 
 /**
@@ -69,8 +70,29 @@ export function parseSegment(segment) {
   return { name: id, segment: true, height, objects: objects.sort(byRowThenCol) };
 }
 
-/** A legend entry by kind. */
-const BY_KIND = Object.fromEntries(Object.values(LEGEND).map((symbol) => [symbol.kind, symbol]));
+/** How bad a tile is to ride into, worst last. */
+const SEVERITY = ['clear', 'ground', 'jump', 'block'];
+
+/**
+ * The tiles a moving object can crash the rider on: its footprint for its direction, or for both
+ * directions when it has none yet (a segment). Clipped to the trail; rows may fall outside the grid.
+ * @param {Placed} object
+ * @returns {{row: number, col: number}[]}
+ */
+export function footprintTiles(object) {
+  const { footprint } = BY_KIND[object.kind];
+  if (!footprint) return [];
+  const { first, last } = trailColumns();
+  const dirs = object.dir === undefined ? [1, -1] : [object.dir];
+  const tiles = [];
+  for (const dir of dirs) {
+    for (const [dRow, dCol] of footprint) {
+      const col = object.col + dir * dCol;
+      if (col >= first && col <= last) tiles.push({ row: object.row + dRow, col });
+    }
+  }
+  return tiles;
+}
 
 /**
  * Everything wrong with a grid: placement, overlaps, seams, target spacing, and whether the rider can
@@ -112,11 +134,28 @@ export function validateGrid(grid) {
     }
   }
 
-  // Seams: segment ends stay clear so any two segments join.
+  // Moving objects: the tiles they can crash the rider on, as 'jump' or 'block'.
+  /** @type {Map<string, string>} */
+  const moving = new Map();
+  for (const object of objects) {
+    const { blocks } = BY_KIND[object.kind];
+    for (const { row, col } of footprintTiles(object)) {
+      const key = `${row},${col}`;
+      const kind = blocks ? 'block' : 'jump';
+      if (SEVERITY.indexOf(kind) > SEVERITY.indexOf(moving.get(key) ?? 'clear')) moving.set(key, kind);
+    }
+  }
+
+  // Seams: segment ends stay clear so any two segments join. That includes the rows a moving
+  // object can reach.
   if (grid.segment) {
-    for (const { kind, category, col, row, rows } of objects) {
+    for (const object of objects) {
+      const { kind, category, col, row, rows } = object;
       if (category !== 'obstacle') continue;
-      if (row < seamRows || row + rows > height - seamRows) {
+      const reach = footprintTiles(object).map((t) => t.row);
+      const low = Math.min(row, ...reach);
+      const high = Math.max(row + rows, ...reach.map((r) => r + 1));
+      if (low < seamRows || high > height - seamRows) {
         problems.push(`${name}: ${kind} at ${at(row)}, column ${col + 1} is in the first or last ${seamRows} rows`);
       }
     }
@@ -136,7 +175,7 @@ export function validateGrid(grid) {
     }
   }
 
-  const blocked = findBlockage(height, cells);
+  const blocked = findBlockage(height, cells, moving);
   if (blocked) problems.push(`${name}: no way through at ${at(blocked.row)}${blocked.detail(at)}`);
   return problems;
 }
@@ -147,17 +186,23 @@ export function validateGrid(grid) {
  * have no obstacle for laneChangeRows rows. Rows outside the grid count as clear.
  * @param {number} height
  * @param {(Placed | undefined)[][]} cells
+ * @param {Map<string, string>} moving 'row,col' → 'jump' | 'block' for tiles moving objects reach
  * @returns {null | {row: number, detail: (at: (row: number) => string) => string}} null if a route exists
  */
-function findBlockage(height, cells) {
+function findBlockage(height, cells, moving) {
   const { jumpGapRows: gap, laneChangeRows: change } = RULES.course;
   const { first, last } = trailColumns();
   /** @param {number} row @param {number} col */
   const cell = (row, col) => {
     const object = row >= 0 && row < height ? cells[row][col] : undefined;
-    if (!object || object.category !== 'obstacle') return 'clear';
-    const { blocks, jump } = BY_KIND[object.kind];
-    return blocks ? 'block' : jump ? 'jump' : 'ground';
+    let still = 'clear';
+    // A moving object's own tile is covered by its footprint.
+    if (object && object.category === 'obstacle' && !BY_KIND[object.kind].moves) {
+      const { blocks, jump } = BY_KIND[object.kind];
+      still = blocks ? 'block' : jump ? 'jump' : 'ground';
+    }
+    const reached = moving.get(`${row},${col}`) ?? 'clear';
+    return SEVERITY.indexOf(reached) > SEVERITY.indexOf(still) ? reached : still;
   };
 
   // A state is [row, col, rows since the last jump (capped at the gap)]. The rider starts below row 0.

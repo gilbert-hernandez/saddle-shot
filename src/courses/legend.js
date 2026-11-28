@@ -1,33 +1,90 @@
 // What each character in a segment means. Data only.
 //
-//   kind      the object's name, used by later tickets and the scene
-//   category  'obstacle' and 'pickup' go on the trail; 'target' and 'penalty' go on the verges
-//   rows      how many 32 px rows it covers, upward from where it's written
-//   blocks    the rider can't pass through it (a crash, SS-5)
-//   jump      the rider must jump it (a crash otherwise, SS-5)
+//   kind       the object's name, used by later tickets and the scene
+//   category   'obstacle' and 'pickup' go on the trail; 'target' and 'penalty' go on the verges
+//   rows       how many 32 px rows it covers, upward from where it's written
+//   blocks     the rider can't pass through it, on the ground or in the air (a crash)
+//   jump       the rider must be in the air to pass it (a crash on the ground)
+//   moves      null for a still object; 'cross' runs sideways across the trail, 'rival' rides up
+//              the trail and cuts one lane across. A moving object is written at the tile where the
+//              rider meets it, and the course builder gives it a direction (SS-5).
+//   footprint  for a moving object, the tiles it can crash the rider on, as [rows, columns] from the
+//              tile it's written on, for one moving right; mirrored for one moving left. Checked
+//              against the real engine by tests/core/agreement.test.js.
 //
-// '.' is an empty tile. SS-5 and SS-11 add moving objects and pennants here.
+// '.' is an empty tile. SS-11 adds pennants here.
 
 /** @typedef {'obstacle' | 'pickup' | 'target' | 'penalty'} Category */
 
-/** @typedef {{kind: string, category: Category, rows: number, blocks: boolean, jump: boolean}} Symbol */
+/** @typedef {'cross' | 'rival'} Motion */
+
+/**
+ * @typedef {object} Symbol
+ * @property {string} kind
+ * @property {Category} category
+ * @property {number} rows
+ * @property {boolean} blocks
+ * @property {boolean} jump
+ * @property {Motion | null} moves
+ * @property {[number, number][] | null} footprint
+ */
 
 export const EMPTY = '.';
 
+/**
+ * @param {string} kind
+ * @param {Category} category
+ * @param {Partial<Symbol>} [extra]
+ * @returns {Symbol}
+ */
+const symbol = (kind, category, extra = {}) => ({
+  kind,
+  category,
+  rows: 1,
+  blocks: false,
+  jump: false,
+  moves: null,
+  footprint: null,
+  ...extra,
+});
+
+/** A crosser can catch a rider in the lane it runs into, just after the meeting row. */
+const CROSS_FOOTPRINT = /** @type {[number, number][]} */ ([
+  [0, 0],
+  [0, 1],
+  [1, 1],
+]);
+
+/** A rival is slower than the rider, so it stays alongside for a few rows past the meeting row. */
+const RIVAL_FOOTPRINT = /** @type {[number, number][]} */ ([
+  [-1, 0],
+  [0, 0],
+  [1, 0],
+  [2, 0],
+  [3, 0],
+]);
+
 /** @type {Record<string, Symbol>} */
 export const LEGEND = {
-  h: { kind: 'hay', category: 'obstacle', rows: 1, blocks: false, jump: true },
-  f: { kind: 'fence', category: 'obstacle', rows: 1, blocks: false, jump: true },
-  b: { kind: 'barrel', category: 'obstacle', rows: 1, blocks: true, jump: false },
-  c: { kind: 'cart', category: 'obstacle', rows: 2, blocks: true, jump: false },
-  '~': { kind: 'mud', category: 'obstacle', rows: 1, blocks: false, jump: false },
-  a: { kind: 'arrowBundle', category: 'pickup', rows: 1, blocks: false, jump: false },
-  T: { kind: 'targetLarge', category: 'target', rows: 1, blocks: false, jump: false },
-  t: { kind: 'targetSmall', category: 'target', rows: 1, blocks: false, jump: false },
-  s: { kind: 'spectator', category: 'penalty', rows: 1, blocks: false, jump: false },
-  e: { kind: 'herald', category: 'penalty', rows: 1, blocks: false, jump: false },
-  n: { kind: 'banner', category: 'penalty', rows: 1, blocks: false, jump: false },
+  h: symbol('hay', 'obstacle', { jump: true }),
+  f: symbol('fence', 'obstacle', { jump: true }),
+  b: symbol('barrel', 'obstacle', { blocks: true }),
+  c: symbol('cart', 'obstacle', { rows: 2, blocks: true }),
+  q: symbol('squire', 'obstacle', { blocks: true }),
+  '~': symbol('mud', 'obstacle'),
+  k: symbol('chicken', 'obstacle', { jump: true, moves: 'cross', footprint: CROSS_FOOTPRINT }),
+  p: symbol('pig', 'obstacle', { blocks: true, moves: 'cross', footprint: CROSS_FOOTPRINT }),
+  r: symbol('rival', 'obstacle', { blocks: true, moves: 'rival', footprint: RIVAL_FOOTPRINT }),
+  a: symbol('arrowBundle', 'pickup'),
+  T: symbol('targetLarge', 'target'),
+  t: symbol('targetSmall', 'target'),
+  s: symbol('spectator', 'penalty'),
+  e: symbol('herald', 'penalty'),
+  n: symbol('banner', 'penalty'),
 };
 
 /** Kind → symbol, for printing a course back as ASCII. */
-export const SYMBOL_OF = Object.fromEntries(Object.entries(LEGEND).map(([symbol, { kind }]) => [kind, symbol]));
+export const SYMBOL_OF = Object.fromEntries(Object.entries(LEGEND).map(([char, { kind }]) => [kind, char]));
+
+/** Kind → legend entry. */
+export const BY_KIND = Object.fromEntries(Object.values(LEGEND).map((entry) => [entry.kind, entry]));

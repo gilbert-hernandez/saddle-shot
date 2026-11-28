@@ -1,6 +1,6 @@
 import { RULES } from '../config/rules.js';
-import { DAYS, EMPTY, SEGMENTS, SYMBOL_OF } from '../courses/index.js';
-import { byRowThenCol, parseSegment } from './courseCheck.js';
+import { BY_KIND, DAYS, EMPTY, SEGMENTS, SYMBOL_OF } from '../courses/index.js';
+import { byRowThenCol, parseSegment, trailColumns } from './courseCheck.js';
 import { nextInt, nextUint32, seedRng } from './rng.js';
 
 // Building a day's course: hand-made segments stitched in an order picked by a seeded RNG. The
@@ -12,7 +12,7 @@ import { nextInt, nextUint32, seedRng } from './rng.js';
  * @property {number} seed the run seed it was built from
  * @property {number} length rows
  * @property {{id: string, start: number}[]} segments in order, with the row each starts on
- * @property {import('./courseCheck.js').Placed[]} objects sorted by row, then column
+ * @property {import('./courseCheck.js').Placed[]} objects sorted by row, then column; moving ones have a dir
  */
 
 /** Every segment, parsed once. */
@@ -89,7 +89,65 @@ export function buildCourse(day, seed) {
     for (const object of grid.objects) objects.push({ ...object, row: object.row + start });
     start += grid.height;
   }
-  return { day, seed, length: start, segments, objects: objects.sort(byRowThenCol) };
+  objects.sort(byRowThenCol);
+
+  // Moving objects get a direction, drawn after the order so the draws never change it. A rival on
+  // an edge column must start on the trail, so its direction is forced and draws nothing.
+  const { first, last } = trailColumns();
+  for (let i = 0; i < objects.length; i += 1) {
+    const { kind, col } = objects[i];
+    const { moves } = BY_KIND[kind];
+    if (!moves) continue;
+    let dir;
+    if (moves === 'rival' && col === first) dir = -1;
+    else if (moves === 'rival' && col === last) dir = 1;
+    else {
+      const draw = nextInt(rng, 2);
+      rng = draw.rng;
+      dir = draw.value === 0 ? -1 : 1;
+    }
+    objects[i] = { ...objects[i], dir };
+  }
+  return { day, seed, length: start, segments, objects };
+}
+
+/** Built courses by `day:seed`. Courses are pure and frozen, so runs can share them. */
+const CACHE = new Map();
+const CACHE_LIMIT = 8;
+
+/**
+ * @template T
+ * @param {T} value
+ * @returns {T}
+ */
+function deepFreeze(value) {
+  if (value && typeof value === 'object') {
+    for (const child of Object.values(value)) deepFreeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+/**
+ * The course a run plays: buildCourse, cached and frozen.
+ * @param {number} day 1..7
+ * @param {number} seed unsigned 32-bit integer
+ * @returns {Course}
+ */
+export function courseFor(day, seed) {
+  const key = `${day}:${seed}`;
+  let course = CACHE.get(key);
+  if (!course) {
+    course = deepFreeze(buildCourse(day, seed));
+    if (CACHE.size >= CACHE_LIMIT) CACHE.clear();
+    CACHE.set(key, course);
+  }
+  return course;
+}
+
+/** How many courses are cached (for tests). */
+export function cachedCourses() {
+  return CACHE.size;
 }
 
 /**

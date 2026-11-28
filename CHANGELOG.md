@@ -4,6 +4,19 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.0.5] - 2026-11-28
+
+### Added
+
+- **Obstacles and crashes** (SS-5): the engine now rides the course for its day and seed and checks the rider's hitbox against nearby obstacles every tick. Hay, fences and loose chickens must be jumped. Barrels, carts, squires, loose pigs and rival riders must be steered around, even in the air. Mud caps the speed while you ride through it. A crash costs a horseshoe and freezes the rider briefly. Then it restarts 3 rows back at Trot, invulnerable until clear. A run starts with 3 horseshoes, and losing the last ends it (`outOfHorseshoes`). New events: `crashed`, `respawned`, `enteredMud`, `outOfHorseshoes`. All the numbers are in `src/config/rules.js`.
+- Moving obstacles: chickens and pigs run across the trail, and rival riders ride up it and cut one lane across. Each is written at the tile where the rider meets it and gets a seeded direction when the course is built. Their positions depend only on the rider's distance, so they replay exactly. The course checker blocks each one's footprint, and a test rides the real engine past them in every lane to make sure the footprints are right.
+- New symbols `q` (squire), `k` (chicken), `p` (pig) and `r` (rival), and 5 new segments: chicken run, squire post, pig crossing, rival cut and rival gauntlet. Chickens appear from Day 1, squires and pigs from Day 2, rivals from Day 4.
+
+### Changed
+
+- `createState(seed, day)` records the day, seed, horseshoes and whether the run is over. `step` takes an optional course for tests. The recorded engine and course fingerprints changed on purpose. `rulesVersion` stays 1 because nothing is scored yet.
+- The stub course draws moving obstacles where the engine puts them, plays the crash placeholder, blinks the rider while it's invulnerable, shows `MUD` in the dev label, and goes to Game Over after the last crash. The HUD hides lost horseshoes.
+
 ## [0.0.4] - 2026-11-28
 
 ### Added

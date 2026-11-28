@@ -42,6 +42,43 @@ export const RULES = {
     jumpGapRows: 5, // rows between jumps on one route (air plus cooldown is 48 ticks, ~4.5 rows)
     targetGapRows: 3, // rows between targets on the same side; revisited with draw time in SS-6
   },
+  // Obstacles (SS-5). A box is in px: halfWidth either side of the column's center, and bottom..top
+  // measured up from the start of the object's first row. The rider's box is front/back of its
+  // distance. Starting values, a little inside the art so near misses read as fair; tuned in SS-18.
+  obstacles: {
+    lookRows: 4, // rows either side of the rider searched for collisions
+    rider: { halfWidth: 10, front: 12, back: 12 },
+    boxes: {
+      hay: { halfWidth: 14, bottom: 6, top: 26 },
+      fence: { halfWidth: 15, bottom: 10, top: 22 },
+      barrel: { halfWidth: 12, bottom: 4, top: 28 },
+      cart: { halfWidth: 13, bottom: 2, top: 62 },
+      mud: { halfWidth: 14, bottom: 2, top: 30 },
+      squire: { halfWidth: 10, bottom: 6, top: 26 },
+      chicken: { halfWidth: 6, bottom: 10, top: 22 },
+      pig: { halfWidth: 12, bottom: 6, top: 26 },
+      rival: { halfWidth: 10, bottom: 4, top: 44 },
+    },
+    // Crossers run sideways num/den px for each px the rider moves forward.
+    cross: {
+      chicken: { num: 1, den: 2 },
+      pig: { num: 1, den: 3 },
+    },
+    // A rival covers num/den of the ground the rider does, and moves one column across while the
+    // rider is between cutStartRows and cutEndRows short of meeting it.
+    rival: { num: 1, den: 2, cutStartRows: 6, cutEndRows: 3 },
+  },
+  mud: {
+    speed: 256, // the forward speed cap on mud, sub-px per tick (60 px/s, below Trot)
+  },
+  crash: {
+    ticks: 45, // frozen after a crash
+    respawnRows: 3, // how far back the rider restarts
+    safeTicks: 90, // invulnerable after respawning, and until clear of obstacles
+  },
+  horseshoes: {
+    start: 3,
+  },
   // The most ticks one rendered frame may run; time past that is dropped.
   maxTicksPerFrame: 5,
 };

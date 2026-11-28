@@ -14,6 +14,8 @@ import { trailBounds } from './world.js';
  * @property {number} air ticks left in the air (0 = on the ground)
  * @property {number} height height above the ground, sub-px (0 on the ground)
  * @property {number} cooldown ticks left before the rider can jump again
+ * @property {number} crash ticks left in a crash (0 = riding)
+ * @property {number} safe ticks left of invulnerability after respawning
  */
 
 /** The x range the rider's center may use: inside the trail by half the horse's width. */
@@ -34,6 +36,8 @@ export function createRider() {
     air: 0,
     height: 0,
     cooldown: 0,
+    crash: 0,
+    safe: 0,
   };
 }
 
@@ -120,4 +124,21 @@ export function updateJump(rider, jumpPressed) {
   if (jumped) air = RULES.jump.airTicks;
   if (air === rider.air && cooldown === rider.cooldown) return { rider, jumped, landed };
   return { rider: { ...rider, air, cooldown, height: jumpHeight(air) }, jumped, landed };
+}
+
+/**
+ * The rider after a crash ends: in the middle of its nearest lane, at Trot, not moving sideways or
+ * jumping, and invulnerable for a while.
+ * @param {Rider} rider
+ * @param {number[]} lanes lane centers, sub-px
+ * @returns {Rider}
+ */
+export function respawnRider(rider, lanes) {
+  let x = lanes[0];
+  for (const lane of lanes) if (Math.abs(lane - rider.x) < Math.abs(x - rider.x)) x = lane;
+  return {
+    ...createRider(),
+    x,
+    safe: RULES.crash.safeTicks,
+  };
 }

@@ -8,9 +8,10 @@
 //
 // Starting values; balanced in SS-18.
 
-const DAY_1_KINDS = ['hay', 'fence', 'mud', 'arrowBundle', 'targetLarge', 'targetSmall', 'spectator'];
-const DAY_2_KINDS = [...DAY_1_KINDS, 'barrel', 'cart'];
+const DAY_1_KINDS = ['hay', 'fence', 'mud', 'chicken', 'arrowBundle', 'targetLarge', 'targetSmall', 'spectator'];
+const DAY_2_KINDS = [...DAY_1_KINDS, 'barrel', 'cart', 'squire', 'pig'];
 const DAY_3_KINDS = [...DAY_2_KINDS, 'herald', 'banner'];
+const DAY_4_KINDS = [...DAY_3_KINDS, 'rival'];
 
 /** @typedef {{length: number, pool: [string, number][], maxBusyRun: number, kinds: string[]}} Day */
 
@@ -25,6 +26,7 @@ export const DAYS = [
       ['fence-right', 3],
       ['mud-middle', 3],
       ['hay-wall', 1],
+      ['chicken-run', 2],
     ],
     maxBusyRun: 2,
     kinds: DAY_1_KINDS,
@@ -40,6 +42,9 @@ export const DAYS = [
       ['hay-wall', 2],
       ['fence-mud', 2],
       ['barrel-slalom', 2],
+      ['chicken-run', 2],
+      ['squire-post', 2],
+      ['pig-crossing', 2],
     ],
     maxBusyRun: 3,
     kinds: DAY_2_KINDS,
@@ -56,6 +61,8 @@ export const DAYS = [
       ['barrel-slalom', 2],
       ['cart-cross', 2],
       ['herald-row', 2],
+      ['squire-post', 1],
+      ['pig-crossing', 2],
     ],
     maxBusyRun: 3,
     kinds: DAY_3_KINDS,
@@ -72,9 +79,11 @@ export const DAYS = [
       ['barrel-gate', 2],
       ['herald-row', 2],
       ['double-jump', 1],
+      ['pig-crossing', 1],
+      ['rival-cut', 2],
     ],
     maxBusyRun: 4,
-    kinds: DAY_3_KINDS,
+    kinds: DAY_4_KINDS,
   },
   {
     length: 340,
@@ -88,9 +97,11 @@ export const DAYS = [
       ['herald-row', 2],
       ['double-jump', 2],
       ['gauntlet', 1],
+      ['squire-post', 1],
+      ['rival-cut', 2],
     ],
     maxBusyRun: 4,
-    kinds: DAY_3_KINDS,
+    kinds: DAY_4_KINDS,
   },
   {
     length: 380,
@@ -104,9 +115,11 @@ export const DAYS = [
       ['double-jump', 2],
       ['gauntlet', 2],
       ['banner-alley', 2],
+      ['rival-cut', 1],
+      ['rival-gauntlet', 2],
     ],
     maxBusyRun: 5,
-    kinds: DAY_3_KINDS,
+    kinds: DAY_4_KINDS,
   },
   {
     length: 420,
@@ -119,8 +132,10 @@ export const DAYS = [
       ['double-jump', 2],
       ['gauntlet', 3],
       ['banner-alley', 3],
+      ['pig-crossing', 1],
+      ['rival-gauntlet', 2],
     ],
     maxBusyRun: 5,
-    kinds: DAY_3_KINDS,
+    kinds: DAY_4_KINDS,
   },
 ];

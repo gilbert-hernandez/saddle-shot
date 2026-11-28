@@ -1,13 +1,17 @@
-import { RULES_VERSION } from '../config/rules.js';
+import { RULES, RULES_VERSION, SUB } from '../config/rules.js';
+import { BY_KIND } from '../courses/legend.js';
+import { courseFor } from './course.js';
 import { hashJson } from './hash.js';
 import { INPUT, pressed, steerDirection } from './input.js';
-import { changePace, createRider, easeSpeed, steer, updateJump } from './rider.js';
+import { laneCenters, touching } from './obstacles.js';
+import { changePace, createRider, easeSpeed, respawnRider, steer, updateJump } from './rider.js';
 import { seedRng } from './rng.js';
 import { createWorld, scrollWorld } from './world.js';
 
-// The rules engine: createState(seed) starts a run, step(state, input) advances it one 60 Hz tick.
-// State is plain JSON data, all integers, so it can be copied, compared and replayed. step never
-// changes the state it is given.
+// The rules engine: createState(seed, day) starts a run, step(state, input) advances it one 60 Hz
+// tick. State is plain JSON data, all integers, so it can be copied, compared and replayed. step
+// never changes the state it is given. The course isn't in the state: it is rebuilt (and cached)
+// from the day and seed.
 
 export { INPUT } from './input.js';
 export { RULES_VERSION } from '../config/rules.js';
@@ -15,46 +19,91 @@ export { RULES_VERSION } from '../config/rules.js';
 /**
  * @typedef {object} State
  * @property {number} rulesVersion the rules this run was created with
+ * @property {number} seed the run seed
+ * @property {number} day 1..7, the course being ridden
  * @property {number} tick ticks run so far
  * @property {number} rng seeded RNG state
  * @property {number} held last tick's input mask, for press edges
+ * @property {number} horseshoes lives left
+ * @property {boolean} over true once the last horseshoe is lost
  * @property {import('./rider.js').Rider} rider
  * @property {import('./world.js').World} world
  */
+
+/** @typedef {Pick<import('./course.js').Course, 'objects'>} CourseLike */
 
 /**
  * What happened in a tick, for rendering. Events aren't part of the state. `tick` is the tick
  * being run: the state's tick before the step.
  * @typedef {{type: 'paceChanged', tick: number, from: import('./rider.js').Pace, to: import('./rider.js').Pace}
  *   | {type: 'jumped', tick: number}
- *   | {type: 'landed', tick: number}} Event
+ *   | {type: 'landed', tick: number}
+ *   | {type: 'enteredMud', tick: number}
+ *   | {type: 'crashed', tick: number, kind: string, horseshoes: number}
+ *   | {type: 'respawned', tick: number}
+ *   | {type: 'outOfHorseshoes', tick: number}} Event
  */
 
 /**
  * @param {number} seed unsigned 32-bit integer
+ * @param {number} [day] 1..7
  * @returns {State}
  */
-export function createState(seed) {
+export function createState(seed, day = 1) {
+  const rng = seedRng(seed);
+  courseFor(day, seed); // checks the day and warms the cache
   return {
     rulesVersion: RULES_VERSION,
+    seed,
+    day,
     tick: 0,
-    rng: seedRng(seed),
+    rng,
     held: 0,
+    horseshoes: RULES.horseshoes.start,
+    over: false,
     rider: createRider(),
     world: createWorld(),
   };
 }
 
 /**
- * Run one tick. Order: press edges → pace → speed easing → steering → jump → scroll.
+ * True when the rider is on the ground over mud.
+ * @param {CourseLike} course
+ * @param {import('./rider.js').Rider} rider
+ * @param {number} distance
+ */
+function onMud(course, rider, distance) {
+  return rider.air === 0 && touching(course.objects, rider.x, distance).some((o) => o.kind === 'mud');
+}
+
+/**
+ * Run one tick. Order: (crash or end: timers only) → press edges → pace → speed easing → steering →
+ * jump → scroll → mud → collisions.
  * @param {State} state
  * @param {number} input this tick's mask (INPUT bits)
+ * @param {CourseLike} [course] the course to ride; the run's own unless a test supplies one
  * @returns {{state: State, events: Event[]}}
  */
-export function step(state, input) {
+export function step(state, input, course = courseFor(state.day, state.seed)) {
   /** @type {Event[]} */
   const events = [];
   const { tick, held } = state;
+  const next = { ...state, tick: tick + 1, held: input };
+
+  // A crash freezes everything; input is ignored but still remembered, so no press edge fires after.
+  if (state.rider.crash > 0) {
+    const crash = state.rider.crash - 1;
+    if (crash > 0 || state.over) return { state: { ...next, rider: { ...state.rider, crash } }, events };
+    const tileSub = RULES.tile * SUB;
+    const back = state.world.distance - RULES.crash.respawnRows * tileSub;
+    const distance = Math.max(0, Math.floor(back / tileSub) * tileSub);
+    events.push({ type: 'respawned', tick });
+    return {
+      state: { ...next, rider: respawnRider(state.rider, laneCenters()), world: { ...state.world, distance } },
+      events,
+    };
+  }
+  if (state.over) return { state: next, events };
 
   const paceSteps = (pressed(held, input, INPUT.SPUR) ? 1 : 0) - (pressed(held, input, INPUT.REIN) ? 1 : 0);
   let rider = changePace(state.rider, paceSteps);
@@ -69,7 +118,35 @@ export function step(state, input) {
   if (jump.jumped) events.push({ type: 'jumped', tick });
 
   const world = scrollWorld(state.world, rider.speed);
-  return { state: { ...state, tick: tick + 1, held: input, rider, world }, events };
+  const { distance } = world;
+
+  // Mud caps the speed the next tick scrolls by.
+  if (onMud(course, rider, distance)) {
+    if (rider.speed > RULES.mud.speed) rider = { ...rider, speed: RULES.mud.speed };
+    if (!onMud(course, state.rider, state.world.distance)) events.push({ type: 'enteredMud', tick });
+  }
+
+  // Collisions. Invulnerability lasts its ticks and then until the rider is clear.
+  const solid = touching(course.objects, rider.x, distance).filter((o) => {
+    const { blocks, jump: jumpable } = BY_KIND[o.kind];
+    return blocks || jumpable;
+  });
+  if (rider.safe > 0) {
+    const safe = rider.safe > 1 || solid.length === 0 ? rider.safe - 1 : 1;
+    if (safe !== rider.safe) rider = { ...rider, safe };
+  } else {
+    const hit = solid.find((o) => BY_KIND[o.kind].blocks || rider.air === 0);
+    if (hit) {
+      const horseshoes = state.horseshoes - 1;
+      rider = { ...rider, vx: 0, air: 0, height: 0, cooldown: 0, crash: RULES.crash.ticks };
+      events.push({ type: 'crashed', tick, kind: hit.kind, horseshoes });
+      const over = horseshoes === 0;
+      if (over) events.push({ type: 'outOfHorseshoes', tick });
+      return { state: { ...next, horseshoes, over, rider, world }, events };
+    }
+  }
+
+  return { state: { ...next, rider, world }, events };
 }
 
 /**

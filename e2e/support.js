@@ -75,3 +75,14 @@ export async function openPause(page) {
     return scene.isActive('Pause') && scene.getScene('Pause').ready;
   });
 }
+
+/**
+ * Make the Course scene's rider invulnerable for the rest of the test, so tests about steering and
+ * pace aren't interrupted by a crash on the random course.
+ */
+export function makeInvulnerable(page) {
+  return page.evaluate(() => {
+    const scene = window.__GAME__.scene.getScene('Course');
+    scene.engine = { ...scene.engine, rider: { ...scene.engine.rider, safe: 1_000_000 } };
+  });
+}

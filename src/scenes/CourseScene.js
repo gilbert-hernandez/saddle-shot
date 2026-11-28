@@ -1,15 +1,17 @@
 import Phaser from 'phaser';
 import { COURSE, DEBUG, RULES, SUB, trailColumnRange } from '../config/index.js';
-import { buildCourse } from '../core/course.js';
+import { courseFor } from '../core/course.js';
 import { INPUT, createState, step } from '../core/engine.js';
+import { objectPosition, touching } from '../core/obstacles.js';
 import { currentLayout } from '../layout/layout.js';
 import { createFixedStep } from '../util/fixedStep.js';
 import { dayFrom } from '../util/runFlow.js';
 import { addSceneLabel } from './sceneLabel.js';
 
-// Stub course on the SS-3 engine: the ground and the day's built course (SS-4) scroll by the engine's
-// distance, and the placeholder rider steers, changes pace and jumps. Nothing collides yet. The
-// keyboard mapping and drawing here are temporary; SS-8 adds the real input layer, rendering and camera.
+// Stub course on the engine: the ground and the day's built course (SS-4) scroll by the engine's
+// distance, the placeholder rider steers, changes pace and jumps, and obstacles crash it (SS-5).
+// Moving obstacles are drawn where the engine puts them. The keyboard mapping and drawing here are
+// temporary; SS-8 adds the real input layer, rendering and camera, SS-15 the real game over flow.
 
 /** Placeholder art for each course object kind. SS-8 replaces it. */
 const ART = {
@@ -18,6 +20,10 @@ const ART = {
   barrel: 'obstacle_barrel',
   cart: 'obstacle_cart',
   mud: 'obstacle_mud',
+  squire: 'char_squire_walk',
+  chicken: 'char_chicken_run',
+  pig: 'char_pig_run',
+  rival: 'char_rival_gallop',
   arrowBundle: 'arrow_bundle',
   targetLarge: 'target_butt_large',
   targetSmall: 'target_butt_small',
@@ -53,9 +59,10 @@ export default class CourseScene extends Phaser.Scene {
     this.pauseOpen = false;
     // A new seed per course until the tournament owns the run seed (SS-12).
     this.seed = Date.now() >>> 0;
-    this.engine = createState(this.seed);
-    this.course = buildCourse(this.day, this.seed);
-    /** @type {{image: Phaser.GameObjects.Image, row: number, rows: number}[]} */
+    this.engine = createState(this.seed, this.day);
+    this.course = courseFor(this.day, this.seed);
+    this.ended = false;
+    /** @type {{image: Phaser.GameObjects.Image, object: import('../core/courseCheck.js').Placed}[]} */
     this.objects = [];
     this.fixedStep = createFixedStep();
   }
@@ -76,10 +83,9 @@ export default class CourseScene extends Phaser.Scene {
     this.grounds = [this.grass, this.trail, this.vergeLeft, this.vergeRight];
 
     const colX = (col) => x0 + col * tile + tile / 2;
-    this.objects = this.course.objects.map(({ kind, col, row, rows }) => ({
-      image: this.add.image(colX(col), 0, ART[kind]).setVisible(false),
-      row,
-      rows,
+    this.objects = this.course.objects.map((object) => ({
+      image: this.add.image(colX(object.col), 0, ART[object.kind]).setVisible(false),
+      object,
     }));
 
     if (!this.anims.exists('rider_gallop')) {
@@ -88,6 +94,14 @@ export default class CourseScene extends Phaser.Scene {
         frames: this.anims.generateFrameNumbers('rider_archer_gallop'),
         frameRate: 10,
         repeat: -1,
+      });
+    }
+    if (!this.anims.exists('rider_crash')) {
+      this.anims.create({
+        key: 'rider_crash',
+        frames: this.anims.generateFrameNumbers('rider_archer_crash'),
+        frameRate: 12,
+        repeat: 0,
       });
     }
     this.riderY = course.rider.y;
@@ -128,6 +142,11 @@ export default class CourseScene extends Phaser.Scene {
       this.tapped = 0;
     }
     this.draw();
+    // Out of horseshoes: once the crash has played, go to Game Over (temporary; SS-15).
+    if (this.engine.over && this.engine.rider.crash === 0 && !this.ended) {
+      this.ended = true;
+      this.gameOver();
+    }
   }
 
   /** Place everything from the engine state. */
@@ -138,15 +157,29 @@ export default class CourseScene extends Phaser.Scene {
     // Row r of the course reaches the rider once the distance is r tiles.
     const height = this.scale.height;
     const { tile } = COURSE;
-    for (const { image, row, rows } of this.objects) {
-      image.y = this.riderY - ((row + rows / 2) * tile - scrolled);
+    const x0 = currentLayout().course.playfield.x;
+    for (const { image, object } of this.objects) {
+      const at = objectPosition(object, world.distance);
+      // Centered on its rows, or on the art if that is taller (the rival).
+      const middle = Math.max(object.rows * tile, image.height) / 2;
+      image.x = x0 + at.x / SUB;
+      image.y = this.riderY - (at.y / SUB + middle - scrolled);
       image.setVisible(image.y > -image.height && image.y < height + image.height);
     }
     const lift = rider.height / SUB;
-    this.rider.x = currentLayout().course.playfield.x + rider.x / SUB;
+    this.rider.x = x0 + rider.x / SUB;
     this.rider.y = this.riderY - lift;
     this.rider.setScale(1 + lift / (4 * RULES.jump.peakHeight));
-    this.paceLabel?.setText(rider.pace.toUpperCase());
+    const crashing = rider.crash > 0;
+    const anim = crashing ? 'rider_crash' : 'rider_gallop';
+    if (this.rider.anims.currentAnim?.key !== anim) this.rider.play(anim);
+    // Blink while invulnerable: shown on even 4-tick blocks.
+    this.rider.setVisible(rider.safe === 0 || ((rider.safe >> 2) & 1) === 0);
+    if (this.paceLabel) {
+      const muddy =
+        rider.air === 0 && touching(this.course.objects, rider.x, world.distance).some((o) => o.kind === 'mud');
+      this.paceLabel.setText(`${rider.pace.toUpperCase()}${muddy ? ' MUD' : ''}`);
+    }
   }
 
   openPause() {

@@ -3,7 +3,10 @@ import { RULES, SUB } from '../../src/config/rules.js';
 import { INPUT, createState, step } from '../../src/core/engine.js';
 import { jumpHeight, steerBounds } from '../../src/core/rider.js';
 import { trailBounds } from '../../src/core/world.js';
-import { run } from './helpers.js';
+import { run, emptyCourse } from './helpers.js';
+
+// These tests ride open ground.
+const ride = (state, input) => step(state, input, emptyCourse());
 
 const { acceleration, maxSpeed } = RULES.steer;
 
@@ -18,7 +21,7 @@ describe('steering', () => {
     let state = createState(1);
     let last = 0;
     for (let i = 0; i < 6; i += 1) {
-      state = step(state, INPUT.STEER_RIGHT).state;
+      state = ride(state, INPUT.STEER_RIGHT).state;
       expect(state.rider.vx).toBe(Math.min(maxSpeed, last + acceleration));
       last = state.rider.vx;
     }
@@ -32,7 +35,7 @@ describe('steering', () => {
     expect(state.rider.vx).toBeLessThan(0);
     let last = state.rider.vx;
     for (let i = 0; i < 30; i += 1) {
-      state = step(state, 0).state;
+      state = ride(state, 0).state;
       expect(state.rider.vx).toBeLessThanOrEqual(0);
       expect(state.rider.vx).toBeGreaterThanOrEqual(last);
       last = state.rider.vx;
@@ -47,7 +50,7 @@ describe('steering', () => {
     let state = createState(1);
     const { min, max } = steerBounds();
     for (let i = 0; i < 600; i += 1) {
-      state = step(state, mask).state;
+      state = ride(state, mask).state;
       expect(state.rider.x).toBeGreaterThanOrEqual(min);
       expect(state.rider.x).toBeLessThanOrEqual(max);
     }
@@ -70,15 +73,15 @@ describe('pace', () => {
   });
 
   it('spurs twice to Gallop and eases the speed up to the Gallop speed', () => {
-    let state = step(createState(1), INPUT.SPUR).state;
-    state = step(state, 0).state;
-    const out = step(state, INPUT.SPUR);
+    let state = ride(createState(1), INPUT.SPUR).state;
+    state = ride(state, 0).state;
+    const out = ride(state, INPUT.SPUR);
     expect(out.events).toEqual([{ type: 'paceChanged', tick: 2, from: 'canter', to: 'gallop' }]);
     state = out.state;
     let last = state.rider.speed;
     expect(last).toBeLessThan(RULES.paceSpeeds[2]);
     while (state.rider.speed < RULES.paceSpeeds[2]) {
-      state = step(state, 0).state;
+      state = ride(state, 0).state;
       expect(state.rider.speed - last).toBeLessThanOrEqual(RULES.paceEasing);
       expect(state.rider.speed).toBeGreaterThan(last);
       last = state.rider.speed;
@@ -91,7 +94,7 @@ describe('pace', () => {
     let state = run(createState(1), INPUT.SPUR, 1).state;
     state = run(state, 0, 60).state;
     expect(state.rider.speed).toBe(RULES.paceSpeeds[1]);
-    const out = step(state, INPUT.REIN);
+    const out = ride(state, INPUT.REIN);
     expect(out.events).toEqual([{ type: 'paceChanged', tick: 61, from: 'canter', to: 'trot' }]);
     state = run(out.state, 0, 60).state;
     expect(state.rider.speed).toBe(RULES.paceSpeeds[0]);
@@ -101,13 +104,13 @@ describe('pace', () => {
     let state = createState(1);
     for (let i = 0; i < 2; i += 1) state = run(run(state, INPUT.SPUR, 1).state, 0, 1).state;
     expect(state.rider.pace).toBe('gallop');
-    const out = step(state, INPUT.SPUR);
+    const out = ride(state, INPUT.SPUR);
     expect(out.state.rider.pace).toBe('gallop');
     expect(out.events).toEqual([]);
   });
 
   it('cancels spur and rein pressed on the same tick', () => {
-    const out = step(createState(1), INPUT.SPUR | INPUT.REIN);
+    const out = ride(createState(1), INPUT.SPUR | INPUT.REIN);
     expect(out.state.rider.pace).toBe('trot');
     expect(out.events).toEqual([]);
   });
@@ -117,14 +120,14 @@ describe('jump', () => {
   const { airTicks, cooldownTicks } = RULES.jump;
 
   it('is airborne for exactly the configured ticks, with an arc that ends at zero', () => {
-    let out = step(createState(1), INPUT.JUMP);
+    let out = ride(createState(1), INPUT.JUMP);
     expect(out.events).toEqual([{ type: 'jumped', tick: 0 }]);
     let airborne = 0;
     const heights = [];
     while (out.state.rider.air > 0) {
       airborne += 1;
       heights.push(out.state.rider.height);
-      out = step(out.state, 0);
+      out = ride(out.state, 0);
     }
     expect(airborne).toBe(airTicks);
     expect(out.events).toEqual([{ type: 'landed', tick: airTicks }]);
@@ -136,11 +139,11 @@ describe('jump', () => {
   });
 
   it('ignores jump presses in the air and during the cooldown', () => {
-    let state = step(createState(1), INPUT.JUMP).state;
+    let state = ride(createState(1), INPUT.JUMP).state;
     const events = [];
     // Tap jump every other tick until two ticks before the cooldown ends.
     for (let i = 1; i < airTicks + cooldownTicks - 1; i += 1) {
-      const out = step(state, i % 2 ? 0 : INPUT.JUMP);
+      const out = ride(state, i % 2 ? 0 : INPUT.JUMP);
       events.push(...out.events);
       state = out.state;
     }
@@ -151,13 +154,13 @@ describe('jump', () => {
     expect(held.events).toEqual([]);
     state = run(state, 0, cooldownTicks).state;
     expect(state.rider.cooldown).toBe(0);
-    expect(step(state, INPUT.JUMP).events).toEqual([{ type: 'jumped', tick: state.tick }]);
+    expect(ride(state, INPUT.JUMP).events).toEqual([{ type: 'jumped', tick: state.tick }]);
   });
 
   it('keeps steering and pace working in the air', () => {
-    let state = step(createState(1), INPUT.JUMP).state;
+    let state = ride(createState(1), INPUT.JUMP).state;
     const x = state.rider.x;
-    const out = step(state, INPUT.STEER_RIGHT | INPUT.SPUR);
+    const out = ride(state, INPUT.STEER_RIGHT | INPUT.SPUR);
     state = out.state;
     expect(state.rider.air).toBeGreaterThan(0);
     expect(state.rider.x).toBeGreaterThan(x);
@@ -165,7 +168,7 @@ describe('jump', () => {
   });
 
   it('has no events on a quiet tick', () => {
-    expect(step(createState(1), 0).events).toEqual([]);
-    expect(step(createState(1), INPUT.STEER_LEFT | INPUT.DRAW_LEFT).events).toEqual([]);
+    expect(ride(createState(1), 0).events).toEqual([]);
+    expect(ride(createState(1), INPUT.STEER_LEFT | INPUT.DRAW_LEFT).events).toEqual([]);
   });
 });

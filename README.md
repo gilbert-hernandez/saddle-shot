@@ -117,22 +117,38 @@ A segment is written as ASCII, one 11-character string per 32 px row, **top line
 }
 ```
 
-| Symbol      | Object                                            | Goes on | Rider         |
-| ----------- | ------------------------------------------------- | ------- | ------------- |
-| `.`         | empty                                             |         |               |
-| `h` `f`     | hay, fence                                        | trail   | jumps it      |
-| `b`         | barrel                                            | trail   | blocked       |
-| `c`         | cart (2 rows; write it once, on its bottom row)   | trail   | blocked       |
-| `~`         | mud                                               | trail   | rides through |
-| `a`         | arrow bundle                                      | trail   | picks it up   |
-| `T` `t`     | large, small target butt                          | verge   |               |
-| `s` `e` `n` | spectator, herald, royal banner (penalty objects) | verge   |               |
+| Symbol      | Object                                            | Goes on | Rider                 |
+| ----------- | ------------------------------------------------- | ------- | --------------------- |
+| `.`         | empty                                             |         |                       |
+| `h` `f`     | hay, fence                                        | trail   | jumps it              |
+| `b`         | barrel                                            | trail   | steers around         |
+| `c`         | cart (2 rows; write it once, on its bottom row)   | trail   | steers around         |
+| `q`         | squire with a lance                               | trail   | steers around         |
+| `~`         | mud                                               | trail   | rides through, slowed |
+| `k`         | loose chicken (moving)                            | trail   | jumps it              |
+| `p`         | loose pig (moving)                                | trail   | steers around         |
+| `r`         | rival rider (moving)                              | trail   | steers around         |
+| `a`         | arrow bundle                                      | trail   | picks it up (SS-6)    |
+| `T` `t`     | large, small target butt                          | verge   |                       |
+| `s` `e` `n` | spectator, herald, royal banner (penalty objects) | verge   |                       |
 
-Rules every segment and built course must meet (`validateGrid` in `src/core/courseCheck.js`; distances in `RULES.course`): obstacles and pickups on the trail, targets and penalty objects on the verges, no two objects on one tile, no obstacles on the trail in the first and last 2 rows (so any two segments join), targets on one side at least 3 rows apart, and always a way through: a lane change needs 2 obstacle-free rows in both lanes, and jumps on one route must be at least 5 rows apart.
+Rules every segment and built course must meet (`validateGrid` in `src/core/courseCheck.js`; distances in `RULES.course`): obstacles and pickups on the trail, targets and penalty objects on the verges, no two objects on one tile, no obstacles on the trail in the first and last 2 rows (so any two segments join), targets on one side at least 3 rows apart, and always a way through: a lane change needs 2 obstacle-free rows in both lanes, and jumps on one route must be at least 5 rows apart. A moving object counts as the tiles in its footprint (below), and its footprint rows must also stay out of the seams.
 
 Day table entries: `length` (rows before the closing calm segment), `pool` (`[id, weight]` pairs; calm entries open, close and break up the course), `maxBusyRun` (busy segments allowed in a row before a calm one) and `kinds` (the object kinds allowed that day).
 
 To add or change a segment: edit it, add it to a day's pool, look at it with `npm run course -- <day> <seed>` (prints the course with segment ids and checks it), then `npm test`. Course content is rules content: an edit moves the recorded course fingerprints in `tests/core/course.test.js`, so update them on purpose, and once scores exist, raise `RULES_VERSION`.
+
+## Obstacles
+
+The engine rides the course built for the run's day and seed (`createState(seed, day)`; the course isn't copied into the state). Every tick it checks the rider's hitbox against the obstacles near it (`src/core/obstacles.js`). All the numbers are in `src/config/rules.js` under `obstacles`, `mud`, `crash` and `horseshoes`.
+
+- **Jumpable** (hay, fence, chicken): these crash the rider only while it's on the ground. **Blocking** (barrel, cart, squire, pig, rival): these crash it on the ground or in the air.
+- **Mud** caps the forward speed at `RULES.mud.speed` while the rider is on the ground in it, and the speed eases back afterward. Jumping over mud avoids it.
+- **A crash** costs a horseshoe and freezes the rider for `crash.ticks`, ignoring input. Then it restarts `crash.respawnRows` rows back, at Trot, in the middle of the nearest lane, and is invulnerable for `crash.safeTicks` and until it's clear of every obstacle. A run starts with 3 horseshoes. Losing the last ends the run (`over`, plus an `outOfHorseshoes` event).
+- **Moving objects** are written at the tile where the rider **meets** them. The course builder gives each a direction (`dir`, −1 left or 1 right) from the course's seeded RNG. A rival on an edge lane always cuts in from the middle. Chickens and pigs run sideways across the trail; rivals ride up it at half the rider's pace and cut one lane across before the rider reaches them. Their position depends only on the rider's distance (`objectPosition`), not on time, so they add nothing to the state and look the same at every pace.
+- **Footprints:** each moving kind in `legend.js` lists the tiles it can crash the rider on, relative to its meeting tile (for one moving right; mirrored for left). The checker blocks those tiles: for a segment it uses both directions, and for a built course the direction it was given. In practice a pig in the middle lane blocks the whole row in a segment, so write pigs in an edge lane. `tests/core/agreement.test.js` rides the real engine down every lane past each moving kind and fails if a crash happens outside the footprint. If you change a speed or a hitbox, run it and update the footprint if needed.
+
+Unit tests can pass their own course as `step`'s third argument. `fixtureCourse(rows)` in `tests/core/helpers.js` builds one from inline ASCII.
 
 ## Adding art
 
