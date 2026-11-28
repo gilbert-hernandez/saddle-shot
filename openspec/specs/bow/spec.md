@@ -99,7 +99,7 @@ When the rider's box overlaps an arrow bundle and the quiver is not full, the bu
 - **THEN** the bundle can still be collected
 
 ### Requirement: Arrows land
-An arrow SHALL stay in flight for its flight time and then land, leaving the state and reporting where it landed in course coordinates and whether that spot is off the playfield. Only the landing spot SHALL count: arrows pass over everything in flight. Several arrows MAY be in flight at once.
+An arrow SHALL stay in flight for its flight time and then land, leaving the state and reporting where it landed in course coordinates and whether that spot is off the playfield. Only the landing spot SHALL count: arrows pass over everything in flight. Several arrows MAY be in flight at once. Each arrow SHALL remember the pace the rider was at when it was released, and its landing SHALL be checked against the course's targets and scored as the targets capability describes.
 
 #### Scenario: Landing reported
 - **WHEN** an arrow is fired
@@ -108,6 +108,10 @@ An arrow SHALL stay in flight for its flight time and then land, leaving the sta
 #### Scenario: Off the playfield
 - **WHEN** a full-draw arrow is fired left from the left edge of the trail
 - **THEN** its landing is reported as off the playfield
+
+#### Scenario: Pace remembered
+- **WHEN** an arrow is fired at Gallop and the rider reins to Canter before it lands
+- **THEN** the arrow is still scored as fired at Gallop
 
 ### Requirement: Bow during crashes and after the run
 A crash SHALL cancel a draw in progress without using an arrow. Arrows already in flight SHALL keep flying and land during a crash and after the run is over. No draw SHALL start during a crash or once the run is over.
