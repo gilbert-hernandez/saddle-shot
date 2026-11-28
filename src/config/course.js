@@ -1,17 +1,14 @@
-// Playfield and course tunables shared by the scenes and, from SS-3, the engine.
-const TILE = 32;
-const COLUMNS = 11;
+import { RULES } from './rules.js';
 
+// Playfield and course tunables shared by the scenes. The geometry comes from the rules (SS-3).
 export const COURSE = {
-  tile: TILE,
+  tile: RULES.tile,
   // The playfield: 11 tiles across, the 3 middle ones are the trail, the rest are verges.
-  columns: COLUMNS,
-  trailColumns: 3,
-  width: COLUMNS * TILE, // 352
+  columns: RULES.columns,
+  trailColumns: RULES.trailColumns,
+  width: RULES.columns * RULES.tile, // 352
   // Tournament length (Day 1..days).
   days: 7,
-  // SS-1 stub only: how fast the placeholder course scrolls, in px per second. SS-3 replaces it.
-  stubScrollSpeed: 120,
 };
 
 /** First and last column of the trail (0-based, inclusive). */

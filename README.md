@@ -56,7 +56,9 @@ GitHub Actions runs check, build and e2e on every push and pull request; a faile
 
 ```
 src/main.js                Phaser.Game config (960×540, FIT, pixelArt, no physics)
-src/config/                tunables: display, course playfield, flow, layout (landscape + portrait)
+src/config/                tunables: rules (engine), display, course playfield, flow, layout (landscape + portrait)
+src/core/                  the pure engine: rng, input, rider, world, engine (no Phaser)
+src/util/fixedStep.js      frame time → whole 60 Hz engine ticks
 src/layout/layout.js       the active layout (landscape until SS-16)
 src/assets/manifest.js     every graphic, plus validate()
 src/assets/placeholders.js generated stand-ins for missing art
@@ -69,6 +71,25 @@ ASSETS.md                  the art spec
 PLAN.md                    the overall plan
 openspec/                  specs and changes
 ```
+
+## Engine
+
+`src/core/` is the game's rules, kept pure so the same seed and inputs give the same run in every browser and in Node (the base for run records and replays):
+
+```js
+import { INPUT, createState, step } from './src/core/engine.js';
+
+let state = createState(12345); // unsigned 32-bit seed
+const out = step(state, INPUT.STEER_RIGHT | INPUT.SPUR); // one 60 Hz tick
+state = out.state; // a new object; the old state is never changed
+out.events; // [{ type: 'paceChanged', tick: 0, from: 'trot', to: 'canter' }]
+```
+
+- **Units:** positions are sub-pixels (1/256 px), speeds are sub-pixels per tick, times are ticks. The state holds integers only; scenes divide by `SUB` (256) to draw.
+- **Input bits:** `STEER_LEFT 1`, `STEER_RIGHT 2`, `SPUR 4`, `REIN 8`, `DRAW_LEFT 16`, `DRAW_RIGHT 32` (reserved until SS-6), `JUMP 64`. Steering acts while held; spur, rein and jump act on the press. Keyboard, touch and replays all produce these masks.
+- **Events:** `paceChanged`, `jumped`, `landed`, each with the tick it happened on.
+- **Purity:** `npm run lint` fails if `src/core/` or `src/config/rules.js` imports anything else, uses a browser or Node global (clock included), uses `Math` beyond `abs`/`floor`/`imul`/`max`/`min`, or writes a non-integer number. All rule values live in `src/config/rules.js`.
+- **Rules version:** raise `RULES_VERSION` in `src/config/rules.js` with any change that affects scores or bot behavior. A rules change usually moves the fingerprint of the shared test script; update `SCRIPT_FINGERPRINT` in `tests/core/script.js` on purpose (`tests/core/determinism.test.js` and `e2e/engine.spec.js` both check it).
 
 ## Adding art
 

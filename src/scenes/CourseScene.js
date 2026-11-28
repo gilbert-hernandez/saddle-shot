@@ -1,12 +1,31 @@
 import Phaser from 'phaser';
-import { COURSE, DEBUG, trailColumnRange } from '../config/index.js';
+import { COURSE, DEBUG, RULES, SUB, trailColumnRange } from '../config/index.js';
+import { INPUT, createState, step } from '../core/engine.js';
 import { currentLayout } from '../layout/layout.js';
+import { createFixedStep } from '../util/fixedStep.js';
 import { dayFrom } from '../util/runFlow.js';
 import { addSceneLabel } from './sceneLabel.js';
 
-// Stub course: placeholder ground scrolling inside the 352 px playfield, a few targets and an
-// obstacle passing by, and the rider galloping. Visual only, driven by Phaser's update; the
-// fixed-tick engine replaces it in SS-3 and its view in SS-8.
+// Stub course on the SS-3 engine: the ground and a few placeholder targets scroll by the engine's
+// distance, and the placeholder rider steers, changes pace and jumps. The keyboard mapping here is
+// temporary; SS-8 adds the real input layer, rendering and camera.
+
+/**
+ * Temporary key mapping (Phaser key names) to input bits. SS-8 replaces it.
+ * @type {[string, number][]}
+ */
+const KEYS = [
+  ['A', INPUT.STEER_LEFT],
+  ['LEFT', INPUT.STEER_LEFT],
+  ['D', INPUT.STEER_RIGHT],
+  ['RIGHT', INPUT.STEER_RIGHT],
+  ['W', INPUT.SPUR],
+  ['UP', INPUT.SPUR],
+  ['S', INPUT.REIN],
+  ['DOWN', INPUT.REIN],
+  ['SPACE', INPUT.JUMP],
+];
+
 export default class CourseScene extends Phaser.Scene {
   constructor() {
     super('Course');
@@ -16,8 +35,11 @@ export default class CourseScene extends Phaser.Scene {
   init(data) {
     this.day = dayFrom(data);
     this.pauseOpen = false;
-    /** @type {Phaser.GameObjects.Image[]} */
+    /** @type {{image: Phaser.GameObjects.Image, y: number}[]} */
     this.passing = [];
+    // A new seed per course until the tournament owns the run seed (SS-12).
+    this.engine = createState(Date.now() >>> 0);
+    this.fixedStep = createFixedStep();
   }
 
   create() {
@@ -36,13 +58,14 @@ export default class CourseScene extends Phaser.Scene {
     this.grounds = [this.grass, this.trail, this.vergeLeft, this.vergeRight];
 
     const colX = (col) => x0 + col * tile + tile / 2;
-    this.passing = [
-      this.add.image(colX(1), 60, 'target_butt_large'),
-      this.add.image(colX(9), 240, 'target_butt_small'),
-      this.add.image(colX(2), 400, 'target_pennant'),
-      this.add.image(colX(first + 1), 160, 'obstacle_hay'),
-      this.add.image(colX(last), 480, 'arrow_bundle'),
+    const placeholders = [
+      { col: 1, y: 60, key: 'target_butt_large' },
+      { col: 9, y: 240, key: 'target_butt_small' },
+      { col: 2, y: 400, key: 'target_pennant' },
+      { col: first + 1, y: 160, key: 'obstacle_hay' },
+      { col: last, y: 480, key: 'arrow_bundle' },
     ];
+    this.passing = placeholders.map(({ col, y, key }) => ({ image: this.add.image(colX(col), y, key), y }));
 
     if (!this.anims.exists('rider_gallop')) {
       this.anims.create({
@@ -52,9 +75,29 @@ export default class CourseScene extends Phaser.Scene {
         repeat: -1,
       });
     }
-    this.rider = this.add.sprite(colX(first + 1), course.rider.y, 'rider_archer_gallop').play('rider_gallop');
+    this.riderY = course.rider.y;
+    this.rider = this.add.sprite(colX(first + 1), this.riderY, 'rider_archer_gallop').play('rider_gallop');
 
-    addSceneLabel(this);
+    const keyboard = this.input.keyboard;
+    this.keys = KEYS.map(([name, bit]) => ({ key: keyboard.addKey(name), bit }));
+    // Presses since the last tick, so a tap shorter than a tick still reaches the engine.
+    this.tapped = 0;
+    for (const { key, bit } of this.keys) key.on('down', () => (this.tapped |= bit));
+
+    // Dev builds show the pace at the playfield's top-left, clear of the HUD panels (no HUD for it yet).
+    const label = addSceneLabel(this);
+    this.paceLabel = label
+      ? this.add
+          .text(x0 + 4, 4, '', {
+            fontFamily: 'monospace',
+            fontSize: '12px',
+            color: '#ffffff',
+            backgroundColor: '#000000',
+          })
+          .setDepth(label.depth)
+      : null;
+    this.draw();
+
     this.scene.launch('UI', { day: this.day });
     this.input.keyboard.on('keydown-ESC', () => this.openPause());
     if (DEBUG.enabled) {
@@ -64,13 +107,29 @@ export default class CourseScene extends Phaser.Scene {
   }
 
   update(_time, delta) {
-    const dy = (COURSE.stubScrollSpeed * delta) / 1000;
-    for (const ground of this.grounds) ground.tilePositionY -= dy;
-    const height = this.scale.height;
-    for (const thing of this.passing) {
-      thing.y += dy;
-      if (thing.y > height + thing.height) thing.y = -thing.height;
+    const held = this.keys.reduce((bits, { key, bit }) => (key.isDown ? bits | bit : bits), 0);
+    for (let ticks = this.fixedStep.advance(delta); ticks > 0; ticks -= 1) {
+      this.engine = step(this.engine, held | this.tapped).state;
+      this.tapped = 0;
     }
+    this.draw();
+  }
+
+  /** Place everything from the engine state. */
+  draw() {
+    const { rider, world } = this.engine;
+    const scrolled = world.distance / SUB;
+    for (const ground of this.grounds) ground.tilePositionY = -scrolled;
+    const height = this.scale.height;
+    for (const { image, y } of this.passing) {
+      const span = height + 2 * image.height;
+      image.y = ((y + scrolled + image.height) % span) - image.height;
+    }
+    const lift = rider.height / SUB;
+    this.rider.x = currentLayout().course.playfield.x + rider.x / SUB;
+    this.rider.y = this.riderY - lift;
+    this.rider.setScale(1 + lift / (4 * RULES.jump.peakHeight));
+    this.paceLabel?.setText(rider.pace.toUpperCase());
   }
 
   openPause() {
@@ -84,6 +143,7 @@ export default class CourseScene extends Phaser.Scene {
   /** Called by Pause once it is closing. */
   closePause() {
     this.pauseOpen = false;
+    this.fixedStep.reset();
     this.scene.resume('UI');
     this.scene.resume();
   }

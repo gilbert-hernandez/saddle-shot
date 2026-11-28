@@ -2,8 +2,38 @@ import js from '@eslint/js';
 import globals from 'globals';
 import prettier from 'eslint-config-prettier';
 
-// The src/core/ purity rules (no Phaser, no Math.random, no clock, integers only) arrive with
-// src/core/ in SS-3.
+// The engine must give the same results everywhere, so it can't use anything outside the rules.
+const purity = 'The engine must be pure and deterministic.';
+const pureRules = {
+  'no-restricted-imports': [
+    'error',
+    {
+      patterns: [
+        {
+          regex: '^(?!\\./[\\w-]+\\.js$|\\.\\./config/rules\\.js$)',
+          message: `${purity} Import only from core and config/rules.js.`,
+        },
+      ],
+    },
+  ],
+  'no-restricted-globals': [
+    'error',
+    ...[...new Set([...Object.keys(globals.browser), ...Object.keys(globals.node), 'Date', 'Intl', 'globalThis'])].map(
+      (name) => ({ name, message: purity }),
+    ),
+  ],
+  'no-restricted-syntax': [
+    'error',
+    ...[
+      'MemberExpression[object.name="Math"][computed=true]',
+      'MemberExpression[object.name="Math"][property.name!=/^(abs|floor|imul|max|min)$/]',
+      ':not(MemberExpression) > Identifier[name="Math"]',
+    ].map((selector) => ({ selector, message: `${purity} Use only Math.abs, floor, imul, max and min.` })),
+    { selector: 'Literal[raw=/^[0-9_]*[.][0-9]|^[0-9._]+e-/i]', message: `${purity} Use integers only.` },
+    { selector: 'ImportExpression', message: `${purity} No dynamic imports.` },
+    { selector: 'MetaProperty', message: `${purity} No import.meta.` },
+  ],
+};
 
 export default [
   {
@@ -21,6 +51,11 @@ export default [
   },
   // Game code runs in the browser.
   { files: ['src/**/*.js'], languageOptions: { globals: globals.browser } },
+  { files: ['src/core/**/*.js', 'src/config/rules.js'], rules: pureRules },
+  {
+    files: ['src/config/rules.js'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [{ regex: '.', message: purity }] }] },
+  },
   // Unit tests run in Node (Vitest).
   { files: ['tests/**/*.js'], languageOptions: { globals: globals.node } },
   // Playwright specs run in Node but pass callbacks into the page.

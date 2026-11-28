@@ -4,6 +4,16 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.0.3] - 2026-11-28
+
+### Added
+
+- **Core engine** (SS-3): a pure, deterministic engine in `src/core/`. It runs fixed 60 Hz ticks with a seeded RNG and integer math only, so the same seed and inputs give the same run in browsers and Node. It covers the per-tick input mask, forward scrolling that never stops, steering with acceleration clamped to the 3-tile trail, Trot/Canter/Gallop with speed easing, jumping with a cooldown, and `paceChanged`/`jumped`/`landed` events. Rules tunables and `rulesVersion` 1 live in `src/config/rules.js`. A lint rule keeps the engine pure, and a fingerprint test checks that Node and the browser agree.
+
+### Changed
+
+- The stub course runs on the engine: the ground scrolls by engine distance, and the placeholder rider steers (A/D, ←/→), changes pace (W/S, ↑/↓) and jumps (Space). The mapping is temporary until SS-8. Dev builds show the pace at the top of the playfield.
+
 ## [0.0.2] - 2026-11-28
 
 ### Added
