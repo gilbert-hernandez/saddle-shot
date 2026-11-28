@@ -4,6 +4,18 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.0.4] - 2026-11-28
+
+### Added
+
+- **Course builder** (SS-4): courses are stitched from hand-made segments. A segment is written as ASCII (11 characters per 32 px row, top line first, as on screen) using a legend of hay, fences, barrels, carts, mud, arrow bundles, target butts, spectators, heralds and banners. A day table sets each of the 7 days' length, weighted segment pool, busy-run limit and allowed objects. `buildCourse(day, seed)` gives the same course for the same day and seed, opens and closes with a calm segment, and never uses the run's own random numbers. A validator checks every segment and built course: objects in the right place, clear segment edges, target spacing, and always a way through for the rider (spacing rules in `RULES.course`). There are 3 calm and 12 busy segments to start.
+- `npm run course -- <day> <seed>` prints a course as ASCII and checks it.
+
+### Changed
+
+- The stub course draws the day's built course as placeholders that scroll with the ground, in place of the five looping placeholders. Nothing collides yet.
+- The engine purity lint also covers `src/courses/`, and the engine may import course data.
+
 ## [0.0.3] - 2026-11-28
 
 ### Added

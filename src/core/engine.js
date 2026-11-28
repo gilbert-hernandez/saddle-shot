@@ -1,4 +1,5 @@
 import { RULES_VERSION } from '../config/rules.js';
+import { hashJson } from './hash.js';
 import { INPUT, pressed, steerDirection } from './input.js';
 import { changePace, createRider, easeSpeed, steer, updateJump } from './rider.js';
 import { seedRng } from './rng.js';
@@ -77,10 +78,5 @@ export function step(state, input) {
  * @returns {number}
  */
 export function fingerprint(state) {
-  const text = JSON.stringify(state);
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i += 1) {
-    hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
-  }
-  return hash;
+  return hashJson(state);
 }

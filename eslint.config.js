@@ -10,8 +10,8 @@ const pureRules = {
     {
       patterns: [
         {
-          regex: '^(?!\\./[\\w-]+\\.js$|\\.\\./config/rules\\.js$)',
-          message: `${purity} Import only from core and config/rules.js.`,
+          regex: '^(?!\\./[\\w-]+\\.js$|\\.\\./courses/[\\w-]+\\.js$|\\.\\./config/rules\\.js$)',
+          message: `${purity} Import only from core, courses and config/rules.js.`,
         },
       ],
     },
@@ -51,7 +51,24 @@ export default [
   },
   // Game code runs in the browser.
   { files: ['src/**/*.js'], languageOptions: { globals: globals.browser } },
-  { files: ['src/core/**/*.js', 'src/config/rules.js'], rules: pureRules },
+  { files: ['src/core/**/*.js', 'src/courses/**/*.js', 'src/config/rules.js'], rules: pureRules },
+  // Course data is read by the engine, never the other way round.
+  {
+    files: ['src/courses/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(?!\\./[\\w-]+\\.js$|\\.\\./config/rules\\.js$)',
+              message: `${purity} Course data imports only other course files and config/rules.js.`,
+            },
+          ],
+        },
+      ],
+    },
+  },
   {
     files: ['src/config/rules.js'],
     rules: { 'no-restricted-imports': ['error', { patterns: [{ regex: '.', message: purity }] }] },

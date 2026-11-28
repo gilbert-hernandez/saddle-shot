@@ -12,6 +12,7 @@ npm run dev        # dev server with hot reload
 npm test           # unit tests (Vitest)
 npm run build      # static production build into dist/
 npm run preview    # serve dist/ locally
+npm run course -- 3 12345  # print and check Day 3's course for seed 12345
 ```
 
 `dist/` runs from any static web server and any path. The dev server is at http://localhost:5177. In `npm run dev`, each scene shows its name, and in a course `T` ends the course (Bonus Range → Tally → next day) and `G` ends the run.
@@ -88,8 +89,50 @@ out.events; // [{ type: 'paceChanged', tick: 0, from: 'trot', to: 'canter' }]
 - **Units:** positions are sub-pixels (1/256 px), speeds are sub-pixels per tick, times are ticks. The state holds integers only; scenes divide by `SUB` (256) to draw.
 - **Input bits:** `STEER_LEFT 1`, `STEER_RIGHT 2`, `SPUR 4`, `REIN 8`, `DRAW_LEFT 16`, `DRAW_RIGHT 32` (reserved until SS-6), `JUMP 64`. Steering acts while held; spur, rein and jump act on the press. Keyboard, touch and replays all produce these masks.
 - **Events:** `paceChanged`, `jumped`, `landed`, each with the tick it happened on.
-- **Purity:** `npm run lint` fails if `src/core/` or `src/config/rules.js` imports anything else, uses a browser or Node global (clock included), uses `Math` beyond `abs`/`floor`/`imul`/`max`/`min`, or writes a non-integer number. All rule values live in `src/config/rules.js`.
+- **Purity:** `npm run lint` fails if `src/core/`, `src/courses/` or `src/config/rules.js` imports anything outside them (course data never imports the engine), uses a browser or Node global (clock included), uses `Math` beyond `abs`/`floor`/`imul`/`max`/`min`, or writes a non-integer number. All rule values live in `src/config/rules.js`.
 - **Rules version:** raise `RULES_VERSION` in `src/config/rules.js` with any change that affects scores or bot behavior. A rules change usually moves the fingerprint of the shared test script; update `SCRIPT_FINGERPRINT` in `tests/core/script.js` on purpose (`tests/core/determinism.test.js` and `e2e/engine.spec.js` both check it).
+
+## Courses
+
+Each day's course is stitched from hand-made **segments** in `src/courses/segments.js`, picked by a seeded RNG from that day's pool in `src/courses/days.js`. `buildCourse(day, seed)` in `src/core/course.js` always gives the same course for the same day and seed, and never touches the run's own random numbers.
+
+A segment is written as ASCII, one 11-character string per 32 px row, **top line first, as on screen** (the rider enters from the bottom). Columns 1–4 and 8–11 are verges, the middle three are the trail:
+
+```js
+{
+  id: 'hay-left',
+  tier: 1, // 0 = calm (no obstacles) ... 4 = dense
+  rows: [
+    '...........',
+    '...........',
+    '.T.........', // large target on the left verge
+    '...........',
+    '...........',
+    '....h......', // hay bale in the left lane
+    '...........',
+    '.........t.', // small target on the right verge
+    '...........',
+    '...........',
+  ],
+}
+```
+
+| Symbol      | Object                                            | Goes on | Rider         |
+| ----------- | ------------------------------------------------- | ------- | ------------- |
+| `.`         | empty                                             |         |               |
+| `h` `f`     | hay, fence                                        | trail   | jumps it      |
+| `b`         | barrel                                            | trail   | blocked       |
+| `c`         | cart (2 rows; write it once, on its bottom row)   | trail   | blocked       |
+| `~`         | mud                                               | trail   | rides through |
+| `a`         | arrow bundle                                      | trail   | picks it up   |
+| `T` `t`     | large, small target butt                          | verge   |               |
+| `s` `e` `n` | spectator, herald, royal banner (penalty objects) | verge   |               |
+
+Rules every segment and built course must meet (`validateGrid` in `src/core/courseCheck.js`; distances in `RULES.course`): obstacles and pickups on the trail, targets and penalty objects on the verges, no two objects on one tile, no obstacles on the trail in the first and last 2 rows (so any two segments join), targets on one side at least 3 rows apart, and always a way through: a lane change needs 2 obstacle-free rows in both lanes, and jumps on one route must be at least 5 rows apart.
+
+Day table entries: `length` (rows before the closing calm segment), `pool` (`[id, weight]` pairs; calm entries open, close and break up the course), `maxBusyRun` (busy segments allowed in a row before a calm one) and `kinds` (the object kinds allowed that day).
+
+To add or change a segment: edit it, add it to a day's pool, look at it with `npm run course -- <day> <seed>` (prints the course with segment ids and checks it), then `npm test`. Course content is rules content: an edit moves the recorded course fingerprints in `tests/core/course.test.js`, so update them on purpose, and once scores exist, raise `RULES_VERSION`.
 
 ## Adding art
 

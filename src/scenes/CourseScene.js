@@ -1,14 +1,30 @@
 import Phaser from 'phaser';
 import { COURSE, DEBUG, RULES, SUB, trailColumnRange } from '../config/index.js';
+import { buildCourse } from '../core/course.js';
 import { INPUT, createState, step } from '../core/engine.js';
 import { currentLayout } from '../layout/layout.js';
 import { createFixedStep } from '../util/fixedStep.js';
 import { dayFrom } from '../util/runFlow.js';
 import { addSceneLabel } from './sceneLabel.js';
 
-// Stub course on the SS-3 engine: the ground and a few placeholder targets scroll by the engine's
-// distance, and the placeholder rider steers, changes pace and jumps. The keyboard mapping here is
-// temporary; SS-8 adds the real input layer, rendering and camera.
+// Stub course on the SS-3 engine: the ground and the day's built course (SS-4) scroll by the engine's
+// distance, and the placeholder rider steers, changes pace and jumps. Nothing collides yet. The
+// keyboard mapping and drawing here are temporary; SS-8 adds the real input layer, rendering and camera.
+
+/** Placeholder art for each course object kind. SS-8 replaces it. */
+const ART = {
+  hay: 'obstacle_hay',
+  fence: 'obstacle_fence',
+  barrel: 'obstacle_barrel',
+  cart: 'obstacle_cart',
+  mud: 'obstacle_mud',
+  arrowBundle: 'arrow_bundle',
+  targetLarge: 'target_butt_large',
+  targetSmall: 'target_butt_small',
+  spectator: 'char_spectator_cheer',
+  herald: 'char_herald_idle',
+  banner: 'obstacle_banner',
+};
 
 /**
  * Temporary key mapping (Phaser key names) to input bits. SS-8 replaces it.
@@ -35,10 +51,12 @@ export default class CourseScene extends Phaser.Scene {
   init(data) {
     this.day = dayFrom(data);
     this.pauseOpen = false;
-    /** @type {{image: Phaser.GameObjects.Image, y: number}[]} */
-    this.passing = [];
     // A new seed per course until the tournament owns the run seed (SS-12).
-    this.engine = createState(Date.now() >>> 0);
+    this.seed = Date.now() >>> 0;
+    this.engine = createState(this.seed);
+    this.course = buildCourse(this.day, this.seed);
+    /** @type {{image: Phaser.GameObjects.Image, row: number, rows: number}[]} */
+    this.objects = [];
     this.fixedStep = createFixedStep();
   }
 
@@ -58,14 +76,11 @@ export default class CourseScene extends Phaser.Scene {
     this.grounds = [this.grass, this.trail, this.vergeLeft, this.vergeRight];
 
     const colX = (col) => x0 + col * tile + tile / 2;
-    const placeholders = [
-      { col: 1, y: 60, key: 'target_butt_large' },
-      { col: 9, y: 240, key: 'target_butt_small' },
-      { col: 2, y: 400, key: 'target_pennant' },
-      { col: first + 1, y: 160, key: 'obstacle_hay' },
-      { col: last, y: 480, key: 'arrow_bundle' },
-    ];
-    this.passing = placeholders.map(({ col, y, key }) => ({ image: this.add.image(colX(col), y, key), y }));
+    this.objects = this.course.objects.map(({ kind, col, row, rows }) => ({
+      image: this.add.image(colX(col), 0, ART[kind]).setVisible(false),
+      row,
+      rows,
+    }));
 
     if (!this.anims.exists('rider_gallop')) {
       this.anims.create({
@@ -120,10 +135,12 @@ export default class CourseScene extends Phaser.Scene {
     const { rider, world } = this.engine;
     const scrolled = world.distance / SUB;
     for (const ground of this.grounds) ground.tilePositionY = -scrolled;
+    // Row r of the course reaches the rider once the distance is r tiles.
     const height = this.scale.height;
-    for (const { image, y } of this.passing) {
-      const span = height + 2 * image.height;
-      image.y = ((y + scrolled + image.height) % span) - image.height;
+    const { tile } = COURSE;
+    for (const { image, row, rows } of this.objects) {
+      image.y = this.riderY - ((row + rows / 2) * tile - scrolled);
+      image.setVisible(image.y > -image.height && image.y < height + image.height);
     }
     const lift = rider.height / SUB;
     this.rider.x = currentLayout().course.playfield.x + rider.x / SUB;

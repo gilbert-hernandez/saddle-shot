@@ -34,6 +34,14 @@ export const RULES = {
     peakHeight: 16, // px
     cooldownTicks: 12,
   },
+  // What a valid course is (SS-4), in 32 px rows. Set for Gallop, the hardest case: about 3 px a
+  // tick forward and at most 2 px a tick sideways.
+  course: {
+    seamRows: 2, // rows at both ends of a segment with no obstacle on the trail, so any two join
+    laneChangeRows: 2, // clear rows both lanes need for a one-column move (32 px takes ~1.5 rows)
+    jumpGapRows: 5, // rows between jumps on one route (air plus cooldown is 48 ticks, ~4.5 rows)
+    targetGapRows: 3, // rows between targets on the same side; revisited with draw time in SS-6
+  },
   // The most ticks one rendered frame may run; time past that is dropped.
   maxTicksPerFrame: 5,
 };
