@@ -102,6 +102,27 @@ export const RULES = {
   pickups: {
     arrowBundle: { arrows: 6, box: { halfWidth: 8, bottom: 8, top: 24 } },
   },
+  // Targets (SS-7): circles centered on their tile, radius and dead-center radius in px, 10 rings of
+  // equal width. A target with no hits is missed once the rider is missRows rows past its center;
+  // tests/core/targets.test.js checks that's far enough that a missed target can't be hit after.
+  targets: {
+    kinds: {
+      targetLarge: { radius: 16, deadCenter: 1 },
+      targetSmall: { radius: 12, deadCenter: 1 },
+    },
+    rings: 10,
+    missRows: 6,
+  },
+  // Points: ring points (10 inner .. 1 outer) plus the dead-center bonus, times the multiplier for
+  // the pace the arrow was fired at (num/den, rounded down).
+  scoring: {
+    deadCenterBonus: 5,
+    pace: {
+      trot: { num: 1, den: 1 },
+      canter: { num: 3, den: 2 },
+      gallop: { num: 2, den: 1 },
+    },
+  },
   // The most ticks one rendered frame may run; time past that is dropped.
   maxTicksPerFrame: 5,
 };

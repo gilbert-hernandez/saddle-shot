@@ -88,7 +88,8 @@ out.events; // [{ type: 'paceChanged', tick: 0, from: 'trot', to: 'canter' }]
 
 - **Units:** positions are sub-pixels (1/256 px), speeds are sub-pixels per tick, times are ticks. The state holds integers only; scenes divide by `SUB` (256) to draw.
 - **Input bits:** `STEER_LEFT 1`, `STEER_RIGHT 2`, `SPUR 4`, `REIN 8`, `DRAW_LEFT 16`, `DRAW_RIGHT 32`, `JUMP 64`. Steering and drawing act while held; spur, rein and jump act on the press. Keyboard, touch and replays all produce these masks.
-- **Events:** `paceChanged`, `jumped`, `landed`, `enteredMud`, `crashed`, `respawned`, `outOfHorseshoes`, `drawStarted`, `fired`, `drawCancelled`, `dryDraw`, `arrowLanded`, `pickedUp`, each with the tick it happened on.
+- **Events:** `paceChanged`, `jumped`, `landed`, `enteredMud`, `crashed`, `respawned`, `outOfHorseshoes`, `drawStarted`, `fired`, `drawCancelled`, `dryDraw`, `arrowLanded`, `pickedUp`, `targetHit`, `targetMissed`, each with the tick it happened on. A `targetHit` follows the `arrowLanded` of the arrow that made it.
+- **Score:** the state holds `score` and the tile keys of the targets hit (`targetsHit`) and missed (`targetsMissed`), so replays and the fingerprint cover them.
 - **Purity:** `npm run lint` fails if `src/core/`, `src/courses/` or `src/config/rules.js` imports anything outside them (course data never imports the engine), uses a browser or Node global (clock included), uses `Math` beyond `abs`/`floor`/`imul`/`max`/`min`, or writes a non-integer number. All rule values live in `src/config/rules.js`.
 - **Rules version:** raise `RULES_VERSION` in `src/config/rules.js` with any change that affects scores or bot behavior. A rules change usually moves the fingerprint of the shared test script; update `SCRIPT_FINGERPRINT` in `tests/core/script.js` on purpose (`tests/core/determinism.test.js` and `e2e/engine.spec.js` both check it).
 
@@ -129,7 +130,7 @@ A segment is written as ASCII, one 11-character string per 32 px row, **top line
 | `p`         | loose pig (moving)                                | trail   | steers around         |
 | `r`         | rival rider (moving)                              | trail   | steers around         |
 | `a`         | arrow bundle                                      | trail   | picks it up           |
-| `T` `t`     | large, small target butt                          | verge   |                       |
+| `T` `t`     | large, small target butt (scored by rings)        | verge   | shoots it             |
 | `s` `e` `n` | spectator, herald, royal banner (penalty objects) | verge   |                       |
 
 Rules every segment and built course must meet (`validateGrid` in `src/core/courseCheck.js`; distances in `RULES.course`): obstacles and pickups on the trail, targets and penalty objects on the verges, no two objects on one tile, no obstacles on the trail in the first and last 2 rows (so any two segments join), targets on one side at least 3 rows apart, and always a way through: a lane change needs 2 obstacle-free rows in both lanes, and jumps on one route must be at least 5 rows apart. A moving object counts as the tiles in its footprint (below), and its footprint rows must also stay out of the seams.
@@ -160,11 +161,23 @@ The bow is engine rules too (`src/core/bow.js`); every number is in `src/config/
 - **Wobble:** holding past full draw makes the aim wobble, growing to `bow.wobble.max` px. At release the landing spot is shifted sideways and forward by amounts drawn from the **run's seeded RNG**, so replays match. A clean release draws nothing from it. Any new use of the run RNG must come after the bow in the step, or recorded runs change.
 - **Reload:** `bow.reloadTicks` after each shot. Holding a draw bit through the reload starts the next draw as soon as it ends; after a crash or an empty quiver, press again.
 - **Quiver:** 12 arrows, never more. With none left, a press reports `dryDraw`. Riding over an arrow bundle adds `pickups.arrowBundle.arrows`, capped at 12. Each bundle is collected once per run (by its tile, in the state's `picked`), even if a crash puts the rider back before it; with a full quiver it's left for later.
-- **Landing:** only the landing spot counts; arrows pass over everything in flight. `arrowLanded` gives the spot in course coordinates and `offField`. What it lands on is checked by later tickets (targets, penalty objects).
+- **Landing:** only the landing spot counts; arrows pass over everything in flight. `arrowLanded` gives the spot in course coordinates and `offField`. A landing on a target scores (see Targets); penalty objects are checked in SS-10.
 - **Crashes:** a crash cancels a draw (the arrow is kept). Arrows in flight still land during a crash and after the run is over.
 - **Target spacing** (`course.targetGapRows`, 3) was checked against draw time: at Gallop a shot to the inner verge column plus the reload fits between two targets 3 rows apart; outer targets need a slower pace or a choice.
 
 The temporary keys are Q (draw left) and E (draw right) until the real input layer.
+
+## Targets
+
+Scoring is engine rules too (`src/core/targets.js`); every number is in `src/config/rules.js` under `targets` and `scoring`.
+
+- **Geometry:** a target butt is a circle centered on its tile, `targets.kinds.<kind>.radius` px (16 large, 12 small), split into 10 rings of equal width: 10 at the center down to 1 at the edge.
+- **Rings:** an arrow scores the ring its landing spot is in. Distances are compared squared, in integers, so ring lines are exact: a landing exactly on a line scores the higher ring (as in archery), and one exactly on the edge scores 1. Outside every target scores nothing.
+- **Dead center:** a landing within `deadCenter` px of the center adds `scoring.deadCenterBonus`.
+- **Pace:** points are multiplied by the multiplier for the pace the arrow was **fired** at (`scoring.pace`, Trot ×1, Canter ×3/2, Gallop ×2, rounded down). Each arrow remembers its pace, so spurring after release changes nothing.
+- **Several hits:** a target takes any number of arrows and each scores. `targetHit` carries the ring, `deadCenter`, `base` (ring plus bonus) and `points` (after the pace), the landing spot and its offset from the center (`dx`, `dy`) for the hit mark. If an arrow is on two targets the nearer center wins.
+- **Misses:** a target with no hits is reported once by `targetMissed` when the rider is `targets.missRows` rows past its center. That distance is chosen so a missed target can never be hit afterwards: not by an arrow still in flight, and not after a crash puts the rider back (`tests/core/targets.test.js` recomputes both bounds from the rules, so retuning ranges, speeds, wobble, radii or the respawn distance can't break it silently).
+- **Timing:** arrows that land during a crash or after the run is over still score. Misses are only checked while the rider moves.
 
 ## Adding art
 

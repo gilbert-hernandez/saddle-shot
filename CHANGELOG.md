@@ -4,6 +4,21 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.0.7] - 2026-11-28
+
+### Added
+
+- **Target scoring** (SS-7): an arrow that lands on a target butt scores by how close it is to the center. Each butt has 10 evenly spaced rings worth 10 (center) down to 1 (edge); a landing exactly on a ring line scores the higher ring, as in archery. Large butts have a 16 px radius, small ones 12 px. A landing in the small dead-center core adds a 5-point bonus. Landing anywhere else scores nothing.
+- **Pace multiplier:** points are multiplied by the pace the arrow was fired at: Trot ×1, Canter ×1.5, Gallop ×2, rounded down. Each arrow remembers its pace, so spurring after a shot changes nothing.
+- **Several arrows per target:** a target takes any number of arrows, and each one scores and leaves a hit mark where it landed.
+- **Missed targets:** a target passed without a hit is reported once (`targetMissed`) when the rider is 6 rows past it. That's far enough that a missed target can never be hit afterwards, even by an arrow still in flight or after a crash puts the rider back, and a test recomputes this from the rules.
+- New events `targetHit` (ring, dead center, points, landing spot and offset from the center) and `targetMissed`. The run state holds `score` and the targets hit and missed. Arrows that land during a crash or after the run is over still score. The numbers are in `src/config/rules.js` under `targets` and `scoring`.
+- The course screen shows a hit mark where each arrow lands on a target, floats its points (and `DEAD CENTER`) above it, and dims missed targets; the HUD score follows the engine (temporary until SS-8 and SS-15).
+
+### Changed
+
+- `pickupKey` is now `tileKey`, since targets use it too. The engine's recorded fingerprint changed on purpose (the state has new fields); `rulesVersion` stays 1 because nothing is recorded or compared yet.
+
 ## [0.0.6] - 2026-11-28
 
 ### Added

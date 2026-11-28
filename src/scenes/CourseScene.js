@@ -3,7 +3,8 @@ import { COURSE, DEBUG, RULES, SUB, trailColumnRange } from '../config/index.js'
 import { courseFor } from '../core/course.js';
 import { arrowPosition, wobbleAmount } from '../core/bow.js';
 import { INPUT, createState, step } from '../core/engine.js';
-import { objectPosition, pickupKey, touching } from '../core/obstacles.js';
+import { objectPosition, tileKey, touching } from '../core/obstacles.js';
+import { targetCenter } from '../core/targets.js';
 import { currentLayout } from '../layout/layout.js';
 import { createFixedStep } from '../util/fixedStep.js';
 import { dayFrom } from '../util/runFlow.js';
@@ -13,11 +14,21 @@ import { addSceneLabel } from './sceneLabel.js';
 // distance, the placeholder rider steers, changes pace and jumps, and obstacles crash it (SS-5).
 // Moving obstacles are drawn where the engine puts them. Q / E draw the bow (SS-6): a meter above the
 // rider fills and shakes with wobble, arrows fly with a small arc and leave marks where they land.
+// Arrows that land on a target leave a hit mark there and pop up their points; targets passed
+// without a hit are dimmed (SS-7).
 // The keyboard mapping and drawing here are temporary; SS-8 adds the real input layer, rendering and
 // camera, SS-15 the real game over flow.
 
 /** Most stuck-arrow marks kept on the ground; the oldest is reused. */
 const MAX_MARKS = 48;
+/** Most hit marks kept on targets; the oldest is reused. */
+const MAX_HIT_MARKS = 64;
+/** How long a hit's points float above the target, ms. */
+const POPUP_MS = 600;
+/** How far a popup rises while it fades, px. */
+const POPUP_RISE = 16;
+/** Missed targets are drawn at this alpha. */
+const MISSED_ALPHA = 0.5;
 /** Height of an arrow's drawn arc at mid-flight, px. */
 const ARC_PX = 12;
 
@@ -77,6 +88,10 @@ export default class CourseScene extends Phaser.Scene {
     this.fixedStep = createFixedStep();
     /** Where landed arrows lie, course sub-px, oldest first. */
     this.marks = [];
+    /** Where arrows hit targets, course sub-px, oldest first. */
+    this.hitMarks = [];
+    /** @type {{text: Phaser.GameObjects.Text, x: number, y: number, born: number}[]} floating points */
+    this.popups = [];
     /** Scene time of the last dry draw, for the HUD's EMPTY flash. */
     this.dryDrawAt = -Infinity;
   }
@@ -121,6 +136,9 @@ export default class CourseScene extends Phaser.Scene {
     this.riderY = course.rider.y;
     // Marks lie on the ground under the rider, so they are made before it.
     this.markImages = Array.from({ length: MAX_MARKS }, () => this.add.image(0, 0, 'arrow_stuck').setVisible(false));
+    this.hitMarkImages = Array.from({ length: MAX_HIT_MARKS }, () =>
+      this.add.image(0, 0, 'target_hitmark').setVisible(false),
+    );
     this.rider = this.add.sprite(colX(first + 1), this.riderY, 'rider_archer_gallop').play('rider_gallop');
     /** @type {Phaser.GameObjects.Sprite[]} */
     this.arrowSprites = [];
@@ -165,6 +183,12 @@ export default class CourseScene extends Phaser.Scene {
         if (event.type === 'arrowLanded') {
           this.marks.push({ x: event.x, y: event.y });
           if (this.marks.length > MAX_MARKS) this.marks.shift();
+        } else if (event.type === 'targetHit') {
+          // The hit replaces the stuck-arrow mark its landing just left.
+          this.marks.pop();
+          this.hitMarks.push({ x: event.x, y: event.y });
+          if (this.hitMarks.length > MAX_HIT_MARKS) this.hitMarks.shift();
+          this.addPopup(event);
         } else if (event.type === 'dryDraw') {
           this.dryDrawAt = this.time.now;
         }
@@ -187,11 +211,14 @@ export default class CourseScene extends Phaser.Scene {
     const height = this.scale.height;
     const { tile } = COURSE;
     const x0 = currentLayout().course.playfield.x;
-    const { picked } = this.engine;
+    const { picked, targetsMissed } = this.engine;
     for (const { image, object } of this.objects) {
-      if (object.category === 'pickup' && picked.includes(pickupKey(object))) {
+      if (object.category === 'pickup' && picked.includes(tileKey(object))) {
         image.setVisible(false);
         continue;
+      }
+      if (object.category === 'target') {
+        image.setAlpha(targetsMissed.includes(tileKey(object)) ? MISSED_ALPHA : 1);
       }
       const at = objectPosition(object, world.distance);
       // Centered on its rows, or on the art if that is taller (the rival).
@@ -218,6 +245,7 @@ export default class CourseScene extends Phaser.Scene {
     }
     this.drawMeter(bow, x0 + rider.x / SUB, this.rider.y - 36);
     this.drawArrows(x0, scrolled);
+    this.drawPopups(x0, scrolled);
     // Blink while invulnerable: shown on even 4-tick blocks.
     this.rider.setVisible(rider.safe === 0 || ((rider.safe >> 2) & 1) === 0);
     if (this.paceLabel) {
@@ -265,11 +293,56 @@ export default class CourseScene extends Phaser.Scene {
       sprite.setPosition(x0 + at.x / SUB, toScreenY(at.y) - 4 * ARC_PX * t * (1 - t));
       sprite.setAngle(arrow.side * 90);
     });
-    this.markImages.forEach((image, i) => {
-      const mark = this.marks[i];
-      const y = mark ? toScreenY(mark.y) : -100;
-      image.setVisible(Boolean(mark) && y > -8 && y < height + 8);
-      if (mark) image.setPosition(x0 + mark.x / SUB, y);
+    /** @param {Phaser.GameObjects.Image[]} images @param {{x: number, y: number}[]} marks */
+    const place = (images, marks) =>
+      images.forEach((image, i) => {
+        const mark = marks[i];
+        const y = mark ? toScreenY(mark.y) : -100;
+        image.setVisible(Boolean(mark) && y > -8 && y < height + 8);
+        if (mark) image.setPosition(x0 + mark.x / SUB, y);
+      });
+    place(this.markImages, this.marks);
+    place(this.hitMarkImages, this.hitMarks);
+  }
+
+  /**
+   * Float a hit's points (and DEAD CENTER) above its target.
+   * @param {Extract<import('../core/engine.js').Event, {type: 'targetHit'}>} hit
+   */
+  addPopup(hit) {
+    const target = this.course.objects.find((o) => o.category === 'target' && tileKey(o) === hit.key);
+    if (!target) return;
+    const center = targetCenter(target);
+    const label = hit.deadCenter ? `+${hit.points}\nDEAD CENTER` : `+${hit.points}`;
+    const text = this.add
+      .text(0, 0, label, {
+        fontFamily: 'monospace',
+        fontSize: '12px',
+        color: hit.deadCenter ? '#fde047' : '#ffffff',
+        stroke: '#000000',
+        strokeThickness: 3,
+        align: 'center',
+      })
+      .setOrigin(0.5, 1);
+    this.popups.push({ text, x: center.x, y: center.y + (COURSE.tile / 2) * SUB, born: this.time.now });
+  }
+
+  /**
+   * Move popups with the ground, rising and fading; remove them when done.
+   * @param {number} x0 playfield left edge
+   * @param {number} scrolled distance in px
+   */
+  drawPopups(x0, scrolled) {
+    const now = this.time.now;
+    this.popups = this.popups.filter((popup) => {
+      const t = (now - popup.born) / POPUP_MS;
+      if (t >= 1) {
+        popup.text.destroy();
+        return false;
+      }
+      popup.text.setPosition(x0 + popup.x / SUB, this.riderY - (popup.y / SUB - scrolled) - POPUP_RISE * t);
+      popup.text.setAlpha(1 - t * t);
+      return true;
     });
   }
 

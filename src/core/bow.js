@@ -24,6 +24,7 @@ import { nextInt } from './rng.js';
  * @property {number} toY
  * @property {number} age ticks flown
  * @property {number} flight ticks from release to landing
+ * @property {import('./rider.js').Pace} pace the rider's pace at release, for scoring
  */
 
 /**
@@ -81,11 +82,11 @@ export function wobbleAmount(draw) {
 /**
  * The arrow fired by a release. Wobble shifts the landing spot sideways, then forward, by amounts
  * drawn from the run RNG; with no wobble nothing is drawn.
- * @param {{side: Side, x: number, y: number, speed: number, draw: number, rng: number}} shot
- *   x and y: the rider's position; speed: its forward speed at release
+ * @param {{side: Side, x: number, y: number, speed: number, pace: import('./rider.js').Pace, draw: number, rng: number}} shot
+ *   x and y: the rider's position; speed and pace: its forward speed and pace at release
  * @returns {{arrow: Arrow, rng: number, range: number}}
  */
-export function buildArrow({ side, x, y, speed, draw, rng }) {
+export function buildArrow({ side, x, y, speed, pace, draw, rng }) {
   const range = drawRange(draw);
   let dx = 0;
   let dy = 0;
@@ -100,7 +101,7 @@ export function buildArrow({ side, x, y, speed, draw, rng }) {
   const toX = x + side * range + dx;
   const flight = Math.max(1, ceilDiv(Math.abs(toX - x), RULES.bow.arrowSpeed));
   const toY = y + speed * flight + dy;
-  return { arrow: { side, fromX: x, fromY: y, toX, toY, age: 0, flight }, rng, range };
+  return { arrow: { side, fromX: x, fromY: y, toX, toY, age: 0, flight, pace }, rng, range };
 }
 
 /**
@@ -123,16 +124,19 @@ export function isOffField(x) {
 
 /**
  * Advance every arrow one tick; those that reach their flight time land and leave the list.
+ * `landed` holds them in the same order as their arrowLanded events.
  * @param {Arrow[]} arrows
  * @param {number} tick
- * @returns {{arrows: Arrow[], events: BowEvent[]}}
+ * @returns {{arrows: Arrow[], landed: Arrow[], events: BowEvent[]}}
  */
 export function advanceArrows(arrows, tick) {
-  if (arrows.length === 0) return { arrows, events: [] };
+  if (arrows.length === 0) return { arrows, landed: [], events: [] };
   /** @type {BowEvent[]} */
   const events = [];
   /** @type {Arrow[]} */
   const flying = [];
+  /** @type {Arrow[]} */
+  const landed = [];
   for (const arrow of arrows) {
     const age = arrow.age + 1;
     if (age >= arrow.flight) {
@@ -144,11 +148,12 @@ export function advanceArrows(arrows, tick) {
         y: arrow.toY,
         offField: isOffField(arrow.toX),
       });
+      landed.push(arrow);
     } else {
       flying.push({ ...arrow, age });
     }
   }
-  return { arrows: flying, events };
+  return { arrows: flying, landed, events };
 }
 
 /**
@@ -175,10 +180,10 @@ function bitFor(side) {
  * while the bow is idle and the quiver isn't empty, and that bit was just pressed or the reload
  * ended this tick. Letting go of the drawing side's bit fires (or cancels a draw too short).
  * @param {{bow: Bow, quiver: number, arrows: Arrow[], rng: number}} bowState
- * @param {{held: number, input: number, reloadEnded: boolean, x: number, y: number, speed: number, tick: number}} ctx
+ * @param {{held: number, input: number, reloadEnded: boolean, x: number, y: number, speed: number, pace: import('./rider.js').Pace, tick: number}} ctx
  * @returns {{bow: Bow, quiver: number, arrows: Arrow[], rng: number, events: BowEvent[]}}
  */
-export function updateBow(bowState, { held, input, reloadEnded, x, y, speed, tick }) {
+export function updateBow(bowState, { held, input, reloadEnded, x, y, speed, pace, tick }) {
   const { bow } = bowState;
   /** @type {BowEvent[]} */
   const events = [];
@@ -193,7 +198,7 @@ export function updateBow(bowState, { held, input, reloadEnded, x, y, speed, tic
       events.push({ type: 'drawCancelled', tick, side: sideName(side) });
       return { ...bowState, bow: { ...bow, side: 0, draw: 0 }, events };
     }
-    const shot = buildArrow({ side, x, y, speed, draw: bow.draw, rng: bowState.rng });
+    const shot = buildArrow({ side, x, y, speed, pace, draw: bow.draw, rng: bowState.rng });
     const quiver = bowState.quiver - 1;
     events.push({ type: 'fired', tick, side: sideName(side), range: shot.range, quiver });
     return {

@@ -5,8 +5,8 @@ import { dayFrom } from '../util/runFlow.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { addText, isPlaceholder } from './text.js';
 
-// HUD overlay on top of Course: the side panels, with stub values except the horseshoes (SS-5) and the
-// quiver (SS-6), which follow the Course scene's engine. The real HUD is SS-15.
+// HUD overlay on top of Course: the side panels, with stub values except the horseshoes (SS-5), the
+// quiver (SS-6) and the score (SS-7), which follow the Course scene's engine. The real HUD is SS-15.
 
 /** How long the quiver shows EMPTY after a dry draw, ms. */
 const EMPTY_FLASH_MS = 600;
@@ -37,12 +37,13 @@ export default class UIScene extends Phaser.Scene {
   }
 
   update() {
-    const course = /** @type {{engine?: {horseshoes: number, quiver: number}, dryDrawAt?: number}} */ (
+    const course = /** @type {{engine?: {horseshoes: number, quiver: number, score: number}, dryDrawAt?: number}} */ (
       this.scene.get('Course')
     );
     const { engine } = course;
     if (!engine) return;
     this.horseshoes.forEach((icon, i) => icon.setVisible(i < engine.horseshoes));
+    this.scoreText.setText(`SCORE ${engine.score}`);
     const empty = this.time.now - (course.dryDrawAt ?? -Infinity) < EMPTY_FLASH_MS;
     this.quiverText.setText(empty ? 'EMPTY' : `QUIVER ${engine.quiver}`);
   }

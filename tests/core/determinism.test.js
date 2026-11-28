@@ -43,6 +43,14 @@ describe('determinism', () => {
     expect(drawn.events.flat().some((e) => e.type === 'arrowLanded')).toBe(true);
   });
 
+  it('gives the same score and target lists for the same seed and inputs', () => {
+    const a = record(SCRIPT_SEED, inputScript());
+    const b = record(SCRIPT_SEED, inputScript());
+    const pick = ({ score, targetsHit, targetsMissed }) => ({ score, targetsHit, targetsMissed });
+    expect(pick(b.state)).toEqual(pick(a.state));
+    expect(a.state.targetsMissed.length).toBeGreaterThan(0);
+  });
+
   it('matches the recorded fingerprint', () => {
     expect(fingerprint(record(SCRIPT_SEED, inputScript()).state)).toBe(SCRIPT_FINGERPRINT);
   });

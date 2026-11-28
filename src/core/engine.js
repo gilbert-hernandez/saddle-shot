@@ -4,9 +4,10 @@ import { advanceArrows, cancelDraw, createBow, updateBow } from './bow.js';
 import { courseFor } from './course.js';
 import { hashJson } from './hash.js';
 import { INPUT, pressed, steerDirection } from './input.js';
-import { laneCenters, pickupKey, touching, touchingPickups } from './obstacles.js';
+import { laneCenters, tileKey, touching, touchingPickups } from './obstacles.js';
 import { changePace, createRider, easeSpeed, respawnRider, steer, updateJump } from './rider.js';
 import { seedRng } from './rng.js';
+import { hitPoints, targetAt, targetsPassed } from './targets.js';
 import { createWorld, scrollWorld } from './world.js';
 
 // The rules engine: createState(seed, day) starts a run, step(state, input) advances it one 60 Hz
@@ -30,7 +31,10 @@ export { RULES_VERSION } from '../config/rules.js';
  * @property {number} quiver arrows left
  * @property {import('./bow.js').Bow} bow
  * @property {import('./bow.js').Arrow[]} arrows arrows in flight, oldest first
- * @property {number[]} picked keys of the pickups collected, ascending (see pickupKey)
+ * @property {number[]} picked keys of the pickups collected, ascending (see tileKey)
+ * @property {number} score points scored so far
+ * @property {number[]} targetsHit keys of the targets hit at least once, ascending
+ * @property {number[]} targetsMissed keys of the targets passed without a hit, ascending
  * @property {import('./rider.js').Rider} rider
  * @property {import('./world.js').World} world
  */
@@ -48,7 +52,17 @@ export { RULES_VERSION } from '../config/rules.js';
  *   | {type: 'respawned', tick: number}
  *   | {type: 'outOfHorseshoes', tick: number}
  *   | {type: 'pickedUp', tick: number, kind: string, quiver: number}
+ *   | TargetHit
+ *   | {type: 'targetMissed', tick: number, kind: string, key: number}
  *   | import('./bow.js').BowEvent} Event
+ */
+
+/**
+ * An arrow landing on a target. `base` is ring points plus any dead-center bonus; `points` is that
+ * times the pace multiplier. x, y is the landing spot and dx, dy its offset from the target's
+ * center (sub-px), for the hit mark.
+ * @typedef {{type: 'targetHit', tick: number, kind: string, key: number, ring: number,
+ *   deadCenter: boolean, base: number, points: number, x: number, y: number, dx: number, dy: number}} TargetHit
  */
 
 /**
@@ -72,6 +86,9 @@ export function createState(seed, day = 1) {
     bow: createBow(),
     arrows: [],
     picked: [],
+    score: 0,
+    targetsHit: [],
+    targetsMissed: [],
     rider: createRider(),
     world: createWorld(),
   };
@@ -98,7 +115,7 @@ function onMud(course, rider, distance) {
  */
 function collectPickups(course, { quiver, picked }, x, distance, tick, events) {
   for (const object of touchingPickups(course.objects, x, distance)) {
-    const key = pickupKey(object);
+    const key = tileKey(object);
     if (quiver >= RULES.quiver.max || picked.includes(key)) continue;
     const { arrows } = RULES.pickups[/** @type {keyof typeof RULES.pickups} */ (object.kind)];
     quiver = Math.min(RULES.quiver.max, quiver + arrows);
@@ -109,8 +126,74 @@ function collectPickups(course, { quiver, picked }, x, distance, tick, events) {
 }
 
 /**
- * Run one tick. Order: arrows land → reload → (crash or end: timers only) → press edges → pace →
- * speed easing → steering → jump → scroll → mud → collisions → pickups → bow.
+ * Insert `key` into a sorted list, returning a new list.
+ * @param {number[]} list
+ * @param {number} key
+ */
+function insertSorted(list, key) {
+  return [...list, key].sort((a, b) => a - b);
+}
+
+/**
+ * Score arrows that just landed, in landing order. Each hit's targetHit follows its arrowLanded.
+ * @param {CourseLike} course
+ * @param {{score: number, targetsHit: number[]}} scored
+ * @param {import('./bow.js').Arrow[]} landed
+ * @param {import('./bow.js').BowEvent[]} landings the arrowLanded events, one per landed arrow
+ * @param {Event[]} events
+ */
+function scoreLandings(course, { score, targetsHit }, landed, landings, events) {
+  for (let i = 0; i < landed.length; i += 1) {
+    const arrow = landed[i];
+    const landing = landings[i];
+    events.push(landing);
+    const hit = targetAt(course.objects, arrow.toX, arrow.toY);
+    if (!hit) continue;
+    const { target, ring, deadCenter, dx, dy } = hit;
+    const key = tileKey(target);
+    const { base, points } = hitPoints(ring, deadCenter, arrow.pace);
+    score += points;
+    if (!targetsHit.includes(key)) targetsHit = insertSorted(targetsHit, key);
+    events.push({
+      type: 'targetHit',
+      tick: landing.tick,
+      kind: target.kind,
+      key,
+      ring,
+      deadCenter,
+      base,
+      points,
+      x: arrow.toX,
+      y: arrow.toY,
+      dx,
+      dy,
+    });
+  }
+  return { score, targetsHit };
+}
+
+/**
+ * Report the unhit targets whose miss line the rider passed this tick, once each.
+ * @param {CourseLike} course
+ * @param {{targetsHit: number[], targetsMissed: number[]}} held
+ * @param {number} from
+ * @param {number} to
+ * @param {number} tick
+ * @param {Event[]} events
+ */
+function collectMisses(course, { targetsHit, targetsMissed }, from, to, tick, events) {
+  for (const target of targetsPassed(course.objects, from, to)) {
+    const key = tileKey(target);
+    if (targetsHit.includes(key) || targetsMissed.includes(key)) continue;
+    targetsMissed = insertSorted(targetsMissed, key);
+    events.push({ type: 'targetMissed', tick, kind: target.kind, key });
+  }
+  return targetsMissed;
+}
+
+/**
+ * Run one tick. Order: arrows land and score → reload → (crash or end: timers only) → press edges → pace →
+ * speed easing → steering → jump → scroll → mud → missed targets → collisions → pickups → bow.
  * @param {State} state
  * @param {number} input this tick's mask (INPUT bits)
  * @param {CourseLike} [course] the course to ride; the run's own unless a test supplies one
@@ -121,9 +204,9 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
   const events = [];
   const { tick, held } = state;
 
-  // Arrows fly every tick, even during a crash or after the run is over.
+  // Arrows fly every tick, even during a crash or after the run is over, and score where they land.
   const flight = advanceArrows(state.arrows, tick);
-  events.push(...flight.events);
+  const scored = scoreLandings(course, state, flight.landed, flight.events, events);
   const reload = Math.max(0, state.bow.reload - 1);
   const reloadEnded = state.bow.reload === 1;
   const next = {
@@ -131,6 +214,8 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
     tick: tick + 1,
     held: input,
     arrows: flight.arrows,
+    score: scored.score,
+    targetsHit: scored.targetsHit,
     bow: reload === state.bow.reload ? state.bow : { ...state.bow, reload },
   };
 
@@ -169,6 +254,7 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
     if (rider.speed > RULES.mud.speed) rider = { ...rider, speed: RULES.mud.speed };
     if (!onMud(course, state.rider, state.world.distance)) events.push({ type: 'enteredMud', tick });
   }
+  const targetsMissed = collectMisses(course, next, state.world.distance, distance, tick, events);
 
   // Collisions. Invulnerability lasts its ticks and then until the rider is clear.
   const solid = touching(course.objects, rider.x, distance).filter((o) => {
@@ -189,18 +275,21 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
       events.push({ type: 'crashed', tick, kind: hit.kind, horseshoes });
       const over = horseshoes === 0;
       if (over) events.push({ type: 'outOfHorseshoes', tick });
-      return { state: { ...next, bow: cancelled.bow, horseshoes, over, rider, world }, events };
+      return { state: { ...next, bow: cancelled.bow, horseshoes, over, rider, world, targetsMissed }, events };
     }
   }
 
   const pickups = collectPickups(course, next, rider.x, distance, tick, events);
   const shot = updateBow(
     { bow: next.bow, quiver: pickups.quiver, arrows: next.arrows, rng: next.rng },
-    { held, input, reloadEnded, x: rider.x, y: distance, speed: rider.speed, tick },
+    { held, input, reloadEnded, x: rider.x, y: distance, speed: rider.speed, pace: rider.pace, tick },
   );
   events.push(...shot.events);
   const { bow, quiver, arrows, rng } = shot;
-  return { state: { ...next, picked: pickups.picked, bow, quiver, arrows, rng, rider, world }, events };
+  return {
+    state: { ...next, picked: pickups.picked, bow, quiver, arrows, rng, rider, world, targetsMissed },
+    events,
+  };
 }
 
 /**

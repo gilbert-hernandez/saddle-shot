@@ -1,7 +1,7 @@
 {
   "name": "saddle-shot",
   "private": true,
-  "version": "0.0.6",
+  "version": "0.0.7",
   "type": "module",
   "description": "Saddle Shot: a score-chasing top-down mounted-archery tournament game (Phaser 4 + Vite).",
   "license": "MIT",

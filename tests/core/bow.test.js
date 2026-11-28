@@ -10,7 +10,8 @@ const X = 176 * SUB;
 const Y = 1000 * SUB;
 
 /** @param {Partial<Parameters<typeof buildArrow>[0]>} shot */
-const shoot = (shot) => buildArrow({ side: 1, x: X, y: Y, speed: TROT, draw: fullDrawTicks, rng: 7, ...shot });
+const shoot = (shot) =>
+  buildArrow({ side: 1, x: X, y: Y, speed: TROT, pace: 'trot', draw: fullDrawTicks, rng: 7, ...shot });
 
 describe('bow rules', () => {
   it('ranges from minRange at the minimum draw to maxRange at full draw and past it', () => {

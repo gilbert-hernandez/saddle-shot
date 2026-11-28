@@ -135,10 +135,10 @@ export function touching(objects, x, distance) {
 }
 
 /**
- * A pickup's key: its tile, unique because no two objects share one.
+ * An object's key: its tile, unique because no two objects share one. Used for pickups and targets.
  * @param {Placed} object
  */
-export function pickupKey(object) {
+export function tileKey(object) {
   return object.row * RULES.columns + object.col;
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RULES, SUB } from '../../src/config/rules.js';
 import { INPUT, createState, step } from '../../src/core/engine.js';
-import { pickupKey, touchingPickups } from '../../src/core/obstacles.js';
+import { tileKey, touchingPickups } from '../../src/core/obstacles.js';
 import { fixtureCourse, run } from './helpers.js';
 
 // Arrow bundle pickups on fixture courses. Fixtures start 10 rows in; the rider starts in the
@@ -24,7 +24,7 @@ describe('arrow bundle pickups', () => {
     expect(touchingPickups(bundle.objects, x, object.row * TILE + 16 * SUB)).toEqual([object]);
     expect(touchingPickups(bundle.objects, x, object.row * TILE - 2 * TILE)).toEqual([]);
     expect(touchingPickups(bundle.objects, 144 * SUB, object.row * TILE + 16 * SUB)).toEqual([]);
-    expect(pickupKey(object)).toBe(object.row * RULES.columns + object.col);
+    expect(tileKey(object)).toBe(object.row * RULES.columns + object.col);
   });
 
   it('adds the bundle size to the quiver', () => {
@@ -33,7 +33,7 @@ describe('arrow bundle pickups', () => {
       expect.objectContaining({ type: 'pickedUp', kind: 'arrowBundle', quiver: 3 + BUNDLE }),
     ]);
     expect(state.quiver).toBe(3 + BUNDLE);
-    expect(state.picked).toEqual([pickupKey(bundle.objects[0])]);
+    expect(state.picked).toEqual([tileKey(bundle.objects[0])]);
   });
 
   it('caps the quiver at 12', () => {
