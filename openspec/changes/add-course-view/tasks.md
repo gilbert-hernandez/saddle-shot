@@ -27,7 +27,7 @@
 
 ## 6. Manual check and release
 
-- [ ] 6.1 Manual check: run `npm run dev`, open http://localhost:5177 and start Day 1. Check that:
+- [x] 6.1 Manual check: run `npm run dev`, open http://localhost:5177 and start Day 1. Check that:
   - A/D and ←/→ steer, W/↑ and S/↓ change pace, and Space jumps.
   - The rider sits in the lower third and the view eases lower when spurring to Gallop and back up when reining to Trot. A jump doesn't move the ground.
   - Each pace plays its own strip. Holding J or K shows the draw meter and an aim marker on that side that sits farther ahead at Gallop, and holding past full draw shakes the meter and grows a ring around the marker.
