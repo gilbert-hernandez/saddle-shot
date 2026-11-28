@@ -39,21 +39,6 @@ The engine SHALL draw random numbers only from a seeded generator whose state is
 - **WHEN** a run is started with a negative, fractional or larger than 32-bit seed
 - **THEN** the engine throws an error naming the seed
 
-### Requirement: Input mask
-Each tick's input SHALL be one integer whose bits mean steer left, steer right, spur, rein, draw left, draw right and jump. Steer bits act every tick they are set, and setting both cancels them. Spur, rein and jump act only on the tick their bit turns on. Draw bits SHALL be accepted and have no effect on the state until the bow exists.
-
-#### Scenario: Opposite steering cancels
-- **WHEN** steer left and steer right are both held
-- **THEN** the rider steers as if neither were held
-
-#### Scenario: Held spur acts once
-- **WHEN** spur is held for 60 ticks at Trot
-- **THEN** the pace becomes Canter once and stays Canter
-
-#### Scenario: Draw bits reserved
-- **WHEN** the same run is played once with draw bits set and once without
-- **THEN** both runs reach identical states
-
 ### Requirement: Forced forward scrolling
 The world SHALL scroll forward on its own every tick by the current speed, and outside a crash the speed SHALL never drop to zero. The world SHALL NOT scroll during a crash. The state SHALL record the rider's distance along the course, which grows every tick it scrolls and moves back only when the rider respawns after a crash.
 
@@ -107,7 +92,7 @@ A jump press SHALL make the rider airborne for a configured number of ticks, wit
 - **THEN** nothing happens until the cooldown has passed
 
 ### Requirement: Engine events
-Each tick SHALL report what happened as a list of events, separate from the state: `paceChanged` with the old and new pace, `jumped` when the rider leaves the ground, `landed` when it touches down, `enteredMud` when it rides onto mud, `crashed` with the obstacle kind and horseshoes left, `respawned` when it restarts after a crash, and `outOfHorseshoes` when the last horseshoe is lost. Each event SHALL carry the tick it happened on.
+Each tick SHALL report what happened as a list of events, separate from the state: `paceChanged` with the old and new pace, `jumped` when the rider leaves the ground, `landed` when it touches down, `enteredMud` when it rides onto mud, `crashed` with the obstacle kind and horseshoes left, `respawned` when it restarts after a crash, `outOfHorseshoes` when the last horseshoe is lost, `drawStarted` with the side, `fired` with the side, range and arrows left, `drawCancelled` with the side, `dryDraw` with the side, `arrowLanded` with where it landed and whether that is off the playfield, and `pickedUp` with the kind and arrows now in the quiver. Each event SHALL carry the tick it happened on.
 
 #### Scenario: Pace event
 - **WHEN** spur is pressed at Trot
@@ -117,8 +102,12 @@ Each tick SHALL report what happened as a list of events, separate from the stat
 - **WHEN** the rider rides into a barrel
 - **THEN** that tick's events contain exactly one `crashed` naming the barrel
 
+#### Scenario: Fire event
+- **WHEN** a draw is released after the minimum draw
+- **THEN** that tick's events contain exactly one `fired` with the side and the arrows left
+
 #### Scenario: Quiet tick
-- **WHEN** a tick has no pace change, take-off, landing, mud, crash or respawn
+- **WHEN** a tick has no pace change, take-off, landing, mud, crash, respawn, draw, shot, arrow landing or pickup
 - **THEN** its event list is empty
 
 ### Requirement: Rules version
@@ -149,3 +138,18 @@ A run SHALL be created for a seed and a day (1 to 7, Day 1 if none is given), an
 #### Scenario: Invalid day
 - **WHEN** a run is created for day 0 or day 8
 - **THEN** creating it throws an error naming the day
+
+### Requirement: Per-tick input mask
+Each tick's input SHALL be one integer whose bits mean steer left, steer right, spur, rein, draw left, draw right and jump. Steer bits act every tick they are set, and setting both cancels them. Spur, rein and jump act only on the tick their bit turns on. Draw bits act while held: holding one draws the bow on that side and letting go releases it.
+
+#### Scenario: Opposite steering cancels
+- **WHEN** steer left and steer right are both held
+- **THEN** the rider steers as if neither were held
+
+#### Scenario: Held spur acts once
+- **WHEN** spur is held for 60 ticks at Trot
+- **THEN** the pace becomes Canter once and stays Canter
+
+#### Scenario: Draw bits act
+- **WHEN** the same run is played once with a draw bit held and released and once without
+- **THEN** the run with the draw has one arrow fewer in its quiver
