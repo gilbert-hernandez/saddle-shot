@@ -1,0 +1,55 @@
+import Phaser from 'phaser';
+import { MANIFEST } from '../assets/manifest.js';
+import { AVAILABLE_FILES } from '../assets/available.js';
+import { createPlaceholder } from '../assets/placeholders.js';
+import { currentLayout } from '../layout/layout.js';
+import { addSceneLabel } from './sceneLabel.js';
+import { addText } from './text.js';
+
+// Loads every manifest entry whose PNG exists and generates placeholders for the rest.
+export default class PreloadScene extends Phaser.Scene {
+  constructor() {
+    super('Preload');
+  }
+
+  preload() {
+    addSceneLabel(this);
+    this.createProgressBar();
+    for (const entry of MANIFEST) {
+      const url = AVAILABLE_FILES[entry.file];
+      if (!url) continue;
+      const { frameWidth, frameHeight } = entry;
+      if (entry.type === 'spritesheet') this.load.spritesheet(entry.key, url, { frameWidth, frameHeight });
+      else this.load.image(entry.key, url);
+    }
+  }
+
+  createProgressBar() {
+    const { bar, text } = currentLayout().preload;
+    const [x, y] = [bar.x - bar.width / 2, bar.y];
+    addText(this, text, 'Loading...');
+    this.add
+      .graphics()
+      .lineStyle(2, 0xffffff, 1)
+      .strokeRect(x - 2, y - 2, bar.width + 4, bar.height + 4);
+    const fill = this.add.graphics();
+    this.load.on('progress', (p) => {
+      fill
+        .clear()
+        .fillStyle(0xf59e0b, 1)
+        .fillRect(x, y, bar.width * p, bar.height);
+    });
+  }
+
+  create() {
+    const missing = MANIFEST.filter((entry) => !this.textures.exists(entry.key));
+    for (const entry of missing) createPlaceholder(this, entry);
+    const keys = missing.map((entry) => entry.key);
+    // Scenes check this to style placeholders.
+    this.registry.set('placeholders', keys);
+    if (import.meta.env.DEV && keys.length > 0) {
+      console.warn(`[assets] ${keys.length} placeholder(s) in use (art not delivered yet): ${keys.join(', ')}`);
+    }
+    this.scene.start('Title');
+  }
+}

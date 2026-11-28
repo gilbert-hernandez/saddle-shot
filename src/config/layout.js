@@ -1,0 +1,48 @@
+// Screen sizes and where everything goes, in game pixels. (x, y) is the center of text, buttons and
+// panels; `bottom` instead of `y` is measured up from the screen's bottom edge.
+// Read it through src/layout/layout.js. Only landscape has positions until SS-16 adds portrait.
+export const SCREENS = {
+  landscape: { width: 960, height: 540 },
+  // Portrait is as tall as the window's shape allows, within these (SS-16).
+  portrait: { width: 360, minHeight: 640, maxHeight: 780 },
+};
+
+export const LAYOUT = {
+  landscape: {
+    preload: { bar: { x: 480, y: 270, width: 320, height: 16 }, text: { x: 480, y: 246, size: 16 } },
+    title: {
+      logo: { x: 480, y: 170, size: 64 },
+      start: { x: 480, y: 330 },
+      hint: { x: 480, y: 460, size: 14 },
+      debugHint: { x: 480, y: 484, size: 12 },
+      version: { x: 8, bottom: 8, size: 14 },
+    },
+    courseIntro: { day: { x: 480, y: 220, size: 56 }, subtitle: { x: 480, y: 290, size: 18 } },
+    // The playfield is centered; the HUD sits in the side panels either side of it.
+    course: { playfield: { x: 304, y: 0 }, rider: { bottom: 96 } },
+    ui: {
+      leftPanel: { x: 152, y: 270, width: 304, height: 540 },
+      rightPanel: { x: 808, y: 270, width: 304, height: 540 },
+      day: { x: 152, y: 60, size: 24 },
+      score: { x: 152, y: 110, size: 20 },
+      horseshoes: { x: 152, y: 160, spacing: 24 },
+      quiver: { x: 808, y: 60, size: 20 },
+      crowd: { x: 808, y: 110, size: 16 },
+      crowdMeter: { x: 808, y: 140 },
+    },
+    pause: { heading: { x: 480, y: 160, size: 40 }, resume: { x: 480, y: 260 }, quit: { x: 480, y: 330 } },
+    bonusRange: { heading: { x: 480, y: 200, size: 40 }, note: { x: 480, y: 260, size: 16 }, next: { x: 480, y: 360 } },
+    tally: {
+      panel: { x: 480, y: 270 },
+      heading: { x: 480, y: 170, size: 36 },
+      lines: { x: 480, y: 230, size: 18, spacing: 26 },
+      next: { x: 480, y: 370 },
+    },
+    gameOver: {
+      panel: { x: 480, y: 270 },
+      heading: { x: 480, y: 180, size: 40 },
+      score: { x: 480, y: 240, size: 22 },
+      title: { x: 480, y: 350 },
+    },
+  },
+};

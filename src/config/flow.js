@@ -1,0 +1,14 @@
+// Menu and scene-flow tunables.
+export const FLOW = {
+  fontFamily: 'monospace',
+  textColor: '#ffffff',
+  mutedColor: '#a8a29e',
+  accentColor: '#fbbf24',
+  buttonTints: { normal: 0x6b4f2a, hover: 0xa47a3c, pressed: 0x4a361c },
+  panelTint: 0x3f3524,
+  // Esc is ignored this long after Pause opens, so one press can't open and close it.
+  pauseInputDelayMs: 150,
+  // The course intro moves on by itself after this long (or on Enter, Space or a click).
+  introMs: 2000,
+  hint: 'A/D steer · W/S pace · J/K hold to draw · Space jump · Esc pause',
+};
