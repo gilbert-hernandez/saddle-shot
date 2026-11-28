@@ -25,13 +25,24 @@ describe('asset manifest', () => {
   });
 
   it('declares the gallop as a 4-frame 32x48 sheet', () => {
-    expect(asset('rider_archer_gallop')).toMatchObject({ type: 'spritesheet', frameWidth: 32, frameHeight: 48, frames: 4 });
+    expect(asset('rider_archer_gallop')).toMatchObject({
+      type: 'spritesheet',
+      frameWidth: 32,
+      frameHeight: 48,
+      frames: 4,
+    });
   });
 
   it('covers Art tickets SS-22 to SS-28 and every category', () => {
-    expect([...new Set(MANIFEST.map((e) => e.ticket))].sort()).toEqual(
-      ['SS-22', 'SS-23', 'SS-24', 'SS-25', 'SS-26', 'SS-27', 'SS-28'],
-    );
+    expect([...new Set(MANIFEST.map((e) => e.ticket))].sort()).toEqual([
+      'SS-22',
+      'SS-23',
+      'SS-24',
+      'SS-25',
+      'SS-26',
+      'SS-27',
+      'SS-28',
+    ]);
     expect([...new Set(MANIFEST.map((e) => e.category))].sort()).toEqual([...CATEGORIES].sort());
   });
 

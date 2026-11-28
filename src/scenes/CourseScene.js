@@ -28,7 +28,9 @@ export default class CourseScene extends Phaser.Scene {
     const x0 = course.playfield.x;
 
     this.grass = this.add.tileSprite(x0, 0, width, height, 'tile_grass', 0).setOrigin(0);
-    this.trail = this.add.tileSprite(x0 + first * tile, 0, (last - first + 1) * tile, height, 'tile_trail', 0).setOrigin(0);
+    this.trail = this.add
+      .tileSprite(x0 + first * tile, 0, (last - first + 1) * tile, height, 'tile_trail', 0)
+      .setOrigin(0);
     this.vergeLeft = this.add.tileSprite(x0 + (first - 1) * tile, 0, tile, height, 'tile_verge_left').setOrigin(0);
     this.vergeRight = this.add.tileSprite(x0 + (last + 1) * tile, 0, tile, height, 'tile_verge_right').setOrigin(0);
     this.grounds = [this.grass, this.trail, this.vergeLeft, this.vergeRight];

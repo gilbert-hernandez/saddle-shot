@@ -3,3 +3,8 @@ dist/
 .DS_Store
 *.log
 .claude/settings.local.json
+test-results/
+playwright-report/
+videos/
+release/
+coverage/

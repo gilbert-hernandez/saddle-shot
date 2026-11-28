@@ -1,0 +1,77 @@
+// Shared browser-test helpers. Wait on game state, never on wall-clock time.
+
+/**
+ * Keep the browser's own focus changes from reaching Phaser, since a headless page can lose focus
+ * at any time (and a later ticket makes a focus loss open Pause). Blurs a test sends itself
+ * (untrusted) still get through.
+ */
+export function ignoreWindowBlur(page) {
+  return page.addInitScript(() => {
+    window.addEventListener('blur', (e) => e.isTrusted && e.stopImmediatePropagation(), true);
+  });
+}
+
+/** The window loses focus, as when another app comes to the front. */
+export function blurWindow(page) {
+  return page.evaluate(() => window.dispatchEvent(new FocusEvent('blur')));
+}
+
+/** Wait until a scene is active. */
+export function waitForScene(page, key) {
+  return page.waitForFunction((k) => window.__GAME__?.scene.isActive(k), key);
+}
+
+/** Wait until the game loop has run `n` more frames. */
+export async function waitFrames(page, n = 5) {
+  const from = await page.evaluate(() => window.__GAME__.loop.frame);
+  await page.waitForFunction((until) => window.__GAME__.loop.frame >= until, from + n);
+}
+
+/** Open the game and wait for Title. Returns the list that collects console and page errors. */
+export async function openGame(page) {
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+  await ignoreWindowBlur(page);
+  await page.goto('/');
+  await waitForScene(page, 'Title');
+  await waitFrames(page);
+  return problems;
+}
+
+/** Click a Button stored on a scene, through real mouse input. */
+export async function clickButton(page, sceneKey, name) {
+  const box = await page.locator('#game canvas').boundingBox();
+  const at = await page.evaluate(
+    ([k, n]) => {
+      const button = window.__GAME__.scene.getScene(k)[n];
+      return { x: button.x, y: button.y, width: window.__GAME__.scale.gameSize.width };
+    },
+    [sceneKey, name],
+  );
+  const scale = box.width / at.width;
+  await page.mouse.move(box.x + at.x * scale, box.y + at.y * scale);
+  await waitFrames(page, 2);
+  await page.mouse.down();
+  await waitFrames(page, 2);
+  await page.mouse.up();
+}
+
+/** From Title, go through the Day 1 intro into the course, with the HUD up. */
+export async function startCourse(page) {
+  await page.keyboard.press('Enter');
+  await waitForScene(page, 'CourseIntro');
+  await waitFrames(page);
+  await page.keyboard.press('Enter');
+  await waitForScene(page, 'UI');
+  await waitFrames(page);
+}
+
+/** Open Pause with Esc and wait until it accepts input. */
+export async function openPause(page) {
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => {
+    const { scene } = window.__GAME__;
+    return scene.isActive('Pause') && scene.getScene('Pause').ready;
+  });
+}

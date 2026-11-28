@@ -125,7 +125,8 @@ export function shapeSpans(shape, w, h) {
 function drawTicks(ctx, x, w, h, color, ticks) {
   const size = Math.max(1, Math.floor(Math.min(w, h) / 12));
   ctx.fillStyle = color;
-  for (let t = 0; t < ticks && (t * 2 + 1) * size <= w - 2; t++) ctx.fillRect(x + 1 + t * size * 2, h - 1 - size, size, size);
+  for (let t = 0; t < ticks && (t * 2 + 1) * size <= w - 2; t++)
+    ctx.fillRect(x + 1 + t * size * 2, h - 1 - size, size, size);
 }
 
 /** The placeholder color for an entry. */

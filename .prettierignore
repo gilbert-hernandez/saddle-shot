@@ -1,0 +1,11 @@
+.claude/
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+videos/
+release/
+openspec/
+package-lock.json
+PLAN.md

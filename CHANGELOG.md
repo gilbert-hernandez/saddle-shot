@@ -4,6 +4,16 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.0.2] - 2026-11-28
+
+### Added
+
+- **Dev tooling** (SS-2): `npm run check` (Prettier, ESLint, JSDoc type-check, unit tests), `npm run coverage`, Playwright browser tests with a video per test (`npm run e2e`, scene flow, scaling, version label, placeholders, focus, and a production-build test), `npm run record` for a gameplay video, `npm run release:check` and `npm run release:archive`, and GitHub Actions running check, build and e2e on every push and pull request.
+
+### Changed
+
+- The dev server has its own strict port, 5177 (it took Vite's 5173, the same as Gun Hands). Browser tests use 5178 and 5179.
+
 ## [0.0.1] - 2026-11-27
 
 ### Added

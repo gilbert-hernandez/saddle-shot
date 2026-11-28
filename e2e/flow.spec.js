@@ -1,0 +1,137 @@
+import { expect, test } from '@playwright/test';
+import { clickButton, openGame, openPause, startCourse, waitForScene, waitFrames } from './support.js';
+
+// The SS-1 scene flow, through real keyboard and mouse input.
+
+const isActive = (page, key) => page.evaluate((k) => window.__GAME__.scene.isActive(k), key);
+const text = (page, sceneKey, name) =>
+  page.evaluate(([k, n]) => window.__GAME__.scene.getScene(k)[n].text, [sceneKey, name]);
+const day = (page, sceneKey) => page.evaluate((k) => window.__GAME__.scene.getScene(k).day, sceneKey);
+/** How far the course ground has scrolled. */
+const scrolled = (page) => page.evaluate(() => window.__GAME__.scene.getScene('Course').grass.tilePositionY);
+
+test('boots through Preload to Title', async ({ page }) => {
+  const problems = await openGame(page);
+  for (const key of ['Boot', 'Preload']) expect(await isActive(page, key)).toBe(false);
+  expect(await page.evaluate(() => window.__GAME__.scene.getScene('Title').startButton.label.text)).toBe('START');
+  expect(problems).toEqual([]);
+});
+
+test('START opens the Day 1 intro, which moves on to the course by itself', async ({ page }) => {
+  const problems = await openGame(page);
+  await clickButton(page, 'Title', 'startButton');
+  await waitForScene(page, 'CourseIntro');
+  expect(await day(page, 'CourseIntro')).toBe(1);
+  await waitForScene(page, 'Course');
+  await waitForScene(page, 'UI');
+  expect(await text(page, 'UI', 'dayText')).toBe('DAY 1');
+  expect(await isActive(page, 'CourseIntro')).toBe(false);
+  expect(problems).toEqual([]);
+});
+
+test('Enter skips the intro, and the course scrolls', async ({ page }) => {
+  const problems = await openGame(page);
+  await startCourse(page);
+  const from = await scrolled(page);
+  await waitFrames(page, 10);
+  expect(await scrolled(page)).not.toBe(from);
+  expect(problems).toEqual([]);
+});
+
+test('Esc pauses the course and its HUD; Esc and RESUME resume it; QUIT goes to Title', async ({ page }) => {
+  const problems = await openGame(page);
+  await startCourse(page);
+
+  await openPause(page);
+  expect(await page.evaluate(() => ['Course', 'UI'].map((k) => window.__GAME__.scene.isPaused(k)))).toEqual([
+    true,
+    true,
+  ]);
+  const at = await scrolled(page);
+  await waitFrames(page, 10);
+  expect(await scrolled(page)).toBe(at);
+
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !window.__GAME__.scene.isActive('Pause'));
+  await waitFrames(page, 10);
+  expect(await scrolled(page)).not.toBe(at);
+  expect(await page.evaluate(() => window.__GAME__.scene.isActive('UI'))).toBe(true);
+
+  await openPause(page);
+  await clickButton(page, 'Pause', 'resumeButton');
+  await page.waitForFunction(() => !window.__GAME__.scene.isActive('Pause'));
+  expect(await isActive(page, 'Course')).toBe(true);
+
+  await openPause(page);
+  await clickButton(page, 'Pause', 'quitButton');
+  await waitForScene(page, 'Title');
+  for (const key of ['Pause', 'Course', 'UI']) expect(await isActive(page, key)).toBe(false);
+  expect(problems).toEqual([]);
+});
+
+test('T ends the course: Bonus Range, then Tally, then Day 2', async ({ page }) => {
+  const problems = await openGame(page);
+  await startCourse(page);
+
+  await page.keyboard.press('t');
+  await waitForScene(page, 'BonusRange');
+  expect(await isActive(page, 'Course')).toBe(false);
+  expect(await isActive(page, 'UI')).toBe(false);
+  expect(await day(page, 'BonusRange')).toBe(1);
+  await waitFrames(page);
+
+  await page.keyboard.press('Enter');
+  await waitForScene(page, 'Tally');
+  expect(await day(page, 'Tally')).toBe(1);
+  await waitFrames(page);
+
+  await clickButton(page, 'Tally', 'nextButton');
+  await waitForScene(page, 'CourseIntro');
+  expect(await day(page, 'CourseIntro')).toBe(2);
+  await waitFrames(page);
+  await page.keyboard.press('Enter');
+  await waitForScene(page, 'UI');
+  expect(await text(page, 'UI', 'dayText')).toBe('DAY 2');
+  expect(problems).toEqual([]);
+});
+
+test('finishing Day 7 wins the tournament', async ({ page }) => {
+  const problems = await openGame(page);
+  await startCourse(page);
+  for (let d = 1; d <= 7; d++) {
+    if (d > 1) {
+      await waitForScene(page, 'CourseIntro');
+      await waitFrames(page);
+      await page.keyboard.press('Enter');
+      await waitForScene(page, 'UI');
+      await waitFrames(page);
+    }
+    expect(await day(page, 'Course')).toBe(d);
+    await page.keyboard.press('t');
+    await waitForScene(page, 'BonusRange');
+    await waitFrames(page);
+    await page.keyboard.press('Enter');
+    await waitForScene(page, 'Tally');
+    await waitFrames(page);
+    await page.keyboard.press('Enter');
+  }
+  await waitForScene(page, 'GameOver');
+  expect(await page.evaluate(() => window.__GAME__.scene.getScene('GameOver').won)).toBe(true);
+  expect(problems).toEqual([]);
+});
+
+test('G ends the run: GameOver, then TITLE back to Title', async ({ page }) => {
+  const problems = await openGame(page);
+  await startCourse(page);
+
+  await page.keyboard.press('g');
+  await waitForScene(page, 'GameOver');
+  expect(await page.evaluate(() => window.__GAME__.scene.getScene('GameOver').won)).toBe(false);
+  expect(await isActive(page, 'UI')).toBe(false);
+  await waitFrames(page);
+
+  await clickButton(page, 'GameOver', 'titleButton');
+  await waitForScene(page, 'Title');
+  expect(await isActive(page, 'GameOver')).toBe(false);
+  expect(problems).toEqual([]);
+});
