@@ -27,5 +27,5 @@
 - [x] 5.1 Add `.github/workflows/ci.yml` (npm ci, check, Playwright Chromium, build, e2e, report and videos on failure)
 - [x] 5.2 Update the README: commands, ports, browser tests, recording and the release steps
 - [x] 5.3 Manual check: run `npm run check`, `npm run e2e` and `npm run record`; watch one e2e video and the recording; run `npm run dev`, open http://localhost:5177 and confirm Title shows `v0.0.1-dev (<commit>)`, the flow still works (Enter → intro → course, Esc pause/resume, `T`, `G`) and the console shows only the placeholder warning
-- [ ] 5.4 Push the branch (with Gilbert's OK); verify CI passes on GitHub
+- [x] 5.4 Push the branch (with Gilbert's OK); verify CI passes on GitHub
 - [x] 5.5 Bump `package.json` to 0.0.2 and add the dated CHANGELOG.md section naming SS-2
