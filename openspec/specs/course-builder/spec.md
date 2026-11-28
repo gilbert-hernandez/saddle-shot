@@ -1,0 +1,130 @@
+# course-builder Specification
+
+## Purpose
+Defines how each tournament day's course is built: hand-made segments written as ASCII, a day table that sets each day's pool and difficulty, seeded stitching that gives the same course for the same day and seed, and the rules every segment and course must meet so a rider can always get through.
+
+## Requirements
+
+### Requirement: Segment format
+A segment SHALL be data only: an id, a tier from 0 to 4 (0 = calm) and a list of rows. Each row SHALL be a string of exactly 11 characters, one per 32 px tile column, and the rows SHALL be listed top to bottom as they appear on screen, so the last row is the one the rider reaches first. Each character SHALL be either empty (`.`) or a symbol from the legend. A calm segment SHALL hold no obstacles. Segment ids SHALL be unique.
+
+#### Scenario: Readable segment
+- **WHEN** a segment's rows are printed one per line
+- **THEN** they show the segment as it will look on screen, with the rider entering from the bottom
+
+#### Scenario: Wrong row width
+- **WHEN** a segment has a row that isn't 11 characters long
+- **THEN** checking it fails with an error naming the segment and the row
+
+#### Scenario: Unknown symbol
+- **WHEN** a segment contains a character that isn't `.` or in the legend
+- **THEN** checking it fails with an error naming the segment, the row and the character
+
+#### Scenario: Duplicate id
+- **WHEN** two segments share an id
+- **THEN** the segment tests fail naming the id
+
+### Requirement: Object legend
+The legend SHALL map each symbol to an object kind, a category and a size in rows. The categories SHALL be obstacle, pickup, target and penalty. It SHALL include at least: hay and fence (jumpable obstacles), barrel and cart (blocking obstacles, the cart two rows long), mud (an obstacle that neither blocks nor needs a jump), arrow bundle (pickup), large and small target butts (targets), and spectator, herald and banner (penalty objects). Obstacles and pickups SHALL sit only on the 3 trail columns; targets and penalty objects SHALL sit only on the verges. Two objects SHALL NOT share a tile.
+
+#### Scenario: Obstacle on a verge
+- **WHEN** a segment puts a barrel outside the trail columns
+- **THEN** checking it fails naming the segment, the row and the column
+
+#### Scenario: Target on the trail
+- **WHEN** a segment puts a target butt on a trail column
+- **THEN** checking it fails naming the segment, the row and the column
+
+#### Scenario: Overlapping cart
+- **WHEN** a cart's second row lands on another object or past the segment's top
+- **THEN** checking it fails naming the segment and the cart's position
+
+### Requirement: Day table
+There SHALL be one day table entry for each of the 7 days, each giving the course length in rows, a weighted pool of segment ids, the most busy segments that may follow one another before a calm one, and the object kinds allowed that day. Every pool SHALL contain at least one calm and two busy segments and name only existing segments, and every segment in a day's pool SHALL use only that day's allowed kinds. Later days SHALL be at least as long as earlier ones.
+
+#### Scenario: Seven days
+- **WHEN** the day table is loaded
+- **THEN** it has entries for Day 1 to Day 7 and no others
+
+#### Scenario: Disallowed kind
+- **WHEN** a day's pool includes a segment with a kind that day doesn't allow
+- **THEN** the day table tests fail naming the day, the segment and the kind
+
+### Requirement: Seeded course building
+Building a course SHALL take a day (1 to 7) and a seed (an unsigned 32-bit integer) and SHALL give plain integer data: the day, the seed, the segment ids in order, the length in rows, and the placed objects, each with its kind, category, column, row from the course start and size, sorted by row and then column. The same day and seed SHALL always give an identical course, in browsers and in Node. Building SHALL draw random numbers only from a generator seeded from the seed and the day, and SHALL NOT use or change any run state. An invalid day or seed SHALL be rejected with an error naming it.
+
+#### Scenario: Same day and seed
+- **WHEN** a course is built twice for the same day and seed
+- **THEN** both results are identical
+
+#### Scenario: Different seeds
+- **WHEN** courses are built for the same day with 50 different seeds
+- **THEN** at least two of them have different segment orders
+
+#### Scenario: Different days, same seed
+- **WHEN** Day 1 and Day 2 are built with the same seed
+- **THEN** each uses only its own day's pool
+
+#### Scenario: Invalid input
+- **WHEN** a course is built for day 0, day 8, a fractional day or a negative seed
+- **THEN** building throws an error naming the bad value
+
+#### Scenario: Integer-only result
+- **WHEN** any built course is inspected
+- **THEN** every number in it is an integer
+
+### Requirement: Course shape
+Every course SHALL start and end with a calm segment. Between them, segments SHALL be drawn from the day's pool by weight, the same segment SHALL NOT appear twice in a row, and a calm segment SHALL be placed whenever the day's limit of busy segments in a row is reached. Segments SHALL be added until the course reaches at least the day's length; if the last one added isn't calm, a closing calm segment SHALL follow.
+
+#### Scenario: Calm ends
+- **WHEN** any course is built
+- **THEN** its first and last segments are calm
+
+#### Scenario: Breathers
+- **WHEN** a day allows at most 3 busy segments in a row
+- **THEN** no course for that day has 4 busy segments in a row
+
+#### Scenario: Length
+- **WHEN** any course is built
+- **THEN** its length is at least the day's length and less than the day's length plus the two longest segments in its pool
+
+### Requirement: Passable courses
+Every segment and every built course SHALL leave the rider a way through: a route up the trail, one column wide, that never enters a blocking obstacle, moves at most one column sideways at a time and only where both columns are free of obstacles for the configured lane-change rows, and meets jumpable obstacles at least the configured jump gap apart. The first and last seam rows of every segment SHALL have no obstacles on the trail, so any two segments can be joined. Targets on the same side SHALL be at least the configured target gap apart. All of these distances SHALL come from the rules configuration.
+
+#### Scenario: Wall of barrels
+- **WHEN** a segment has a row with blocking obstacles across all 3 trail columns
+- **THEN** checking it fails naming the segment and the row
+
+#### Scenario: Jumpable row
+- **WHEN** a segment has a row of hay across all 3 trail columns, with clear rows around it
+- **THEN** checking it passes
+
+#### Scenario: Jumps too close
+- **WHEN** the only route meets two jumpable obstacles closer than the jump gap
+- **THEN** checking it fails naming the segment and the rows
+
+#### Scenario: Busy seam
+- **WHEN** a segment has an obstacle in its first or last seam rows
+- **THEN** checking it fails naming the segment
+
+#### Scenario: All built courses pass
+- **WHEN** every day's course is built for 200 seeds
+- **THEN** every course passes the same checks as a single segment
+
+### Requirement: ASCII view of a course
+A built course SHALL be printable as ASCII in the segment format, top to bottom, so tests can compare against readable fixtures and a developer can inspect any course from the terminal with `npm run course -- <day> <seed>`.
+
+#### Scenario: Round trip
+- **WHEN** a one-segment course is printed
+- **THEN** the output equals that segment's rows
+
+#### Scenario: Terminal view
+- **WHEN** `npm run course -- 3 12345` is run
+- **THEN** the terminal shows Day 3's course for seed 12345 as ASCII, with the segment ids beside their rows
+
+### Requirement: Recorded course fingerprints
+The tests SHALL record a fingerprint of each day's course for one fixed seed. Any change to segments, the legend, the day table or the building rules that changes a course SHALL fail that test until the recorded values are updated on purpose.
+
+#### Scenario: Segment edited
+- **WHEN** a segment in Day 1's pool is changed
+- **THEN** the course fingerprint test fails until its recorded value is updated
