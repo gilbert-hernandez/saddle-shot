@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { COURSE, DEBUG, RULES, SUB, trailColumnRange } from '../config/index.js';
 import { courseFor } from '../core/course.js';
+import { arrowPosition, wobbleAmount } from '../core/bow.js';
 import { INPUT, createState, step } from '../core/engine.js';
-import { objectPosition, touching } from '../core/obstacles.js';
+import { objectPosition, pickupKey, touching } from '../core/obstacles.js';
 import { currentLayout } from '../layout/layout.js';
 import { createFixedStep } from '../util/fixedStep.js';
 import { dayFrom } from '../util/runFlow.js';
@@ -10,8 +11,15 @@ import { addSceneLabel } from './sceneLabel.js';
 
 // Stub course on the engine: the ground and the day's built course (SS-4) scroll by the engine's
 // distance, the placeholder rider steers, changes pace and jumps, and obstacles crash it (SS-5).
-// Moving obstacles are drawn where the engine puts them. The keyboard mapping and drawing here are
-// temporary; SS-8 adds the real input layer, rendering and camera, SS-15 the real game over flow.
+// Moving obstacles are drawn where the engine puts them. Q / E draw the bow (SS-6): a meter above the
+// rider fills and shakes with wobble, arrows fly with a small arc and leave marks where they land.
+// The keyboard mapping and drawing here are temporary; SS-8 adds the real input layer, rendering and
+// camera, SS-15 the real game over flow.
+
+/** Most stuck-arrow marks kept on the ground; the oldest is reused. */
+const MAX_MARKS = 48;
+/** Height of an arrow's drawn arc at mid-flight, px. */
+const ARC_PX = 12;
 
 /** Placeholder art for each course object kind. SS-8 replaces it. */
 const ART = {
@@ -46,6 +54,8 @@ const KEYS = [
   ['S', INPUT.REIN],
   ['DOWN', INPUT.REIN],
   ['SPACE', INPUT.JUMP],
+  ['Q', INPUT.DRAW_LEFT],
+  ['E', INPUT.DRAW_RIGHT],
 ];
 
 export default class CourseScene extends Phaser.Scene {
@@ -65,6 +75,10 @@ export default class CourseScene extends Phaser.Scene {
     /** @type {{image: Phaser.GameObjects.Image, object: import('../core/courseCheck.js').Placed}[]} */
     this.objects = [];
     this.fixedStep = createFixedStep();
+    /** Where landed arrows lie, course sub-px, oldest first. */
+    this.marks = [];
+    /** Scene time of the last dry draw, for the HUD's EMPTY flash. */
+    this.dryDrawAt = -Infinity;
   }
 
   create() {
@@ -105,7 +119,13 @@ export default class CourseScene extends Phaser.Scene {
       });
     }
     this.riderY = course.rider.y;
+    // Marks lie on the ground under the rider, so they are made before it.
+    this.markImages = Array.from({ length: MAX_MARKS }, () => this.add.image(0, 0, 'arrow_stuck').setVisible(false));
     this.rider = this.add.sprite(colX(first + 1), this.riderY, 'rider_archer_gallop').play('rider_gallop');
+    /** @type {Phaser.GameObjects.Sprite[]} */
+    this.arrowSprites = [];
+    this.drawFrame = this.add.image(0, 0, 'ui_draw_frame').setVisible(false);
+    this.drawFill = this.add.image(0, 0, 'ui_draw_fill').setOrigin(0, 0.5).setVisible(false);
 
     const keyboard = this.input.keyboard;
     this.keys = KEYS.map(([name, bit]) => ({ key: keyboard.addKey(name), bit }));
@@ -138,8 +158,17 @@ export default class CourseScene extends Phaser.Scene {
   update(_time, delta) {
     const held = this.keys.reduce((bits, { key, bit }) => (key.isDown ? bits | bit : bits), 0);
     for (let ticks = this.fixedStep.advance(delta); ticks > 0; ticks -= 1) {
-      this.engine = step(this.engine, held | this.tapped).state;
+      const out = step(this.engine, held | this.tapped);
+      this.engine = out.state;
       this.tapped = 0;
+      for (const event of out.events) {
+        if (event.type === 'arrowLanded') {
+          this.marks.push({ x: event.x, y: event.y });
+          if (this.marks.length > MAX_MARKS) this.marks.shift();
+        } else if (event.type === 'dryDraw') {
+          this.dryDrawAt = this.time.now;
+        }
+      }
     }
     this.draw();
     // Out of horseshoes: once the crash has played, go to Game Over (temporary; SS-15).
@@ -158,7 +187,12 @@ export default class CourseScene extends Phaser.Scene {
     const height = this.scale.height;
     const { tile } = COURSE;
     const x0 = currentLayout().course.playfield.x;
+    const { picked } = this.engine;
     for (const { image, object } of this.objects) {
+      if (object.category === 'pickup' && picked.includes(pickupKey(object))) {
+        image.setVisible(false);
+        continue;
+      }
       const at = objectPosition(object, world.distance);
       // Centered on its rows, or on the art if that is taller (the rival).
       const middle = Math.max(object.rows * tile, image.height) / 2;
@@ -171,8 +205,19 @@ export default class CourseScene extends Phaser.Scene {
     this.rider.y = this.riderY - lift;
     this.rider.setScale(1 + lift / (4 * RULES.jump.peakHeight));
     const crashing = rider.crash > 0;
-    const anim = crashing ? 'rider_crash' : 'rider_gallop';
-    if (this.rider.anims.currentAnim?.key !== anim) this.rider.play(anim);
+    const { bow } = this.engine;
+    const { fullDrawTicks } = RULES.bow;
+    if (!crashing && bow.side !== 0) {
+      // Drawing: the draw strip's frame follows the draw strength (last frame = full draw).
+      this.rider.anims.stop();
+      const frame = Math.min(2, Math.floor((bow.draw * 3) / (fullDrawTicks + 1)));
+      this.rider.setTexture(bow.side < 0 ? 'rider_archer_draw_left' : 'rider_archer_draw_right', frame);
+    } else {
+      const anim = crashing ? 'rider_crash' : 'rider_gallop';
+      if (this.rider.anims.currentAnim?.key !== anim || !this.rider.anims.isPlaying) this.rider.play(anim);
+    }
+    this.drawMeter(bow, x0 + rider.x / SUB, this.rider.y - 36);
+    this.drawArrows(x0, scrolled);
     // Blink while invulnerable: shown on even 4-tick blocks.
     this.rider.setVisible(rider.safe === 0 || ((rider.safe >> 2) & 1) === 0);
     if (this.paceLabel) {
@@ -180,6 +225,52 @@ export default class CourseScene extends Phaser.Scene {
         rider.air === 0 && touching(this.course.objects, rider.x, world.distance).some((o) => o.kind === 'mud');
       this.paceLabel.setText(`${rider.pace.toUpperCase()}${muddy ? ' MUD' : ''}`);
     }
+  }
+
+  /**
+   * The draw meter above the rider: filled by draw strength, shaking by the wobble.
+   * @param {import('../core/bow.js').Bow} bow
+   * @param {number} x
+   * @param {number} y
+   */
+  drawMeter(bow, x, y) {
+    const drawing = bow.side !== 0 && this.engine.rider.crash === 0;
+    this.drawFrame.setVisible(drawing);
+    this.drawFill.setVisible(drawing);
+    if (!drawing) return;
+    const amp = wobbleAmount(bow.draw);
+    const shake = amp > 0 ? Phaser.Math.Between(-amp, amp) / 4 : 0;
+    const width = this.drawFill.width;
+    const fill = Math.min(bow.draw, RULES.bow.fullDrawTicks) / RULES.bow.fullDrawTicks;
+    this.drawFrame.setPosition(x + shake, y);
+    this.drawFill.setPosition(x + shake - width / 2, y).setCrop(0, 0, Math.round(width * fill), this.drawFill.height);
+  }
+
+  /**
+   * Arrows in flight (with a drawn arc) and the marks of those that landed.
+   * @param {number} x0 playfield left edge
+   * @param {number} scrolled distance in px
+   */
+  drawArrows(x0, scrolled) {
+    const height = this.scale.height;
+    const toScreenY = (y) => this.riderY - (y / SUB - scrolled);
+    const { arrows } = this.engine;
+    while (this.arrowSprites.length < arrows.length) this.arrowSprites.push(this.add.sprite(0, 0, 'arrow_flight'));
+    this.arrowSprites.forEach((sprite, i) => {
+      const arrow = arrows[i];
+      sprite.setVisible(Boolean(arrow));
+      if (!arrow) return;
+      const at = arrowPosition(arrow);
+      const t = arrow.age / arrow.flight;
+      sprite.setPosition(x0 + at.x / SUB, toScreenY(at.y) - 4 * ARC_PX * t * (1 - t));
+      sprite.setAngle(arrow.side * 90);
+    });
+    this.markImages.forEach((image, i) => {
+      const mark = this.marks[i];
+      const y = mark ? toScreenY(mark.y) : -100;
+      image.setVisible(Boolean(mark) && y > -8 && y < height + 8);
+      if (mark) image.setPosition(x0 + mark.x / SUB, y);
+    });
   }
 
   openPause() {

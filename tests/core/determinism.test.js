@@ -35,8 +35,12 @@ describe('determinism', () => {
     expect(new Set(states.map((s) => s.rider.x)).size).toBeGreaterThan(100);
   });
 
-  it('ignores the reserved draw bits', () => {
-    expect(record(SCRIPT_SEED, inputScript(false)).state).toEqual(record(SCRIPT_SEED, inputScript()).state);
+  it('acts on the draw bits', () => {
+    const plain = record(SCRIPT_SEED, inputScript(false));
+    const drawn = record(SCRIPT_SEED, inputScript());
+    expect(plain.state.quiver).toBe(12);
+    expect(drawn.state.quiver).toBeLessThan(plain.state.quiver);
+    expect(drawn.events.flat().some((e) => e.type === 'arrowLanded')).toBe(true);
   });
 
   it('matches the recorded fingerprint', () => {

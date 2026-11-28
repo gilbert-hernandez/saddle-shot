@@ -6,8 +6,8 @@ export const INPUT = {
   STEER_RIGHT: 2,
   SPUR: 4,
   REIN: 8,
-  DRAW_LEFT: 16, // reserved until the bow (SS-6)
-  DRAW_RIGHT: 32, // reserved until the bow (SS-6)
+  DRAW_LEFT: 16, // held: draw the bow on the left; let go to fire (SS-6)
+  DRAW_RIGHT: 32, // held: draw the bow on the right; let go to fire
   JUMP: 64,
 };
 

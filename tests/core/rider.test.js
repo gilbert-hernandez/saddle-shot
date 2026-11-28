@@ -169,6 +169,6 @@ describe('jump', () => {
 
   it('has no events on a quiet tick', () => {
     expect(ride(createState(1), 0).events).toEqual([]);
-    expect(ride(createState(1), INPUT.STEER_LEFT | INPUT.DRAW_LEFT).events).toEqual([]);
+    expect(ride(createState(1), INPUT.STEER_LEFT | INPUT.STEER_RIGHT).events).toEqual([]);
   });
 });

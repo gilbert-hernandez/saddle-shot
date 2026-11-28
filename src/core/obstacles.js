@@ -133,3 +133,34 @@ export function touching(objects, x, distance) {
     (object) => object.category === 'obstacle' && overlaps(box, objectBox(object, distance)),
   );
 }
+
+/**
+ * A pickup's key: its tile, unique because no two objects share one.
+ * @param {Placed} object
+ */
+export function pickupKey(object) {
+  return object.row * RULES.columns + object.col;
+}
+
+/**
+ * The pickups the rider's box overlaps, in course order.
+ * @param {readonly Placed[]} objects sorted by row
+ * @param {number} x rider center
+ * @param {number} distance
+ * @returns {Placed[]}
+ */
+export function touchingPickups(objects, x, distance) {
+  const box = riderBox(x, distance);
+  return nearby(objects, distance).filter((object) => {
+    if (object.category !== 'pickup') return false;
+    const { halfWidth, bottom, top } = RULES.pickups[/** @type {keyof typeof RULES.pickups} */ (object.kind)].box;
+    const cx = columnCenter(object.col);
+    const y = object.row * TILE;
+    return overlaps(box, {
+      left: cx - halfWidth * SUB,
+      right: cx + halfWidth * SUB,
+      bottom: y + bottom * SUB,
+      top: y + top * SUB,
+    });
+  });
+}

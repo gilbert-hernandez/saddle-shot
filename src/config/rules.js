@@ -40,7 +40,9 @@ export const RULES = {
     seamRows: 2, // rows at both ends of a segment with no obstacle on the trail, so any two join
     laneChangeRows: 2, // clear rows both lanes need for a one-column move (32 px takes ~1.5 rows)
     jumpGapRows: 5, // rows between jumps on one route (air plus cooldown is 48 ticks, ~4.5 rows)
-    targetGapRows: 3, // rows between targets on the same side; revisited with draw time in SS-6
+    // Rows between targets on the same side. Checked against draw time in SS-6 and kept: at Gallop,
+    // a shot to the inner verge column plus the reload fits in 3 rows; outer ones need a slower pace.
+    targetGapRows: 3,
   },
   // Obstacles (SS-5). A box is in px: halfWidth either side of the column's center, and bottom..top
   // measured up from the start of the object's first row. The rider's box is front/back of its
@@ -78,6 +80,27 @@ export const RULES = {
   },
   horseshoes: {
     start: 3,
+  },
+  // The bow (SS-6). Draw time sets the range sideways from the rider, linearly from minRange at
+  // minDrawTicks to maxRange at fullDrawTicks (px). An arrow flies sideways at arrowSpeed (sub-px per
+  // tick) and keeps the rider's forward speed at release. Past full draw the aim wobbles by
+  // num/den px per extra tick, up to max px, drawn from the run RNG at release.
+  bow: {
+    minDrawTicks: 6, // a shorter draw cancels and keeps the arrow
+    fullDrawTicks: 40,
+    reloadTicks: 18,
+    minRange: 40,
+    maxRange: 200,
+    arrowSpeed: 1536, // 6 px per tick
+    wobble: { num: 1, den: 3, max: 24 },
+  },
+  quiver: {
+    start: 12,
+    max: 12,
+  },
+  // Pickups: what each gives and its box (px, measured like obstacle boxes).
+  pickups: {
+    arrowBundle: { arrows: 6, box: { halfWidth: 8, bottom: 8, top: 24 } },
   },
   // The most ticks one rendered frame may run; time past that is dropped.
   maxTicksPerFrame: 5,

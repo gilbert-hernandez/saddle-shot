@@ -87,8 +87,8 @@ out.events; // [{ type: 'paceChanged', tick: 0, from: 'trot', to: 'canter' }]
 ```
 
 - **Units:** positions are sub-pixels (1/256 px), speeds are sub-pixels per tick, times are ticks. The state holds integers only; scenes divide by `SUB` (256) to draw.
-- **Input bits:** `STEER_LEFT 1`, `STEER_RIGHT 2`, `SPUR 4`, `REIN 8`, `DRAW_LEFT 16`, `DRAW_RIGHT 32` (reserved until SS-6), `JUMP 64`. Steering acts while held; spur, rein and jump act on the press. Keyboard, touch and replays all produce these masks.
-- **Events:** `paceChanged`, `jumped`, `landed`, each with the tick it happened on.
+- **Input bits:** `STEER_LEFT 1`, `STEER_RIGHT 2`, `SPUR 4`, `REIN 8`, `DRAW_LEFT 16`, `DRAW_RIGHT 32`, `JUMP 64`. Steering and drawing act while held; spur, rein and jump act on the press. Keyboard, touch and replays all produce these masks.
+- **Events:** `paceChanged`, `jumped`, `landed`, `enteredMud`, `crashed`, `respawned`, `outOfHorseshoes`, `drawStarted`, `fired`, `drawCancelled`, `dryDraw`, `arrowLanded`, `pickedUp`, each with the tick it happened on.
 - **Purity:** `npm run lint` fails if `src/core/`, `src/courses/` or `src/config/rules.js` imports anything outside them (course data never imports the engine), uses a browser or Node global (clock included), uses `Math` beyond `abs`/`floor`/`imul`/`max`/`min`, or writes a non-integer number. All rule values live in `src/config/rules.js`.
 - **Rules version:** raise `RULES_VERSION` in `src/config/rules.js` with any change that affects scores or bot behavior. A rules change usually moves the fingerprint of the shared test script; update `SCRIPT_FINGERPRINT` in `tests/core/script.js` on purpose (`tests/core/determinism.test.js` and `e2e/engine.spec.js` both check it).
 
@@ -128,7 +128,7 @@ A segment is written as ASCII, one 11-character string per 32 px row, **top line
 | `k`         | loose chicken (moving)                            | trail   | jumps it              |
 | `p`         | loose pig (moving)                                | trail   | steers around         |
 | `r`         | rival rider (moving)                              | trail   | steers around         |
-| `a`         | arrow bundle                                      | trail   | picks it up (SS-6)    |
+| `a`         | arrow bundle                                      | trail   | picks it up           |
 | `T` `t`     | large, small target butt                          | verge   |                       |
 | `s` `e` `n` | spectator, herald, royal banner (penalty objects) | verge   |                       |
 
@@ -149,6 +149,22 @@ The engine rides the course built for the run's day and seed (`createState(seed,
 - **Footprints:** each moving kind in `legend.js` lists the tiles it can crash the rider on, relative to its meeting tile (for one moving right; mirrored for left). The checker blocks those tiles: for a segment it uses both directions, and for a built course the direction it was given. In practice a pig in the middle lane blocks the whole row in a segment, so write pigs in an edge lane. `tests/core/agreement.test.js` rides the real engine down every lane past each moving kind and fails if a crash happens outside the footprint. If you change a speed or a hitbox, run it and update the footprint if needed.
 
 Unit tests can pass their own course as `step`'s third argument. `fixtureCourse(rows)` in `tests/core/helpers.js` builds one from inline ASCII.
+
+## Bow
+
+The bow is engine rules too (`src/core/bow.js`); every number is in `src/config/rules.js` under `bow`, `quiver` and `pickups`.
+
+- **Draw and release:** hold Draw Left or Draw Right (one at a time; both together start nothing) and let go to fire toward that side. A release before `bow.minDrawTicks` cancels and keeps the arrow. While drawing, the other side is ignored.
+- **Range:** the arrow flies sideways from the rider, from `bow.minRange` px at the minimum draw to `bow.maxRange` px at full draw (`bow.fullDrawTicks`), linearly. A long shot from the middle of the trail can fly off the playfield.
+- **Leading:** an arrow keeps the rider's forward speed at release and flies sideways at a fixed speed, so it lands ahead of where it was fired by speed × flight time. Lead targets, more at a gallop. Pace changes after release don't move it.
+- **Wobble:** holding past full draw makes the aim wobble, growing to `bow.wobble.max` px. At release the landing spot is shifted sideways and forward by amounts drawn from the **run's seeded RNG**, so replays match. A clean release draws nothing from it. Any new use of the run RNG must come after the bow in the step, or recorded runs change.
+- **Reload:** `bow.reloadTicks` after each shot. Holding a draw bit through the reload starts the next draw as soon as it ends; after a crash or an empty quiver, press again.
+- **Quiver:** 12 arrows, never more. With none left, a press reports `dryDraw`. Riding over an arrow bundle adds `pickups.arrowBundle.arrows`, capped at 12. Each bundle is collected once per run (by its tile, in the state's `picked`), even if a crash puts the rider back before it; with a full quiver it's left for later.
+- **Landing:** only the landing spot counts; arrows pass over everything in flight. `arrowLanded` gives the spot in course coordinates and `offField`. What it lands on is checked by later tickets (targets, penalty objects).
+- **Crashes:** a crash cancels a draw (the arrow is kept). Arrows in flight still land during a crash and after the run is over.
+- **Target spacing** (`course.targetGapRows`, 3) was checked against draw time: at Gallop a shot to the inner verge column plus the reload fits between two targets 3 rows apart; outer targets need a slower pace or a choice.
+
+The temporary keys are Q (draw left) and E (draw right) until the real input layer.
 
 ## Adding art
 

@@ -52,4 +52,4 @@ export const SCRIPT_SEED = 12345;
 
 // The final-state fingerprint of SCRIPT_SEED + inputScript(), recorded on purpose. When a rules
 // change moves it, bump RULES_VERSION if scores or bot behavior changed, then update this value.
-export const SCRIPT_FINGERPRINT = 302760242;
+export const SCRIPT_FINGERPRINT = 1013917530;

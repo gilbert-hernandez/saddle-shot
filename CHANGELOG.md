@@ -4,6 +4,19 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.0.6] - 2026-11-28
+
+### Added
+
+- **The bow** (SS-6): hold Draw Left or Draw Right to pull the bow and let go to fire toward that side. The longer the draw, the farther the arrow flies from the trail, up to full draw. Arrows keep the horse's forward speed, so you have to lead targets, more at a gallop. Holding past full draw makes the aim wobble, and the landing spot is shifted by the run's seeded random numbers, so replays match. A too-short draw cancels and keeps the arrow, both sides at once start nothing, and there's a short reload between shots. Arrows land where they stop (`arrowLanded`, with `offField`); what they hit comes in SS-7.
+- **Quiver and arrow bundles:** a run starts with 12 arrows, at most 12. With none left a draw does nothing and reports `dryDraw`. Riding over an arrow bundle adds 6, capped at 12. Each bundle can be collected once per run, and one passed with a full quiver is left for later.
+- New events: `drawStarted`, `fired`, `drawCancelled`, `dryDraw`, `arrowLanded`, `pickedUp`. A crash cancels a draw without losing the arrow, and arrows in flight still land during a crash and after the run is over. All the numbers are in `src/config/rules.js` under `bow`, `quiver` and `pickups`.
+
+### Changed
+
+- The draw bits in the input mask now act. The engine state gains `quiver`, `bow`, `arrows` and `picked`, and the run RNG has its first user, so the recorded engine fingerprint changed on purpose. `rulesVersion` stays 1 because nothing is scored yet. Target spacing stays at 3 rows after checking it against draw time.
+- The stub course maps Q and E to Draw Left and Draw Right, shows a draw meter above the rider that shakes while wobbling, draws arrows in flight with a small arc, leaves marks where they land and hides collected bundles. The HUD shows the engine's quiver and flashes `EMPTY` on a dry draw.
+
 ## [0.0.5] - 2026-11-28
 
 ### Added

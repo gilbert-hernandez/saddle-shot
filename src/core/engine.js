@@ -1,9 +1,10 @@
 import { RULES, RULES_VERSION, SUB } from '../config/rules.js';
 import { BY_KIND } from '../courses/legend.js';
+import { advanceArrows, cancelDraw, createBow, updateBow } from './bow.js';
 import { courseFor } from './course.js';
 import { hashJson } from './hash.js';
 import { INPUT, pressed, steerDirection } from './input.js';
-import { laneCenters, touching } from './obstacles.js';
+import { laneCenters, pickupKey, touching, touchingPickups } from './obstacles.js';
 import { changePace, createRider, easeSpeed, respawnRider, steer, updateJump } from './rider.js';
 import { seedRng } from './rng.js';
 import { createWorld, scrollWorld } from './world.js';
@@ -26,6 +27,10 @@ export { RULES_VERSION } from '../config/rules.js';
  * @property {number} held last tick's input mask, for press edges
  * @property {number} horseshoes lives left
  * @property {boolean} over true once the last horseshoe is lost
+ * @property {number} quiver arrows left
+ * @property {import('./bow.js').Bow} bow
+ * @property {import('./bow.js').Arrow[]} arrows arrows in flight, oldest first
+ * @property {number[]} picked keys of the pickups collected, ascending (see pickupKey)
  * @property {import('./rider.js').Rider} rider
  * @property {import('./world.js').World} world
  */
@@ -41,7 +46,9 @@ export { RULES_VERSION } from '../config/rules.js';
  *   | {type: 'enteredMud', tick: number}
  *   | {type: 'crashed', tick: number, kind: string, horseshoes: number}
  *   | {type: 'respawned', tick: number}
- *   | {type: 'outOfHorseshoes', tick: number}} Event
+ *   | {type: 'outOfHorseshoes', tick: number}
+ *   | {type: 'pickedUp', tick: number, kind: string, quiver: number}
+ *   | import('./bow.js').BowEvent} Event
  */
 
 /**
@@ -61,6 +68,10 @@ export function createState(seed, day = 1) {
     held: 0,
     horseshoes: RULES.horseshoes.start,
     over: false,
+    quiver: RULES.quiver.start,
+    bow: createBow(),
+    arrows: [],
+    picked: [],
     rider: createRider(),
     world: createWorld(),
   };
@@ -77,8 +88,29 @@ function onMud(course, rider, distance) {
 }
 
 /**
- * Run one tick. Order: (crash or end: timers only) → press edges → pace → speed easing → steering →
- * jump → scroll → mud → collisions.
+ * Collect the pickups the rider touches that it hasn't collected before, while the quiver has room.
+ * @param {CourseLike} course
+ * @param {{quiver: number, picked: number[]}} held
+ * @param {number} x
+ * @param {number} distance
+ * @param {number} tick
+ * @param {Event[]} events
+ */
+function collectPickups(course, { quiver, picked }, x, distance, tick, events) {
+  for (const object of touchingPickups(course.objects, x, distance)) {
+    const key = pickupKey(object);
+    if (quiver >= RULES.quiver.max || picked.includes(key)) continue;
+    const { arrows } = RULES.pickups[/** @type {keyof typeof RULES.pickups} */ (object.kind)];
+    quiver = Math.min(RULES.quiver.max, quiver + arrows);
+    picked = [...picked, key].sort((a, b) => a - b);
+    events.push({ type: 'pickedUp', tick, kind: object.kind, quiver });
+  }
+  return { quiver, picked };
+}
+
+/**
+ * Run one tick. Order: arrows land → reload → (crash or end: timers only) → press edges → pace →
+ * speed easing → steering → jump → scroll → mud → collisions → pickups → bow.
  * @param {State} state
  * @param {number} input this tick's mask (INPUT bits)
  * @param {CourseLike} [course] the course to ride; the run's own unless a test supplies one
@@ -88,7 +120,19 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
   /** @type {Event[]} */
   const events = [];
   const { tick, held } = state;
-  const next = { ...state, tick: tick + 1, held: input };
+
+  // Arrows fly every tick, even during a crash or after the run is over.
+  const flight = advanceArrows(state.arrows, tick);
+  events.push(...flight.events);
+  const reload = Math.max(0, state.bow.reload - 1);
+  const reloadEnded = state.bow.reload === 1;
+  const next = {
+    ...state,
+    tick: tick + 1,
+    held: input,
+    arrows: flight.arrows,
+    bow: reload === state.bow.reload ? state.bow : { ...state.bow, reload },
+  };
 
   // A crash freezes everything; input is ignored but still remembered, so no press edge fires after.
   if (state.rider.crash > 0) {
@@ -139,14 +183,24 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
     if (hit) {
       const horseshoes = state.horseshoes - 1;
       rider = { ...rider, vx: 0, air: 0, height: 0, cooldown: 0, crash: RULES.crash.ticks };
+      // A crash ends a draw in progress; the arrow stays in the quiver.
+      const cancelled = cancelDraw(next.bow, tick);
+      events.push(...cancelled.events);
       events.push({ type: 'crashed', tick, kind: hit.kind, horseshoes });
       const over = horseshoes === 0;
       if (over) events.push({ type: 'outOfHorseshoes', tick });
-      return { state: { ...next, horseshoes, over, rider, world }, events };
+      return { state: { ...next, bow: cancelled.bow, horseshoes, over, rider, world }, events };
     }
   }
 
-  return { state: { ...next, rider, world }, events };
+  const pickups = collectPickups(course, next, rider.x, distance, tick, events);
+  const shot = updateBow(
+    { bow: next.bow, quiver: pickups.quiver, arrows: next.arrows, rng: next.rng },
+    { held, input, reloadEnded, x: rider.x, y: distance, speed: rider.speed, tick },
+  );
+  events.push(...shot.events);
+  const { bow, quiver, arrows, rng } = shot;
+  return { state: { ...next, picked: pickups.picked, bow, quiver, arrows, rng, rider, world }, events };
 }
 
 /**
