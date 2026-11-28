@@ -1,0 +1,47 @@
+schema: spec-driven
+
+context: |
+  Project: "Saddle Shot", a single-player, score-chasing top-down mounted-archery game. Goal right now is a playable browser DEMO.
+  Team: Gilbert (all code) and david (all graphics, made in Adobe tools). Tracked in Vikunja project "Saddle Shot" (identifier SS)
+  at https://tasks.hernandez.solutions. Every code change maps to exactly one SS ticket; proposal.md must link it
+  (e.g. "Vikunja: SS-2") and the ticket must name the change. PLAN.md has the overall plan.
+
+  Originality: the forced-forward delivery genre's mechanics only. Never use Paperboy's name, characters, art, diagonal layout,
+  houses or newspapers, stages, music, sounds or score tables. Theme is an original medieval archery tournament.
+
+  Gameplay:
+  - Top-down, the world scrolls up on its own. The rider steers across a 3-tile trail, changes pace (Trot/Canter/Gallop)
+    and jumps, but never stops. Playfield 352 px wide (11 x 32 px tiles).
+  - Draw & release: hold Left Draw or Right Draw, release to fire. Draw time sets distance from the trail; arrows keep the
+    horse's forward speed (lead the target); holding too long adds wobble. Quiver of 12, bundles on the trail.
+  - Distance scoring: 10 rings (10..1) plus a dead-center bonus. Hit marks stay on targets.
+  - The Crowd: consecutive inner-ring hits build a x1..x5 multiplier; misses, crashes and penalty objects (spectators,
+    heralds, royal banners) drop it. A full meter gives a Royal Volley (next draw fires three arrows).
+  - Tournament: 7 courses (Day 1-7) stitched from hand-made segments by a seeded RNG, 3 horseshoes (lives), +1 for a clean
+    course, a Bonus Range after each course, a course tally. Finish Day 7 to win. No continues.
+  - SCORE is the goal. A sitewide leaderboard comes after the demo: run records must be replayable to verify a score.
+  - Not in the demo: leaderboard, accounts, multiplayer, horse upgrades or shop.
+
+  Tech stack: Phaser 4 (pinned exact version, same as ~/SplatAttack) + Vite, plain modern JavaScript (ES modules).
+  Static build only (no backend). src/core/ is pure: no Phaser, no Math.random, no clock; integer math; seeded RNG;
+  fixed 60 Hz ticks. Same seed + inputs = same run in browsers and Node. Scenes only render engine state and events.
+  Scenes: Boot, Preload, Title, CourseIntro, Course, UI (overlay on Course), BonusRange, Tally, Pause, GameOver.
+  Screens: 960x540 landscape (HUD in side panels) and 360-wide portrait (640-780 tall); positions come from a layout config.
+  Tunables live in src/config/, not inline.
+
+  Versioning: SemVer 0.x, package.json is the only source. Each Dev ticket bumps the patch; the last ticket of a milestone bumps
+  the minor. Every bump has a dated CHANGELOG.md section naming its SS ticket and an annotated tag after merge.
+  rulesVersion rises with any change that affects scores or bot behavior.
+
+  Art pipeline (placeholder-first): every asset is referenced by key through one manifest; missing files become generated
+  placeholders of the correct size. Files: ss_<category>_<name>_<anim>.png, 32 px pixel art, transparent PNG, single-row
+  strips, no padding, nearest-neighbor. ASSETS.md is the source of truth for the art spec.
+
+rules:
+  proposal:
+    - Link the Vikunja ticket (SS-<n>) and state the target version in the Why section.
+    - Include a Non-goals section.
+  tasks:
+    - Each task should be completable in under 2 hours.
+    - Include a manual verification task (run the dev server and describe what to check in the browser).
+    - The last task bumps package.json and adds the CHANGELOG.md section.
