@@ -34,4 +34,4 @@
 ## 6. Repository
 
 - [x] 6.1 Commit in two steps, as in SA-1: plan and OpenSpec setup with this proposal, then the scaffold (v0.0.1)
-- [ ] 6.2 Create the private GitHub repo `gilbert-hernandez/saddle-shot` (description, no generated README or license), add it as `origin`, and push `master`; verify the files and both licenses show on GitHub
+- [x] 6.2 Create the private GitHub repo `gilbert-hernandez/saddle-shot` (description, no generated README or license), add it as `origin`, and push `master`; verify the files and both licenses show on GitHub
