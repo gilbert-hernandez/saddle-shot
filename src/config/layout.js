@@ -32,8 +32,10 @@ export const LAYOUT = {
       score: { x: 152, y: 110, size: 20 },
       horseshoes: { x: 152, y: 160, spacing: 24 },
       quiver: { x: 808, y: 60, size: 20 },
+      pace: { x: 808, y: 110, size: 20 },
+      // The crowd meter's place, unused until SS-10.
       crowd: { x: 808, y: 110, size: 16 },
-      crowdMeter: { x: 808, y: 140 },
+      crowdMeter: { x: 808, y: 160 },
     },
     pause: { heading: { x: 480, y: 160, size: 40 }, resume: { x: 480, y: 260 }, quit: { x: 480, y: 330 } },
     bonusRange: { heading: { x: 480, y: 200, size: 40 }, note: { x: 480, y: 260, size: 16 }, next: { x: 480, y: 360 } },
@@ -47,7 +49,8 @@ export const LAYOUT = {
       panel: { x: 480, y: 270 },
       heading: { x: 480, y: 180, size: 40 },
       score: { x: 480, y: 240, size: 22 },
-      title: { x: 480, y: 350 },
+      again: { x: 480, y: 320 },
+      title: { x: 480, y: 380 },
     },
   },
 };

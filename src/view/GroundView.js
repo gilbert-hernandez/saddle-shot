@@ -1,13 +1,15 @@
-import { COURSE, VIEW, trailColumnRange } from '../config/index.js';
+import { COURSE, SUB, VIEW, trailColumnRange } from '../config/index.js';
+import { finishLine } from '../core/course.js';
 
 // Grass, trail and verges: tile sprites fixed to the screen whose texture scrolls with the camera, so
-// the tile grid lines up with the course rows in world space.
+// the tile grid lines up with the course rows in world space. The finish line (SS-9) is a row of
+// tiles across the trail in world space, with its bottom edge on the line, placed once.
 export default class GroundView {
   /**
    * @param {Phaser.Scene} scene
    * @param {import('./types.js').ViewContext} ctx
    */
-  constructor(scene, { x0 }) {
+  constructor(scene, { x0, course }) {
     const { tile, width } = COURSE;
     const { first, last } = trailColumnRange();
     const height = scene.scale.height;
@@ -18,6 +20,16 @@ export default class GroundView {
     this.vergeLeft = strip(x0 + (first - 1) * tile, tile, 'tile_verge_left');
     this.vergeRight = strip(x0 + (last + 1) * tile, tile, 'tile_verge_right');
     this.strips = [this.grass, this.trail, this.vergeLeft, this.vergeRight];
+    const finishY = -finishLine(course) / SUB;
+    this.finish = [];
+    for (let col = first; col <= last; col += 1) {
+      this.finish.push(
+        scene.add
+          .image(x0 + col * tile, finishY, 'tile_finish')
+          .setOrigin(0, 1)
+          .setDepth(VIEW.depth.ground),
+      );
+    }
   }
 
   /**

@@ -20,6 +20,7 @@ const STRIPS = [
 
 // The archer on horseback, drawn from the engine's rider and bow. What shows, first match wins:
 // crash, draw (frame from draw strength), shoot (just after a release), jump, the pace's strip.
+// Once the run is finished the strip stops on its current frame.
 export default class RiderView {
   /**
    * @param {Phaser.Scene} scene
@@ -55,7 +56,7 @@ export default class RiderView {
    * @param {import('../core/engine.js').State} state
    * @param {import('./types.js').Frame} frame
    */
-  update({ rider, bow }, { now, scrolled }) {
+  update({ rider, bow, finished }, { now, scrolled }) {
     const lift = rider.height / SUB;
     this.sprite.setPosition(this.x0 + rider.x / SUB, -scrolled - lift);
     this.sprite.setScale(1 + lift * VIEW.rider.jumpScale);
@@ -70,6 +71,8 @@ export default class RiderView {
     } else if (now < this.shootUntil) this.show(`rider_shoot_${this.shootSide}`);
     else if (rider.air > 0) this.show('rider_jump');
     else this.show(`rider_${rider.pace}`);
+    // Past the finish line nothing moves, so neither does the horse.
+    if (finished && this.sprite.anims.isPlaying) this.sprite.anims.pause();
 
     // Blink while invulnerable: shown on even 4-tick blocks.
     this.sprite.setVisible(rider.safe === 0 || ((rider.safe >> 2) & 1) === 0);

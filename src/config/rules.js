@@ -5,7 +5,7 @@
 // second. Times are in ticks.
 
 /** Rises with any change that affects scores or bot behavior. Scores compare only within one. */
-export const RULES_VERSION = 1;
+export const RULES_VERSION = 2;
 
 export const SUB = 256;
 

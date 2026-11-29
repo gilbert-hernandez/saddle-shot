@@ -27,13 +27,17 @@ export async function waitFrames(page, n = 5) {
   await page.waitForFunction((until) => window.__GAME__.loop.frame >= until, from + n);
 }
 
-/** Open the game and wait for Title. Returns the list that collects console and page errors. */
-export async function openGame(page) {
+/**
+ * Open the game and wait for Title. Returns the list that collects console and page errors.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} [path] e.g. '/?seed=2026' to ride a known course (dev builds)
+ */
+export async function openGame(page, path = '/') {
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
   await ignoreWindowBlur(page);
-  await page.goto('/');
+  await page.goto(path);
   await waitForScene(page, 'Title');
   await waitFrames(page);
   return problems;
@@ -85,4 +89,21 @@ export function makeInvulnerable(page) {
     const scene = window.__GAME__.scene.getScene('Course');
     scene.engine = { ...scene.engine, rider: { ...scene.engine.rider, safe: 1_000_000 } };
   });
+}
+
+/**
+ * Steer the Course scene's rider until it is within 8 px of `x` (sub-px), then let go. Letting go
+ * that close coasts to a stop well inside a 32 px lane.
+ */
+export async function steerTo(page, x) {
+  const riderX = () => page.evaluate(() => window.__GAME__.scene.getScene('Course').engine.rider.x);
+  const start = await riderX();
+  if (Math.abs(start - x) <= 8 * 256) return;
+  const key = x < start ? 'a' : 'd';
+  await page.keyboard.down(key);
+  await page.waitForFunction(
+    (to) => Math.abs(window.__GAME__.scene.getScene('Course').engine.rider.x - to) <= 8 * 256,
+    x,
+  );
+  await page.keyboard.up(key);
 }

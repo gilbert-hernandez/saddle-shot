@@ -5,8 +5,9 @@ import { dayFrom } from '../util/runFlow.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { addText, isPlaceholder } from './text.js';
 
-// HUD overlay on top of Course: the side panels, with stub values except the horseshoes (SS-5), the
-// quiver (SS-6) and the score (SS-7), which follow the Course scene's engine. The real HUD is SS-15.
+// HUD overlay on top of Course: the side panels with the day, score, horseshoes, quiver and pace,
+// read from the Course scene's engine every frame (SS-9). The crowd joins in SS-10; the real HUD art
+// and layout come in SS-15.
 
 /** How long the quiver shows EMPTY after a dry draw, ms. */
 const EMPTY_FLASH_MS = 600;
@@ -31,13 +32,12 @@ export default class UIScene extends Phaser.Scene {
     const { x, y, spacing } = ui.horseshoes;
     this.horseshoes = [0, 1, 2].map((i) => this.add.image(x + (i - 1) * spacing, y, 'ui_icon_horseshoe'));
     this.quiverText = addText(this, ui.quiver, 'QUIVER 12');
-    this.crowdText = addText(this, ui.crowd, 'CROWD x1', { color: FLOW.mutedColor });
-    this.add.image(ui.crowdMeter.x, ui.crowdMeter.y, 'ui_crowd_frame');
+    this.paceText = addText(this, ui.pace, 'TROT');
     addSceneLabel(this)?.setY(20);
   }
 
   update() {
-    const course = /** @type {{engine?: {horseshoes: number, quiver: number, score: number}, dryDrawAt?: number}} */ (
+    const course = /** @type {{engine?: import('../core/engine.js').State, dryDrawAt?: number}} */ (
       this.scene.get('Course')
     );
     const { engine } = course;
@@ -46,5 +46,6 @@ export default class UIScene extends Phaser.Scene {
     this.scoreText.setText(`SCORE ${engine.score}`);
     const empty = this.time.now - (course.dryDrawAt ?? -Infinity) < EMPTY_FLASH_MS;
     this.quiverText.setText(empty ? 'EMPTY' : `QUIVER ${engine.quiver}`);
+    this.paceText.setText(engine.rider.pace.toUpperCase());
   }
 }

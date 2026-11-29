@@ -73,15 +73,16 @@ Sizes are per frame (W×H). The playfield is 352 px wide (11 tiles: a 3-tile tra
 
 ### SS-25: Tournament grounds tileset
 
-| Ticket | File                      | Size  | Frames | Notes                                                                   |
-| ------ | ------------------------- | ----- | ------ | ----------------------------------------------------------------------- |
-| SS-25  | `ss_tile_trail.png`       | 32×32 | 4      | Packed-dirt trail; 4 variants that tile seamlessly in every combination |
-| SS-25  | `ss_tile_verge_left.png`  | 32×32 | 1      | Edge between trail (right side of tile) and grass (left side)           |
-| SS-25  | `ss_tile_verge_right.png` | 32×32 | 1      | Edge between trail (left side of tile) and grass (right side)           |
-| SS-25  | `ss_tile_grass.png`       | 32×32 | 4      | Grass; 4 seamless variants                                              |
-| SS-25  | `ss_tile_lists.png`       | 32×32 | 2      | Tournament barrier (the lists); 2 variants, tiles vertically            |
-| SS-25  | `ss_tile_village.png`     | 32×32 | 4      | Village lane ground and edges; 4 variants                               |
-| SS-25  | `ss_tile_castle.png`      | 32×32 | 4      | Castle grounds stone and edges; 4 variants                              |
+| Ticket | File                      | Size  | Frames | Notes                                                                     |
+| ------ | ------------------------- | ----- | ------ | ------------------------------------------------------------------------- |
+| SS-25  | `ss_tile_trail.png`       | 32×32 | 4      | Packed-dirt trail; 4 variants that tile seamlessly in every combination   |
+| SS-25  | `ss_tile_verge_left.png`  | 32×32 | 1      | Edge between trail (right side of tile) and grass (left side)             |
+| SS-25  | `ss_tile_verge_right.png` | 32×32 | 1      | Edge between trail (left side of tile) and grass (right side)             |
+| SS-25  | `ss_tile_grass.png`       | 32×32 | 4      | Grass; 4 seamless variants                                                |
+| SS-25  | `ss_tile_lists.png`       | 32×32 | 2      | Tournament barrier (the lists); 2 variants, tiles vertically              |
+| SS-25  | `ss_tile_village.png`     | 32×32 | 4      | Village lane ground and edges; 4 variants                                 |
+| SS-25  | `ss_tile_castle.png`      | 32×32 | 4      | Castle grounds stone and edges; 4 variants                                |
+| SS-25  | `ss_tile_finish.png`      | 32×32 | 1      | Finish line across the trail (a banner or checkered line); tiles sideways |
 
 ### SS-26: Arrows, quiver pickups and FX
 

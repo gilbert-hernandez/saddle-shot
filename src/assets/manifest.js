@@ -82,6 +82,7 @@ export const MANIFEST = [
   sheet('ss_tile_lists.png', 32, 32, 2, 'SS-25', { color: '#92400e' }),
   sheet('ss_tile_village.png', 32, 32, 4, 'SS-25', { color: '#78716c' }),
   sheet('ss_tile_castle.png', 32, 32, 4, 'SS-25', { color: '#9ca3af' }),
+  image('ss_tile_finish.png', 32, 32, 'SS-25', { color: '#f5f5f4' }),
 
   // SS-26 Arrows, quiver pickups and FX
   sheet('ss_arrow_flight.png', 8, 16, 2, 'SS-26'),

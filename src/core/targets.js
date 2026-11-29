@@ -1,5 +1,5 @@
 import { RULES, SUB } from '../config/rules.js';
-import { columnCenter, nearby } from './obstacles.js';
+import { columnCenter, nearby, tileKey } from './obstacles.js';
 
 // Targets: where they are, which ring an arrow lands in, what it scores, and when an unhit target
 // counts as missed. Distances are compared squared, in integers, so no square root is needed and
@@ -135,4 +135,19 @@ export function targetsPassed(objects, from, to) {
     if (from <= line && line < to) found.push(object);
   }
   return found;
+}
+
+/**
+ * The targets neither hit nor reported missed, in course order.
+ * @param {readonly Placed[]} objects sorted by row
+ * @param {readonly number[]} hit keys of the targets hit
+ * @param {readonly number[]} missed keys of the targets reported missed
+ * @returns {Placed[]}
+ */
+export function unresolvedTargets(objects, hit, missed) {
+  return objects.filter((o) => {
+    if (o.category !== 'target') return false;
+    const key = tileKey(o);
+    return !hit.includes(key) && !missed.includes(key);
+  });
 }

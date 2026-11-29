@@ -1,4 +1,4 @@
-import { RULES } from '../config/rules.js';
+import { RULES, SUB } from '../config/rules.js';
 import { BY_KIND, DAYS, EMPTY, SEGMENTS, SYMBOL_OF } from '../courses/index.js';
 import { byRowThenCol, parseSegment, trailColumns } from './courseCheck.js';
 import { nextInt, nextUint32, seedRng } from './rng.js';
@@ -143,6 +143,16 @@ export function courseFor(day, seed) {
     CACHE.set(key, course);
   }
   return course;
+}
+
+/**
+ * Where a course ends, in sub-pixels: the start of the row after its last. A run is finished once
+ * the rider's distance reaches it. A course without a length (a test fixture) has no finish.
+ * @param {{length?: number}} course
+ * @returns {number}
+ */
+export function finishLine(course) {
+  return course.length === undefined ? Infinity : course.length * RULES.tile * SUB;
 }
 
 /** How many courses are cached (for tests). */

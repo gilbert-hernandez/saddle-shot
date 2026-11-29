@@ -4,6 +4,29 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.1.0] - 2026-11-28
+
+First playable (SS-9): one course from the title screen to a score and back. Ends milestone M1 Core.
+
+### Added
+
+- **Finish line:** a course now ends at the end of its last row. On reaching it the run is `finished` (new state field and `finished` event). A draw in progress is put away without using an arrow, the rider comes to rest on the line, and nothing moves after that, while arrows already in flight still land and score. Once nothing is left in flight, every target neither hit nor missed is reported missed, so every target of a finished course ends up hit or missed.
+- **Finish banner** across the trail, from the new `tile_finish` asset (SS-25).
+- **End screen:** when a course is finished, or the last horseshoe is lost, and the last arrows have landed, the end screen opens a second later with COURSE COMPLETE or GAME OVER and the run's final score. PLAY AGAIN (or Enter) starts a new Day 1, and TITLE goes back to the title.
+- **HUD pace:** the HUD shows TROT, CANTER or GALLOP next to the score, arrows and horseshoes, all read from the engine.
+- **`?seed=<n>`** in the page URL fixes the course seed in dev builds, so tests and recordings ride a known course. Production ignores it.
+- **Whole-course tests:** a Node test rides Day 1 on fixed seeds with a simple test autopilot (`tests/core/autopilot.js`) and checks that crashes, pickups, hits, misses and finishes all happen, that the score is exactly the sum of the hits, and that Day 1 takes 60–120 s at Trot. A browser test (`e2e/playthrough.spec.js`) plays a whole course to the end screen and back into a new one, and another loses the last horseshoe.
+
+### Changed
+
+- **`rulesVersion` is 2**, because runs now end. The recorded engine fingerprint changed; course fingerprints did not.
+- `npm run record` now plays the whole Day 1 course on a fixed seed, driven by the autopilot through real key presses, and ends on the end screen.
+- The end screen takes the result and score (`{result, score, day}`) instead of `{won}`. The temporary game-over hookup in the Course scene is gone. The dev `G` key now passes the run's score.
+
+### Removed
+
+- The stub crowd text and crowd meter frame on the HUD (the crowd arrives in SS-10). The dev-only label in the playfield now shows only MUD.
+
 ## [0.0.8] - 2026-11-28
 
 ### Added

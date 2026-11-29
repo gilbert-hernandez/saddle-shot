@@ -1,8 +1,8 @@
 import { touching } from '../core/obstacles.js';
 import { addSceneLabel } from '../scenes/sceneLabel.js';
 
-// Dev builds only: the scene label, and the pace (and MUD) at the playfield's top-left, clear of the
-// HUD panels. The real pace icon comes with the HUD (SS-15).
+// Dev builds only: the scene label, and MUD at the playfield's top-left while the rider is on mud.
+// The pace is on the HUD (SS-9).
 export default class PaceLabelView {
   /**
    * @param {Phaser.Scene} scene
@@ -29,6 +29,6 @@ export default class PaceLabelView {
     if (!this.text) return;
     const muddy =
       rider.air === 0 && touching(this.course.objects, rider.x, world.distance).some((o) => o.kind === 'mud');
-    this.text.setText(`${rider.pace.toUpperCase()}${muddy ? ' MUD' : ''}`);
+    this.text.setText(muddy ? 'MUD' : '').setVisible(muddy);
   }
 }

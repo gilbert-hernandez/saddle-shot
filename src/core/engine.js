@@ -1,13 +1,13 @@
 import { RULES, RULES_VERSION, SUB } from '../config/rules.js';
 import { BY_KIND } from '../courses/legend.js';
 import { advanceArrows, cancelDraw, createBow, updateBow } from './bow.js';
-import { courseFor } from './course.js';
+import { courseFor, finishLine } from './course.js';
 import { hashJson } from './hash.js';
 import { INPUT, pressed, steerDirection } from './input.js';
 import { laneCenters, tileKey, touching, touchingPickups } from './obstacles.js';
 import { changePace, createRider, easeSpeed, respawnRider, steer, updateJump } from './rider.js';
 import { seedRng } from './rng.js';
-import { hitPoints, targetAt, targetsPassed } from './targets.js';
+import { hitPoints, targetAt, targetsPassed, unresolvedTargets } from './targets.js';
 import { createWorld, scrollWorld } from './world.js';
 
 // The rules engine: createState(seed, day) starts a run, step(state, input) advances it one 60 Hz
@@ -28,6 +28,7 @@ export { RULES_VERSION } from '../config/rules.js';
  * @property {number} held last tick's input mask, for press edges
  * @property {number} horseshoes lives left
  * @property {boolean} over true once the last horseshoe is lost
+ * @property {boolean} finished true once the rider reaches the finish line
  * @property {number} quiver arrows left
  * @property {import('./bow.js').Bow} bow
  * @property {import('./bow.js').Arrow[]} arrows arrows in flight, oldest first
@@ -39,7 +40,7 @@ export { RULES_VERSION } from '../config/rules.js';
  * @property {import('./world.js').World} world
  */
 
-/** @typedef {Pick<import('./course.js').Course, 'objects'>} CourseLike */
+/** @typedef {Pick<import('./course.js').Course, 'objects'> & {length?: number}} CourseLike */
 
 /**
  * What happened in a tick, for rendering. Events aren't part of the state. `tick` is the tick
@@ -51,6 +52,7 @@ export { RULES_VERSION } from '../config/rules.js';
  *   | {type: 'crashed', tick: number, kind: string, horseshoes: number}
  *   | {type: 'respawned', tick: number}
  *   | {type: 'outOfHorseshoes', tick: number}
+ *   | {type: 'finished', tick: number}
  *   | {type: 'pickedUp', tick: number, kind: string, quiver: number}
  *   | TargetHit
  *   | {type: 'targetMissed', tick: number, kind: string, key: number}
@@ -82,6 +84,7 @@ export function createState(seed, day = 1) {
     held: 0,
     horseshoes: RULES.horseshoes.start,
     over: false,
+    finished: false,
     quiver: RULES.quiver.start,
     bow: createBow(),
     arrows: [],
@@ -192,8 +195,27 @@ function collectMisses(course, { targetsHit, targetsMissed }, from, to, tick, ev
 }
 
 /**
- * Run one tick. Order: arrows land and score → reload → (crash or end: timers only) → press edges → pace →
- * speed easing → steering → jump → scroll → mud → missed targets → collisions → pickups → bow.
+ * Once a finished course has nothing left in flight, every target not yet hit or missed counts as
+ * missed, in course order. Returns the new missed list.
+ * @param {CourseLike} course
+ * @param {number[]} targetsHit
+ * @param {number[]} targetsMissed
+ * @param {number} tick
+ * @param {Event[]} events
+ */
+function missLeftovers(course, targetsHit, targetsMissed, tick, events) {
+  for (const target of unresolvedTargets(course.objects, targetsHit, targetsMissed)) {
+    const key = tileKey(target);
+    targetsMissed = insertSorted(targetsMissed, key);
+    events.push({ type: 'targetMissed', tick, kind: target.kind, key });
+  }
+  return targetsMissed;
+}
+
+/**
+ * Run one tick. Order: arrows land and score → (finished, nothing in flight: leftover targets missed) →
+ * reload → (crash, over or finished: timers only) → press edges → pace → speed easing → steering → jump →
+ * scroll → mud → missed targets → finish line → collisions → pickups → bow.
  * @param {State} state
  * @param {number} input this tick's mask (INPUT bits)
  * @param {CourseLike} [course] the course to ride; the run's own unless a test supplies one
@@ -207,6 +229,10 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
   // Arrows fly every tick, even during a crash or after the run is over, and score where they land.
   const flight = advanceArrows(state.arrows, tick);
   const scored = scoreLandings(course, state, flight.landed, flight.events, events);
+  let { targetsMissed } = state;
+  if (state.finished && flight.arrows.length === 0) {
+    targetsMissed = missLeftovers(course, scored.targetsHit, targetsMissed, tick, events);
+  }
   const reload = Math.max(0, state.bow.reload - 1);
   const reloadEnded = state.bow.reload === 1;
   const next = {
@@ -216,6 +242,7 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
     arrows: flight.arrows,
     score: scored.score,
     targetsHit: scored.targetsHit,
+    targetsMissed,
     bow: reload === state.bow.reload ? state.bow : { ...state.bow, reload },
   };
 
@@ -232,7 +259,7 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
       events,
     };
   }
-  if (state.over) return { state: next, events };
+  if (state.over || state.finished) return { state: next, events };
 
   const paceSteps = (pressed(held, input, INPUT.SPUR) ? 1 : 0) - (pressed(held, input, INPUT.REIN) ? 1 : 0);
   let rider = changePace(state.rider, paceSteps);
@@ -254,7 +281,20 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
     if (rider.speed > RULES.mud.speed) rider = { ...rider, speed: RULES.mud.speed };
     if (!onMud(course, state.rider, state.world.distance)) events.push({ type: 'enteredMud', tick });
   }
-  const targetsMissed = collectMisses(course, next, state.world.distance, distance, tick, events);
+  targetsMissed = collectMisses(course, next, state.world.distance, distance, tick, events);
+
+  // The finish line ends the run: a draw in progress is put away and nothing else happens this tick.
+  if (distance >= finishLine(course)) {
+    const cancelled = cancelDraw(next.bow, tick);
+    events.push(...cancelled.events);
+    events.push({ type: 'finished', tick });
+    // The rider comes to rest on the line: on the ground, not drifting sideways.
+    rider = { ...rider, vx: 0, air: 0, height: 0, cooldown: 0 };
+    if (next.arrows.length === 0) {
+      targetsMissed = missLeftovers(course, next.targetsHit, targetsMissed, tick, events);
+    }
+    return { state: { ...next, bow: cancelled.bow, finished: true, rider, world, targetsMissed }, events };
+  }
 
   // Collisions. Invulnerability lasts its ticks and then until the rider is clear.
   const solid = touching(course.objects, rider.x, distance).filter((o) => {

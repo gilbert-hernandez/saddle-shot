@@ -117,7 +117,7 @@ test('finishing Day 7 wins the tournament', async ({ page }) => {
     await page.keyboard.press('Enter');
   }
   await waitForScene(page, 'GameOver');
-  expect(await page.evaluate(() => window.__GAME__.scene.getScene('GameOver').won)).toBe(true);
+  expect(await page.evaluate(() => window.__GAME__.scene.getScene('GameOver').result)).toBe('won');
   expect(problems).toEqual([]);
 });
 
@@ -127,12 +127,42 @@ test('G ends the run: GameOver, then TITLE back to Title', async ({ page }) => {
 
   await page.keyboard.press('g');
   await waitForScene(page, 'GameOver');
-  expect(await page.evaluate(() => window.__GAME__.scene.getScene('GameOver').won)).toBe(false);
+  expect(await page.evaluate(() => window.__GAME__.scene.getScene('GameOver').result)).toBe('out');
   expect(await isActive(page, 'UI')).toBe(false);
   await waitFrames(page);
 
   await clickButton(page, 'GameOver', 'titleButton');
   await waitForScene(page, 'Title');
   expect(await isActive(page, 'GameOver')).toBe(false);
+  expect(problems).toEqual([]);
+});
+
+test('the end screen shows the score; PLAY AGAIN and Enter start a new Day 1', async ({ page }) => {
+  const problems = await openGame(page);
+  await startCourse(page);
+  // Give the run a score, then end it with the dev key.
+  await page.evaluate(() => {
+    const scene = window.__GAME__.scene.getScene('Course');
+    scene.engine = { ...scene.engine, score: 42 };
+  });
+  await page.keyboard.press('g');
+  await waitForScene(page, 'GameOver');
+  expect(await text(page, 'GameOver', 'headingText')).toBe('GAME OVER');
+  expect(await text(page, 'GameOver', 'scoreText')).toBe('SCORE 42');
+  await waitFrames(page);
+
+  await clickButton(page, 'GameOver', 'againButton');
+  await waitForScene(page, 'CourseIntro');
+  expect(await day(page, 'CourseIntro')).toBe(1);
+  await waitFrames(page);
+  await page.keyboard.press('Enter');
+  await waitForScene(page, 'UI');
+  expect(await page.evaluate(() => window.__GAME__.scene.getScene('Course').engine.score)).toBe(0);
+
+  await page.keyboard.press('g');
+  await waitForScene(page, 'GameOver');
+  await waitFrames(page);
+  await page.keyboard.press('Enter');
+  await waitForScene(page, 'CourseIntro');
   expect(problems).toEqual([]);
 });

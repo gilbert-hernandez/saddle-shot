@@ -10,5 +10,9 @@ export const FLOW = {
   pauseInputDelayMs: 150,
   // The course intro moves on by itself after this long (or on Enter, Space or a click).
   introMs: 2000,
+  // After a course ends (and the last arrows land), the end screen opens after this long.
+  endDelayMs: 1000,
+  // End screen headings by result.
+  endHeadings: { finished: 'COURSE COMPLETE', out: 'GAME OVER', won: 'TOURNAMENT WON' },
   hint: 'A/D steer · W/S pace · J/K hold to draw · Space jump · Esc pause',
 };

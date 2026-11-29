@@ -44,12 +44,12 @@ npm run coverage       # unit-test coverage; HTML report in coverage/index.html
 ```bash
 npx playwright install chromium   # once
 npm run e2e                       # browser tests against dev and production builds
-npm run record -- [out.webm]      # video of the scene flow; needs `npm run dev` running
+npm run record -- [out.webm]      # video of a whole Day 1 course; needs `npm run dev` running
 ```
 
-`npm run e2e` starts its own servers on 5178 and 5179 and never reuses a running one, so it always tests Saddle Shot. Each test leaves `test-results/<test>/video.webm`, and `npx playwright show-report` opens the report. Tests read game state through `window.__GAME__` (dev builds only) and fail on any page or console error. Wait on state or frames with the helpers in `e2e/support.js` (`waitForScene`, `waitFrames`), never on the clock; `openGame` opens the game and collects errors, `startCourse` goes from Title into the Day 1 course, `clickButton` clicks a scene's button with the mouse and `openPause` opens Pause. Tests block the browser's own focus changes (`ignoreWindowBlur`); `blurWindow` sends one on purpose (`e2e/focus.spec.js`). `e2e/production.spec.js` checks the production build: no `window.__GAME__`, `T` and `G` do nothing, and the plain version label.
+`npm run e2e` starts its own servers on 5178 and 5179 and never reuses a running one, so it always tests Saddle Shot. Each test leaves `test-results/<test>/video.webm`, and `npx playwright show-report` opens the report. Tests read game state through `window.__GAME__` (dev builds only) and fail on any page or console error. Wait on state or frames with the helpers in `e2e/support.js` (`waitForScene`, `waitFrames`), never on the clock; `openGame` opens the game and collects errors, `openGame(page, '/?seed=2026')` rides a known course, `startCourse` goes from Title into the Day 1 course, `steerTo` steers the rider to an x, `clickButton` clicks a scene's button with the mouse and `openPause` opens Pause. Tests block the browser's own focus changes (`ignoreWindowBlur`); `blurWindow` sends one on purpose (`e2e/focus.spec.js`). `e2e/playthrough.spec.js` plays a whole Day 1 course on a fixed seed to the end screen and back into a new course, and loses the last horseshoe. `e2e/production.spec.js` checks the production build: no `window.__GAME__`, `T` and `G` do nothing, and the plain version label.
 
-`npm run record` plays Title → Day 1 → Pause → `T` → Bonus Range → Tally and writes `videos/<timestamp>.webm`, plus an `.mp4` when ffmpeg is installed. Set `URL` to record another server.
+`npm run record` plays Title → the Day 1 intro → the whole Day 1 course on a fixed seed at Trot (with a pause on the way) → the end screen, and writes `videos/<timestamp>.webm`, plus an `.mp4` when ffmpeg is installed. The rider is driven through real key presses by the test autopilot (`tests/core/autopilot.js`), which steers around obstacles, jumps and shoots at targets. Set `URL` to record another server.
 
 GitHub Actions runs check, build and e2e on every push and pull request; a failed run keeps its report and videos for 14 days.
 
@@ -88,6 +88,15 @@ openspec/                  specs and changes
 
 Keys are matched by position (`KeyboardEvent.code`), from the table in `src/config/controls.js`. `src/input/keyboard.js` turns them into one engine input mask per tick: a tap shorter than a tick still counts, a press that would run into the previous tick's (a quick double tap) waits one tick so the engine sees both, auto-repeat doesn't, and two keys for one action act as one. Every held key is let go when Pause opens or the window loses focus or is hidden, so nothing sticks; a key still down afterwards acts only once pressed again (a draw held through a focus loss is released and fires if it was long enough). Arrow keys and Space don't scroll the page. The temporary Q/E draw keys from SS-6 are gone.
 
+## Playing a course
+
+Title → Day 1 intro → the course → the end screen (SS-9):
+
+- **HUD:** the side panels show the day, score, horseshoes, arrows in the quiver (EMPTY after a dry draw) and the pace, all read from the engine every frame. The crowd joins in SS-10.
+- **The end:** a course ends at its finish banner (`tile_finish`), where the rider stops, or when the last horseshoe is lost. Once the last arrows have landed (and the crash has played out), the end screen opens after `FLOW.endDelayMs` with COURSE COMPLETE or GAME OVER and the final score. PLAY AGAIN (or Enter) starts a new Day 1; TITLE goes back. `courseOutcome` in `src/util/runFlow.js` decides when.
+- **Seed:** each course gets a new seed. In dev builds, `?seed=<n>` in the URL fixes it (for example http://localhost:5177/?seed=2026), so tests and recordings ride a known course; production ignores it.
+- **Dev keys:** `T` still walks the stub tournament (Bonus Range, Tally, the next day) and `G` ends the run.
+
 ## Course view
 
 The Course scene runs the engine and hands its state and each tick's events to the pieces in `src/view/`. The pieces only read; nothing they do changes a run.
@@ -114,8 +123,9 @@ out.events; // [{ type: 'paceChanged', tick: 0, from: 'trot', to: 'canter' }]
 
 - **Units:** positions are sub-pixels (1/256 px), speeds are sub-pixels per tick, times are ticks. The state holds integers only; scenes divide by `SUB` (256) to draw.
 - **Input bits:** `STEER_LEFT 1`, `STEER_RIGHT 2`, `SPUR 4`, `REIN 8`, `DRAW_LEFT 16`, `DRAW_RIGHT 32`, `JUMP 64`. Steering and drawing act while held; spur, rein and jump act on the press. Keyboard, touch and replays all produce these masks.
-- **Events:** `paceChanged`, `jumped`, `landed`, `enteredMud`, `crashed`, `respawned`, `outOfHorseshoes`, `drawStarted`, `fired`, `drawCancelled`, `dryDraw`, `arrowLanded`, `pickedUp`, `targetHit`, `targetMissed`, each with the tick it happened on. A `targetHit` follows the `arrowLanded` of the arrow that made it.
+- **Events:** `paceChanged`, `jumped`, `landed`, `enteredMud`, `crashed`, `respawned`, `outOfHorseshoes`, `finished`, `drawStarted`, `fired`, `drawCancelled`, `dryDraw`, `arrowLanded`, `pickedUp`, `targetHit`, `targetMissed`, each with the tick it happened on. A `targetHit` follows the `arrowLanded` of the arrow that made it.
 - **Score:** the state holds `score` and the tile keys of the targets hit (`targetsHit`) and missed (`targetsMissed`), so replays and the fingerprint cover them.
+- **Finish:** a course ends at its finish line, the end of its last row (`finishLine(course)` in `src/core/course.js`). On the tick the distance reaches it the state's `finished` turns true and `finished` is emitted. A draw in progress is put away without using an arrow, and from then on input is ignored and nothing moves, as after the last horseshoe, while arrows already in flight still land and score. Once nothing is in flight, every target neither hit nor missed is reported `targetMissed`, so every target of a finished course ends up hit or missed. A run is never both `over` and `finished`.
 - **Purity:** `npm run lint` fails if `src/core/`, `src/courses/` or `src/config/rules.js` imports anything outside them (course data never imports the engine), uses a browser or Node global (clock included), uses `Math` beyond `abs`/`floor`/`imul`/`max`/`min`, or writes a non-integer number. All rule values live in `src/config/rules.js`.
 - **Rules version:** raise `RULES_VERSION` in `src/config/rules.js` with any change that affects scores or bot behavior. A rules change usually moves the fingerprint of the shared test script; update `SCRIPT_FINGERPRINT` in `tests/core/script.js` on purpose (`tests/core/determinism.test.js` and `e2e/engine.spec.js` both check it).
 
@@ -204,7 +214,7 @@ Scoring is engine rules too (`src/core/targets.js`); every number is in `src/con
 - **Pace:** points are multiplied by the multiplier for the pace the arrow was **fired** at (`scoring.pace`, Trot ×1, Canter ×3/2, Gallop ×2, rounded down). Each arrow remembers its pace, so spurring after release changes nothing.
 - **Several hits:** a target takes any number of arrows and each scores. `targetHit` carries the ring, `deadCenter`, `base` (ring plus bonus) and `points` (after the pace), the landing spot and its offset from the center (`dx`, `dy`) for the hit mark. If an arrow is on two targets the nearer center wins.
 - **Misses:** a target with no hits is reported once by `targetMissed` when the rider is `targets.missRows` rows past its center. That distance is chosen so a missed target can never be hit afterwards: not by an arrow still in flight, and not after a crash puts the rider back (`tests/core/targets.test.js` recomputes both bounds from the rules, so retuning ranges, speeds, wobble, radii or the respawn distance can't break it silently).
-- **Timing:** arrows that land during a crash or after the run is over still score. Misses are only checked while the rider moves.
+- **Timing:** arrows that land during a crash, after the run is over or after the finish still score. Misses are only checked while the rider moves, plus once at the end of a finished course for the targets left over.
 
 ## Adding art
 

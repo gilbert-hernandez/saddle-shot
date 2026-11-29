@@ -31,3 +31,24 @@ test('Day 1 draws the built course, and its obstacles scroll into view', async (
   });
   expect(problems).toEqual([]);
 });
+
+test('the HUD shows the pace and no crowd value', async ({ page }) => {
+  const problems = await openGame(page);
+  await startCourse(page);
+  const pace = () => page.evaluate(() => window.__GAME__.scene.getScene('UI').paceText.text);
+  expect(await pace()).toBe('TROT');
+  await page.keyboard.press('w');
+  await page.waitForFunction(() => window.__GAME__.scene.getScene('UI').paceText.text === 'CANTER');
+  await page.keyboard.press('w');
+  await page.waitForFunction(() => window.__GAME__.scene.getScene('UI').paceText.text === 'GALLOP');
+  await page.keyboard.press('s');
+  await page.waitForFunction(() => window.__GAME__.scene.getScene('UI').paceText.text === 'CANTER');
+  const texts = await page.evaluate(() =>
+    window.__GAME__.scene
+      .getScene('UI')
+      .children.list.filter((c) => c.type === 'Text')
+      .map((c) => c.text),
+  );
+  expect(texts.some((t) => /CROWD/.test(t))).toBe(false);
+  expect(problems).toEqual([]);
+});

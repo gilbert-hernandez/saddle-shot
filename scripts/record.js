@@ -1,16 +1,30 @@
 // Record a gameplay video: `npm run record [-- out.webm]`. Needs `npm run dev` running.
-// Writes videos/<timestamp>.webm (and .mp4 if ffmpeg is installed). The route is the SS-1 flow:
-// Title, the Day 1 intro and course, a pause, ending the course (dev key T), Bonus Range and Tally.
+// Writes videos/<timestamp>.webm (and .mp4 if ffmpeg is installed). The route (SS-9): Title, the
+// Day 1 intro, and the whole Day 1 course on a fixed seed at Trot (about 80 s), with a pause on the way, ending
+// on the end screen. The rider is driven by the test autopilot (tests/core/autopilot.js) through real
+// key presses: it steers around obstacles, jumps the jumpable ones and shoots at targets.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, renameSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { chromium } from '@playwright/test';
-import { clickButton, openGame, openPause, waitForScene } from '../e2e/support.js';
+import { clickButton, openGame, openPause, waitForScene, waitFrames } from '../e2e/support.js';
 
 const url = process.env.URL ?? 'http://localhost:5177';
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const out = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? `videos/${stamp}.webm`;
 const size = { width: 960, height: 540 };
+// Day 1 on this seed: the autopilot reaches the finish, scoring and crashing along the way.
+const SEED = 10;
+// Input bits (src/core/input.js) and the keys that send them.
+const KEYS = [
+  [1, 'a'],
+  [2, 'd'],
+  [4, 'w'],
+  [8, 's'],
+  [16, 'j'],
+  [32, 'k'],
+  [64, 'Space'],
+];
 
 try {
   await fetch(url);
@@ -26,24 +40,45 @@ try {
   const context = await browser.newContext({ baseURL: url, viewport: size, recordVideo: { dir: 'videos/.tmp', size } });
   const page = await context.newPage();
   const show = (ms = 1500) => page.waitForTimeout(ms);
+  const courseRunning = () => page.evaluate(() => window.__GAME__.scene.isActive('Course'));
 
-  await openGame(page);
-  await show(3000);
+  await openGame(page, `/?seed=${SEED}`);
+  await page.evaluate(async () => {
+    /** @type {any} */ (window).__autopilot = (await import('/tests/core/autopilot.js')).autopilot;
+  });
+  await show(2500);
   await clickButton(page, 'Title', 'startButton');
   await waitForScene(page, 'CourseIntro');
   // The intro moves on by itself.
   await waitForScene(page, 'UI');
+  await show(1000);
+
+  // Ride: each round, ask the autopilot for a mask and press or release keys to match it.
+  let held = 0;
+  let paused = false;
+  while (await courseRunning()) {
+    const state = await page.evaluate(() => {
+      const scene = window.__GAME__.scene.getScene('Course');
+      return { mask: /** @type {any} */ (window).__autopilot(scene.engine, scene.course), tick: scene.engine.tick };
+    });
+    for (const [bit, key] of KEYS) {
+      if ((state.mask & bit) !== 0 && (held & bit) === 0) await page.keyboard.down(key);
+      else if ((state.mask & bit) === 0 && (held & bit) !== 0) await page.keyboard.up(key);
+    }
+    held = state.mask;
+    // One pause on the way, between shots.
+    if (!paused && state.tick > 1200 && held === 0) {
+      paused = true;
+      await openPause(page);
+      await show();
+      await clickButton(page, 'Pause', 'resumeButton');
+      await page.waitForFunction(() => !window.__GAME__.scene.isActive('Pause'));
+    }
+    await waitFrames(page, 1);
+  }
+  for (const [bit, key] of KEYS) if ((held & bit) !== 0) await page.keyboard.up(key);
+  await waitForScene(page, 'GameOver');
   await show(4000);
-  await openPause(page);
-  await show();
-  await clickButton(page, 'Pause', 'resumeButton');
-  await show(3000);
-  await page.keyboard.press('t');
-  await waitForScene(page, 'BonusRange');
-  await show();
-  await clickButton(page, 'BonusRange', 'nextButton');
-  await waitForScene(page, 'Tally');
-  await show(2500);
 
   const video = page.video();
   await context.close();
