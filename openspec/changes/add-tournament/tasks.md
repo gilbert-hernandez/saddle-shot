@@ -30,7 +30,7 @@
 
 ## 6. Manual check and release
 
-- [ ] 6.1 Manual check: run `npm run dev`, open http://localhost:5177/?seed=123 and check that:
+- [x] 6.1 Manual check: run `npm run dev`, open http://localhost:5177/?seed=123 and check that:
   - START shows the Day 1 intro; the HUD shows 3 horseshoes and SCORE 0.
   - Finishing Day 1 without crashing goes to Bonus Range, then a Tally with DAY SCORE, CLEAN COURSE +1 HORSESHOE and RUN SCORE, then the Day 2 intro; Day 2 starts with 4 horseshoes, a full quiver, crowd ×1 and the HUD score equal to Day 1's.
   - A crash on Day 2 then finishing shows CLEAN COURSE NO, and Day 3 starts with one fewer horseshoe.
