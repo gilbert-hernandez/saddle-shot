@@ -79,13 +79,21 @@ export { RULES_VERSION } from '../config/rules.js';
  */
 
 /**
+ * Start a run of Day `day` on `seed`. A tournament (SS-12) passes the horseshoes it carries. The
+ * run's random draws start from the seed mixed with the day: Day 1 starts from the seed itself, so
+ * every day of one seed draws differently (the course builder mixes the day in its own way).
  * @param {number} seed unsigned 32-bit integer
  * @param {number} [day] 1..7
+ * @param {{horseshoes?: number}} [options] horseshoes 1..RULES.horseshoes.max, the starting number by default
  * @returns {State}
  */
-export function createState(seed, day = 1) {
-  const rng = seedRng(seed);
+export function createState(seed, day = 1, { horseshoes = RULES.horseshoes.start } = {}) {
+  seedRng(seed);
   courseFor(day, seed); // checks the day and warms the cache
+  if (!Number.isInteger(horseshoes) || horseshoes < 1 || horseshoes > RULES.horseshoes.max) {
+    throw new Error(`Horseshoes must be an integer from 1 to ${RULES.horseshoes.max}, got ${String(horseshoes)}`);
+  }
+  const rng = (seed ^ Math.imul(day - 1, 0x85ebca6b)) >>> 0;
   return {
     rulesVersion: RULES_VERSION,
     seed,
@@ -93,7 +101,7 @@ export function createState(seed, day = 1) {
     tick: 0,
     rng,
     held: 0,
-    horseshoes: RULES.horseshoes.start,
+    horseshoes,
     over: false,
     finished: false,
     quiver: RULES.quiver.start,

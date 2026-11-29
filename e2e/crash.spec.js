@@ -29,6 +29,7 @@ test('steering into the first obstacle costs a horseshoe', async ({ page }) => {
       icons: ui.horseshoes.map((icon) => icon.visible),
     };
   });
-  expect(after).toEqual({ crash: true, icons: [true, true, false] });
+  // The HUD has a slot for each horseshoe a run can hold (SS-12); two are left.
+  expect(after).toEqual({ crash: true, icons: [true, true, false, false, false] });
   expect(problems).toEqual([]);
 });

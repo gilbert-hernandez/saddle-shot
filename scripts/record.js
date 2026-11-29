@@ -1,7 +1,7 @@
 // Record a gameplay video: `npm run record [-- out.webm]`. Needs `npm run dev` running.
 // Writes videos/<timestamp>.webm (and .mp4 if ffmpeg is installed). The route (SS-9): Title, the
-// Day 1 intro, and the whole Day 1 course on a fixed seed at Trot (about 80 s), with a pause on the way, ending
-// on the end screen. The rider is driven by the test autopilot (tests/core/autopilot.js) through real
+// Day 1 intro, and the whole Day 1 course on a fixed seed at Trot (about 80 s), with a pause on the way, then
+// the Bonus Range and the Tally (SS-12), ending on the Day 2 intro. The rider is driven by the bot (src/sim/autopilot.js) through real
 // key presses: it steers around obstacles, jumps the jumpable ones and shoots at targets.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, renameSync } from 'node:fs';
@@ -44,7 +44,7 @@ try {
 
   await openGame(page, `/?seed=${SEED}`);
   await page.evaluate(async () => {
-    /** @type {any} */ (window).__autopilot = (await import('/tests/core/autopilot.js')).autopilot;
+    /** @type {any} */ (window).__autopilot = (await import('/src/sim/autopilot.js')).autopilot;
   });
   await show(2500);
   await clickButton(page, 'Title', 'startButton');
@@ -77,8 +77,15 @@ try {
     await waitFrames(page, 1);
   }
   for (const [bit, key] of KEYS) if ((held & bit) !== 0) await page.keyboard.up(key);
-  await waitForScene(page, 'GameOver');
-  await show(4000);
+  // The tournament goes on (SS-12): Bonus Range, Tally, then the Day 2 intro.
+  await waitForScene(page, 'BonusRange');
+  await show(2000);
+  await page.keyboard.press('Enter');
+  await waitForScene(page, 'Tally');
+  await show(3000);
+  await page.keyboard.press('Enter');
+  await waitForScene(page, 'CourseIntro');
+  await show(1500);
 
   const video = page.video();
   await context.close();

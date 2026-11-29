@@ -4,6 +4,31 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.1.3] - 2026-11-29
+
+The tournament (SS-12): seven days on one run seed, with horseshoes and the run score carried from day to day, faster rivals later in the week, and `npm run sim`.
+
+### Added
+
+- **Tournament** (`src/core/tournament.js`): a run is Day 1 to Day 7 on one run seed, kept as plain JSON and passed from scene to scene. Finishing a course goes to the Bonus Range stub, the Tally and the next day's intro; finishing Day 7 wins, and losing the last horseshoe on any day loses. No continues.
+- **Carried between days:** horseshoes and the run score. Each day starts at Trot with a full quiver, an empty crowd meter and a day score of 0; the run score is the sum of the day scores, so a penalty can't take earlier days' points.
+- **Clean-course horseshoe:** finishing a day with no crash adds a horseshoe, up to `RULES.horseshoes.max` (5).
+- **Tally lines:** DAY SCORE, CLEAN COURSE (`+1 HORSESHOE`, `YES` at the cap, or `NO`) and RUN SCORE replace the placeholder lines.
+- **Difficulty ramp:** each day in the table has a rival speed (½ on Day 4, ⅗ on Days 5–6, ⅔ on Day 7), stamped on each rival as `ride` when the course is built. A test builds every day for 200 seeds and fails if a day isn't longer than the one before, or has fewer obstacles per 100 rows, moving targets or penalty objects, or slower rivals.
+- **`npm run sim`:** the bot (now `src/sim/autopilot.js`, shared with the tests and `npm run record`) rides every day from a fresh start and whole tournaments for 100 seeds (`--seeds`, `--start`) and prints finish rates, crashes, accuracy, score spreads and how far tournaments get. It fails, naming the day and seed, if a ride throws or never ends.
+- **Tests:** the tournament (carry-over, clean horseshoe and cap, win, loss, no changes in place), whole tournaments ridden by the bot and their determinism, rival speed and the collision window, rival footprints at every speed, the ramp, the sim report, the HUD horseshoe row, and browser tests for a clean Day 1 carried into Day 2, losing on Day 2 and playing again, and walking all 7 days to TOURNAMENT WON.
+
+### Changed
+
+- **Run seed:** Title and PLAY AGAIN start a new tournament with a new run seed, and every day uses it; in dev builds `?seed=` fixes the run seed. Each day's engine RNG starts from the run seed mixed with the day, so Day 1 is exactly as before and later days draw differently.
+- **`createState(seed, day, {horseshoes})`** takes the horseshoes a tournament carries (1 to 5).
+- **HUD:** the score is the run score, and there's an icon slot for each of the 5 horseshoes a run can hold.
+- **End screen:** GAME OVER or TOURNAMENT WON with the run score. The COURSE COMPLETE screen is gone, because a finished course now leads to the next day. Dev key `T` ends the day as finished (clean-course horseshoe included) and `G` ends the run as lost.
+- **Collision window:** `RULES.obstacles.lookRows` is 6 (was 4), so the fastest rival is still found while it overlaps the rider up to 5 rows past its row.
+- **Rival footprints** in the course checks come from each rival's speed; a lone segment is checked at the fastest. `rival-cut` and `rival-gauntlet` each gained a clear row above their last rival to stay passable at ⅔.
+- **`rulesVersion` is 5**, because rival speeds and the later days' random draws changed. Course fingerprints for Days 4–7 changed; Days 1–3 did not. The recorded engine fingerprint changed only through the rules version.
+- `npm run record` now rides Day 1 through the Bonus Range and Tally to the Day 2 intro.
+
 ## [0.1.2] - 2026-11-28
 
 Special targets (SS-11): pennants that pay double, and swinging, cart-mounted and rider-carried targets the player has to lead.

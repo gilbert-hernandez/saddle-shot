@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { footprintTiles, parseSegment, trailColumns, validateGrid } from '../../src/core/courseCheck.js';
+import { FASTEST_RIVAL, footprintTiles, parseSegment, trailColumns, validateGrid } from '../../src/core/courseCheck.js';
 import { LEGEND } from '../../src/courses/legend.js';
 
 // Segment fixtures are written as on screen: top line first, rider enters from the bottom.
@@ -195,6 +195,17 @@ describe('moving obstacles', () => {
     expect(LEGEND.p).toMatchObject({ blocks: true, moves: 'cross' });
     expect(LEGEND.r).toMatchObject({ blocks: true, moves: 'rival' });
     expect(LEGEND.q).toMatchObject({ kind: 'squire', blocks: true, moves: null });
+  });
+
+  it("blocks a rival's column for the rows its speed keeps it alongside, the fastest speed in a segment (SS-12)", () => {
+    /** @type {import('../../src/core/courseCheck.js').Placed} */
+    const rival = { kind: 'rival', category: 'obstacle', col: 5, row: 10, rows: 1, dir: 1 };
+    const rows = (object) => footprintTiles(object).map((t) => t.row);
+    expect(rows({ ...rival, ride: { num: 1, den: 2 } })).toEqual([9, 10, 11, 12, 13]);
+    expect(rows({ ...rival, ride: { num: 2, den: 3 } })).toEqual([9, 10, 11, 12, 13, 14, 15]);
+    expect(FASTEST_RIVAL).toEqual({ num: 2, den: 3 });
+    expect(rows(rival)).toEqual(rows({ ...rival, ride: FASTEST_RIVAL }));
+    expect(footprintTiles(rival).every((t) => t.col === 5)).toBe(true);
   });
 
   it('mirrors a footprint for a left-moving object and combines both without a direction', () => {

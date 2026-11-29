@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import { DEBUG, FLOW } from '../config/index.js';
 import { currentLayout } from '../layout/layout.js';
+import { createTournament } from '../core/tournament.js';
 import Button from '../ui/Button.js';
 import { versionLabel } from '../util/version.js';
 import { addSceneLabel } from './sceneLabel.js';
+import { runSeed } from './runSeed.js';
 import { addText, isPlaceholder } from './text.js';
 
 export default class TitleScene extends Phaser.Scene {
@@ -34,6 +36,7 @@ export default class TitleScene extends Phaser.Scene {
   }
 
   start() {
-    this.scene.start('CourseIntro', { day: 1 });
+    // A new tournament (SS-12): Day 1 on a new run seed.
+    this.scene.start('CourseIntro', { tournament: createTournament(runSeed()) });
   }
 }

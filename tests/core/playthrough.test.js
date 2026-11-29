@@ -3,7 +3,8 @@ import { courseFor } from '../../src/core/course.js';
 import { RULES } from '../../src/config/rules.js';
 import { createState, step } from '../../src/core/engine.js';
 import { tileKey } from '../../src/core/obstacles.js';
-import { autopilot } from './autopilot.js';
+import { autopilot } from '../../src/sim/autopilot.js';
+import { rideTournament } from '../../src/sim/sim.js';
 
 // SS-9: whole Day 1 courses, with obstacles, targets, the bow, the quiver, pickups and horseshoes
 // all in play at once, and the crowd (SS-10). SS-11: Days 2-7 too, for the special targets. The
@@ -105,6 +106,34 @@ describe('whole-course playthroughs', () => {
       expect(state.finished).toBe(true);
       expect(ticks).toBeGreaterThanOrEqual(60 * 60);
       expect(ticks).toBeLessThanOrEqual(120 * 60);
+    }
+  });
+});
+
+describe('whole tournaments (SS-12)', () => {
+  // The bot is simple and rarely gets past Day 2; these seeds reach it, so a day is carried over.
+  const tournaments = [4, 6, 11].map((seed) => rideTournament(seed));
+
+  it('ends every tournament won or lost, with a record for each day ridden in order', () => {
+    for (const { tournament, rides } of tournaments) {
+      expect(['won', 'lost']).toContain(tournament.result);
+      expect(tournament.days.map((d) => d.day)).toEqual(rides.map((_, i) => i + 1));
+      expect(tournament.days.length).toBe(tournament.result === 'won' ? 7 : tournament.day);
+    }
+  });
+
+  it('keeps the run score the sum of the day scores, and horseshoes within the cap', () => {
+    for (const { tournament, rides } of tournaments) {
+      expect(tournament.score).toBe(rides.reduce((sum, r) => sum + r.state.score, 0));
+      for (const day of tournament.days) expect(day.horseshoes).toBeLessThanOrEqual(RULES.horseshoes.max);
+    }
+  });
+
+  it('starts each day with the horseshoes the day before left', () => {
+    for (const { tournament, rides } of tournaments) {
+      for (let i = 1; i < rides.length; i += 1) {
+        expect(rides[i].state.horseshoes + rides[i].crashes).toBe(tournament.days[i - 1].horseshoes);
+      }
     }
   });
 });

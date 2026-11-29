@@ -4,8 +4,11 @@
 // Units: positions are sub-pixels (1/256 px) and speeds are sub-pixels per tick, at 60 ticks a
 // second. Times are in ticks.
 
-/** Rises with any change that affects scores or bot behavior. Scores compare only within one. */
-export const RULES_VERSION = 4;
+/**
+ * Rises with any change that affects scores or bot behavior. Scores compare only within one.
+ * 5 (SS-12): rivals ride at their day's speed, and Days 2-7 draw from a day-mixed RNG.
+ */
+export const RULES_VERSION = 5;
 
 export const SUB = 256;
 
@@ -48,7 +51,9 @@ export const RULES = {
   // measured up from the start of the object's first row. The rider's box is front/back of its
   // distance. Starting values, a little inside the art so near misses read as fair; tuned in SS-18.
   obstacles: {
-    lookRows: 4, // rows either side of the rider searched for collisions
+    // Rows either side of the rider searched for collisions: enough for the fastest rival in the day
+    // table, which can still overlap the rider rows past its written row (SS-12; checked in tests).
+    lookRows: 6,
     rider: { halfWidth: 10, front: 12, back: 12 },
     boxes: {
       hay: { halfWidth: 14, bottom: 6, top: 26 },
@@ -67,7 +72,8 @@ export const RULES = {
       pig: { num: 1, den: 3 },
     },
     // A rival covers num/den of the ground the rider does, and moves one column across while the
-    // rider is between cutStartRows and cutEndRows short of meeting it.
+    // rider is between cutStartRows and cutEndRows short of meeting it. num/den here is the default
+    // for test fixtures: built courses give each rival its day's speed from the day table (SS-12).
     rival: { num: 1, den: 2, cutStartRows: 6, cutEndRows: 3 },
   },
   mud: {
@@ -78,8 +84,11 @@ export const RULES = {
     respawnRows: 3, // how far back the rider restarts
     safeTicks: 90, // invulnerable after respawning, and until clear of obstacles
   },
+  // Lives (SS-5). A tournament (SS-12) carries them from day to day; a clean course (no crash) adds
+  // one, up to max.
   horseshoes: {
     start: 3,
+    max: 5,
   },
   // The bow (SS-6). Draw time sets the range sideways from the rider, linearly from minRange at
   // minDrawTicks to maxRange at fullDrawTicks (px). An arrow flies sideways at arrowSpeed (sub-px per

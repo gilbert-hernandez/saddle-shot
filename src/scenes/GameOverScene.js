@@ -1,25 +1,29 @@
 import Phaser from 'phaser';
 import { FLOW } from '../config/index.js';
 import { currentLayout } from '../layout/layout.js';
+import { createTournament } from '../core/tournament.js';
 import Button from '../ui/Button.js';
 import { addSceneLabel } from './sceneLabel.js';
+import { runSeed } from './runSeed.js';
 import { addText, isPlaceholder } from './text.js';
 
-// The end screen (SS-9): how the course ended and its score, then PLAY AGAIN (or Enter) for a new
-// Day 1, or TITLE. The breakdown and personal best arrive in SS-14 and SS-15.
+// The end screen: how the run ended (GAME OVER or TOURNAMENT WON) and the run score, from the
+// tournament (SS-12), then PLAY AGAIN (or Enter) for a new tournament, or TITLE. The breakdown and
+// personal best arrive in SS-14 and SS-15.
 
-/** @typedef {'finished' | 'out' | 'won'} Result */
+/** @typedef {'lost' | 'won'} Result */
 
 export default class GameOverScene extends Phaser.Scene {
   constructor() {
     super('GameOver');
   }
 
-  /** @param {{result?: Result, score?: number, day?: number}} [data] */
+  /** @param {{tournament?: import('../core/tournament.js').Tournament}} [data] */
   init(data) {
+    const tournament = data?.tournament;
     /** @type {Result} */
-    this.result = data?.result === 'finished' || data?.result === 'won' ? data.result : 'out';
-    this.score = Number.isInteger(data?.score) ? /** @type {number} */ (data?.score) : 0;
+    this.result = tournament?.result === 'won' ? 'won' : 'lost';
+    this.score = tournament?.score ?? 0;
     this.left = false;
   }
 
@@ -36,7 +40,7 @@ export default class GameOverScene extends Phaser.Scene {
   }
 
   playAgain() {
-    this.leave('CourseIntro', { day: 1 });
+    this.leave('CourseIntro', { tournament: createTournament(runSeed()) });
   }
 
   /**

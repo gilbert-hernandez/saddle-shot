@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RULES, SUB } from '../../src/config/rules.js';
+import { DAYS } from '../../src/courses/index.js';
 import {
   columnCenter,
   laneCenters,
@@ -7,6 +8,7 @@ import {
   objectBox,
   objectPosition,
   overlaps,
+  rivalReach,
   riderBox,
   touching,
 } from '../../src/core/obstacles.js';
@@ -68,7 +70,8 @@ describe('nearby objects', () => {
 
   it('finds nothing far from any object, and handles the course ends', () => {
     expect(nearby(objects, 200 * TILE)).toEqual([]);
-    expect(nearby(objects, 0).map((o) => o.row)).toEqual([0, 1, 2, 3, 4]);
+    const { lookRows } = RULES.obstacles;
+    expect(nearby(objects, 0).map((o) => o.row)).toEqual(Array.from({ length: lookRows + 1 }, (_, i) => i));
     expect(nearby([], 0)).toEqual([]);
   });
 
@@ -111,6 +114,48 @@ describe('moving obstacles', () => {
     const gap = (distance) => objectPosition(rival, distance).y - distance;
     expect(gap(20 * TILE) - gap(24 * TILE)).toBe(4 * TILE - Math.floor((4 * TILE * num) / den));
     expect(objectPosition(rival, 30 * TILE)).toEqual({ x: columnCenter(5), y: 30 * TILE });
+  });
+
+  it('rides a rival at the speed it was given (SS-12), meeting the rider at its row either way', () => {
+    const slow = at('rival', 5, 30, { dir: 1, ride: { num: 1, den: 2 } });
+    const fast = at('rival', 5, 30, { dir: 1, ride: { num: 2, den: 3 } });
+    const d = 24 * TILE;
+    // A faster rival rides more of the way itself, so it is nearer the rider and closes more slowly.
+    expect(objectPosition(fast, d).y - d).toBe(6 * TILE - Math.trunc((6 * TILE * 2) / 3));
+    expect(objectPosition(fast, d).y - d).toBeLessThan(objectPosition(slow, d).y - d);
+    // Past the row, it stays ahead of the rider for longer.
+    expect(objectPosition(fast, 34 * TILE).y - 34 * TILE).toBeGreaterThan(
+      objectPosition(slow, 34 * TILE).y - 34 * TILE,
+    );
+    for (const rival of [slow, fast])
+      expect(objectPosition(rival, 30 * TILE)).toEqual({ x: columnCenter(5), y: 30 * TILE });
+    expect(objectPosition(at('rival', 5, 30, { dir: 1 }), d)).toEqual(objectPosition(slow, d));
+  });
+
+  it('searches enough rows to find the fastest rival in the day table while it overlaps the rider (SS-12)', () => {
+    expect(rivalReach({ num: 1, den: 2 })).toEqual({ before: 16 * SUB, after: 112 * SUB });
+    for (const [i, day] of DAYS.entries()) {
+      const { before, after } = rivalReach(day.rival);
+      // The rider's row is floor(distance / TILE): the furthest rows it can be from the rival's row
+      // while they overlap, short of it and past it.
+      const rows = Math.max(Math.floor((before + TILE - 1) / TILE), Math.floor((after - 1) / TILE));
+      expect(rows, `Day ${i + 1}`).toBeLessThanOrEqual(RULES.obstacles.lookRows);
+    }
+  });
+
+  it('finds a crash into the fastest rival on the same tick as checking every object', () => {
+    const ride = DAYS.map((d) => d.rival).reduce((a, b) => (b.num * a.den > a.num * b.den ? b : a));
+    const objects = [at('rival', 5, 30, { dir: 1, ride })];
+    const all = (distance) =>
+      objects.filter((o) => overlaps(objectBox(o, distance), riderBox(columnCenter(5), distance)));
+    let first = null;
+    for (let d = 20 * TILE; d < 40 * TILE && first === null; d += 3 * SUB) {
+      expect(touching(objects, columnCenter(5), d)).toEqual(all(d));
+      if (all(d).length > 0) first = d;
+    }
+    expect(first).not.toBeNull();
+    // And it keeps finding it all the way past the row, where a faster rival lingers.
+    for (let d = first; all(d).length > 0; d += 3 * SUB) expect(touching(objects, columnCenter(5), d)).toEqual(all(d));
   });
 
   it('gives integer, repeatable positions', () => {

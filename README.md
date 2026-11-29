@@ -13,6 +13,7 @@ npm test           # unit tests (Vitest)
 npm run build      # static production build into dist/
 npm run preview    # serve dist/ locally
 npm run course -- 3 12345  # print and check Day 3's course for seed 12345
+npm run sim                # the bot rides every day and whole tournaments for 100 seeds
 ```
 
 `dist/` runs from any static web server and any path. The dev server is at http://localhost:5177. In `npm run dev`, each scene shows its name, and in a course `T` ends the course (Bonus Range → Tally → next day) and `G` ends the run.
@@ -90,12 +91,22 @@ Keys are matched by position (`KeyboardEvent.code`), from the table in `src/conf
 
 ## Playing a course
 
-Title → Day 1 intro → the course → the end screen (SS-9):
+Title → Day 1 intro → the course → Bonus Range → Tally → the next day's intro … → the end screen (SS-9, SS-12):
 
-- **HUD:** the side panels show the day, score, horseshoes, arrows in the quiver (EMPTY after a dry draw) and the pace, all read from the engine every frame. The crowd joins in SS-10.
-- **The end:** a course ends at its finish banner (`tile_finish`), where the rider stops, or when the last horseshoe is lost. Once the last arrows have landed (and the crash has played out), the end screen opens after `FLOW.endDelayMs` with COURSE COMPLETE or GAME OVER and the final score. PLAY AGAIN (or Enter) starts a new Day 1; TITLE goes back. `courseOutcome` in `src/util/runFlow.js` decides when.
-- **Seed:** each course gets a new seed. In dev builds, `?seed=<n>` in the URL fixes it (for example http://localhost:5177/?seed=2026), so tests and recordings ride a known course; production ignores it.
-- **Dev keys:** `T` still walks the stub tournament (Bonus Range, Tally, the next day) and `G` ends the run.
+- **HUD:** the side panels show the day, the run score, horseshoes, arrows in the quiver (EMPTY after a dry draw), the pace and the crowd, read from the engine and the tournament every frame.
+- **The end of a course:** a course ends at its finish banner (`tile_finish`), where the rider stops, or when the last horseshoe is lost. Once the last arrows have landed (and the crash has played out), after `FLOW.endDelayMs`, the day is ended in the tournament: a finished day goes on to the Bonus Range stub (SS-13) and the Tally (day score, clean course, run score), then the next day's intro. `courseOutcome` and `afterCourse` in `src/util/runFlow.js` decide when and where.
+- **The end screen:** GAME OVER (last horseshoe lost) or TOURNAMENT WON (Day 7 finished), with the run score. PLAY AGAIN (or Enter) starts a new tournament; TITLE goes back.
+- **Seed:** each tournament gets a new run seed. In dev builds, `?seed=<n>` in the URL fixes it (for example http://localhost:5177/?seed=2026), so tests and recordings ride known courses; production ignores it.
+- **Dev keys:** `T` ends the day as finished with its score and horseshoes so far (clean-course horseshoe included), and `G` ends the run as lost. Scenes started straight from the console take `{day, horseshoes, score}` and make a tournament there, e.g. `__GAME__.scene.getScene('Title').scene.start('CourseIntro', {day: 5, horseshoes: 2})`.
+
+### Tournament
+
+A run is 7 days on one **run seed** (SS-12), kept in `src/core/tournament.js` as plain data that the scenes pass along: `createTournament(seed)`, `startDay(tournament)` gives the day's engine state, `endDay(tournament, state)` records the day and moves on.
+
+- **Carried between days:** horseshoes and the run score. Each day starts at Trot with a full quiver, an empty crowd meter and a day score of 0; the run score is the sum of the day scores, so a penalty can't take earlier days' points.
+- **Clean course:** finishing a day with no crash adds a horseshoe, up to `RULES.horseshoes.max` (5).
+- **Won or lost:** finishing Day 7 wins; losing the last horseshoe on any day loses. No continues.
+- **Seed:** every day's course comes from the run seed and the day (`buildCourse`), and each day's engine RNG starts from the run seed mixed with the day (Day 1 starts from the seed itself), so a whole tournament replays from its seed and inputs.
 
 ## Course view
 
@@ -175,7 +186,9 @@ A segment is written as ASCII, one 11-character string per 32 px row, **top line
 
 Rules every segment and built course must meet (`validateGrid` in `src/core/courseCheck.js`; distances in `RULES.course`): obstacles and pickups on the trail, targets and penalty objects on the verges, no two objects on one tile, no obstacles on the trail in the first and last 2 rows (so any two segments join), targets on one side at least 3 rows apart, and always a way through: a lane change needs 2 obstacle-free rows in both lanes, and jumps on one route must be at least 5 rows apart. A moving object counts as the tiles in its footprint (below), and its footprint rows must also stay out of the seams. A cart target's column must be clear, inside the segment, for 2 rows beyond each end, and a carried target's from 4 rows below it to 7 rows above (see Special targets).
 
-Day table entries: `length` (rows before the closing calm segment), `pool` (`[id, weight]` pairs; calm entries open, close and break up the course), `maxBusyRun` (busy segments allowed in a row before a calm one) and `kinds` (the object kinds allowed that day).
+Day table entries: `length` (rows before the closing calm segment), `pool` (`[id, weight]` pairs; calm entries open, close and break up the course), `maxBusyRun` (busy segments allowed in a row before a calm one), `kinds` (the object kinds allowed that day) and `rival` (how fast that day's rivals ride, `{num, den}` of the rider's ground: ½ on Day 4, ⅗ on Days 5–6, ⅔ on Day 7).
+
+**Difficulty ramp (SS-12):** `tests/core/segments.test.js` builds every day for 200 seeds and fails if a day is not longer than the one before, or has fewer obstacles per 100 rows, fewer moving targets, fewer penalty objects or slower rivals. Check it after changing a pool.
 
 To add or change a segment: edit it, add it to a day's pool, look at it with `npm run course -- <day> <seed>` (prints the course with segment ids and checks it), then `npm test`. Course content is rules content: an edit moves the recorded course fingerprints in `tests/core/course.test.js`, so update them on purpose, and once scores exist, raise `RULES_VERSION`.
 
@@ -186,8 +199,8 @@ The engine rides the course built for the run's day and seed (`createState(seed,
 - **Jumpable** (hay, fence, chicken): these crash the rider only while it's on the ground. **Blocking** (barrel, cart, squire, pig, rival): these crash it on the ground or in the air.
 - **Mud** caps the forward speed at `RULES.mud.speed` while the rider is on the ground in it, and the speed eases back afterward. Jumping over mud avoids it.
 - **A crash** costs a horseshoe and freezes the rider for `crash.ticks`, ignoring input. Then it restarts `crash.respawnRows` rows back, at Trot, in the middle of the nearest lane, and is invulnerable for `crash.safeTicks` and until it's clear of every obstacle. A run starts with 3 horseshoes. Losing the last ends the run (`over`, plus an `outOfHorseshoes` event).
-- **Moving objects** are written at the tile where the rider **meets** them. The course builder gives each a direction (`dir`, −1 left or 1 right) from the course's seeded RNG. A rival on an edge lane always cuts in from the middle. Chickens and pigs run sideways across the trail; rivals ride up it at half the rider's pace and cut one lane across before the rider reaches them. Their position depends only on the rider's distance (`objectPosition`), not on time, so they add nothing to the state and look the same at every pace.
-- **Footprints:** each moving kind in `legend.js` lists the tiles it can crash the rider on, relative to its meeting tile (for one moving right; mirrored for left). The checker blocks those tiles: for a segment it uses both directions, and for a built course the direction it was given. In practice a pig in the middle lane blocks the whole row in a segment, so write pigs in an edge lane. `tests/core/agreement.test.js` rides the real engine down every lane past each moving kind and fails if a crash happens outside the footprint. If you change a speed or a hitbox, run it and update the footprint if needed.
+- **Moving objects** are written at the tile where the rider **meets** them. The course builder gives each a direction (`dir`, −1 left or 1 right) from the course's seeded RNG. A rival on an edge lane always cuts in from the middle. Chickens and pigs run sideways across the trail; rivals ride up it at their day's speed (stamped on each rival as `ride` when the course is built; ½ to ⅔ of the rider's pace) and cut one lane across before the rider reaches them. A faster rival stays alongside the rider further past its row, so the collision search (`obstacles.lookRows`, 6 rows) is tested to cover the fastest one. Their position depends only on the rider's distance (`objectPosition`), not on time, so they add nothing to the state and look the same at every pace.
+- **Footprints:** each moving kind in `legend.js` lists the tiles it can crash the rider on, relative to its meeting tile (for one moving right; mirrored for left). The checker blocks those tiles: for a segment it uses both directions, and for a built course the direction it was given. A rival's footprint rows come from its speed (5 rows past its row at ⅔); a segment, which belongs to no day, is checked at the fastest speed in the day table. In practice a pig in the middle lane blocks the whole row in a segment, so write pigs in an edge lane. `tests/core/agreement.test.js` rides the real engine down every lane past each moving kind and fails if a crash happens outside the footprint. If you change a speed or a hitbox, run it and update the footprint if needed.
 
 Unit tests can pass their own course as `step`'s third argument. `fixtureCourse(rows)` in `tests/core/helpers.js` builds one from inline ASCII.
 
@@ -241,6 +254,15 @@ The Crowd is engine rules too (`src/core/crowd.js`); every number is in `src/con
 - **Penalty objects:** spectators, heralds and royal banners on the verges are circles of `penalties.<kind>.radius` px around their tile center. An arrow landing in one, and on no target, costs `points` (the score never goes below 0; `penaltyHit.points` is what it actually took) and `drop` meter: 20/3 for a spectator, 30/6 for a herald, 50/12 (the whole meter) for a royal banner. A target under the same spot wins.
 - **Royal Volley:** the meter reaching full calls one (`volleyReady`). The next release that fires sends three arrows, `volley.spreadPx` px behind, on and ahead of the aimed spot, for one arrow from the quiver (`fired.volley`), all at the crowd multiplier of the moment (×5). Firing it drops the meter to `volley.meterAfter` (6, ×3). A ready volley stays ready through misses, crashes and cancelled draws until fired; reaching full again while one is ready doesn't call another.
 - **Events:** `crowdChanged` (from, to, multiplier, reason: hit, crash, penalty or volley) follows the event that caused it in the same tick; `volleyReady` follows the `crowdChanged` that filled the meter.
+
+## Simulation
+
+`npm run sim` (SS-12) rides, in Node, every day from a fresh start and whole tournaments with the bot in `src/sim/autopilot.js` (the same one the whole-course tests and `npm run record` use; the game never imports it). `--seeds n` (default 100) and `--start seed` (default 1) choose consecutive seeds, so the same arguments always print the same report:
+
+- **Each day from a fresh start:** finish rate, average crashes, accuracy (targets hit out of targets on the course) and the score's 10th percentile, median and 90th percentile.
+- **Whole tournaments:** how many runs were lost on each day, the win rate and the run score spread.
+
+It exits with an error naming the day and seed if a ride throws or runs past 36 000 ticks. The bot is deliberately simple (it rarely gets past Day 2), so read the numbers as a comparison between days and between rule changes, not as how a person plays. 100 seeds take about two minutes.
 
 ## Adding art
 

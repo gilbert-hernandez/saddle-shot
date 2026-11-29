@@ -14,7 +14,7 @@ import { phaseCycle } from './targets.js';
  * @property {number} length rows
  * @property {{id: string, start: number}[]} segments in order, with the row each starts on
  * @property {import('./courseCheck.js').Placed[]} objects sorted by row, then column; moving obstacles have a
- *   dir, swinging and cart targets a phase
+ *   dir, rivals their day's speed (ride), swinging and cart targets a phase
  */
 
 /** Every segment, parsed once. */
@@ -51,7 +51,7 @@ export function buildCourse(day, seed) {
     throw new Error(`Day must be an integer from 1 to ${DAYS.length}, got ${String(day)}`);
   }
   seedRng(seed);
-  const { length, pool, maxBusyRun } = DAYS[day - 1];
+  const { length, pool, maxBusyRun, rival } = DAYS[day - 1];
   let rng = nextUint32(seedRng((seed ^ Math.imul(day, 0x9e3779b1)) >>> 0)).value;
   const calm = pool.filter(([id]) => PARSED.get(id)?.tier === 0);
   const busy = pool.filter(([id]) => PARSED.get(id)?.tier !== 0);
@@ -94,7 +94,8 @@ export function buildCourse(day, seed) {
   objects.sort(byRowThenCol);
 
   // Moving obstacles get a direction, drawn after the order so the draws never change it. A rival on
-  // an edge column must start on the trail, so its direction is forced and draws nothing.
+  // an edge column must start on the trail, so its direction is forced and draws nothing. Rivals also
+  // get their day's speed (SS-12), which draws nothing.
   const { first, last } = trailColumns();
   for (let i = 0; i < objects.length; i += 1) {
     const { kind, col } = objects[i];
@@ -108,7 +109,7 @@ export function buildCourse(day, seed) {
       rng = draw.rng;
       dir = draw.value === 0 ? -1 : 1;
     }
-    objects[i] = { ...objects[i], dir };
+    objects[i] = moves === 'rival' ? { ...objects[i], dir, ride: rival } : { ...objects[i], dir };
   }
   // Swinging and cart targets get a phase, drawn after every direction so a course without special
   // targets draws exactly what it did before they existed (SS-11).

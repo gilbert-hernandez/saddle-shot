@@ -388,11 +388,13 @@ export const SEGMENTS = [
     ],
   },
 
-  // Tier 3-4: rival riders (SS-5)
+  // Tier 3-4: rival riders (SS-5). Each has a clear row more above its last rival than SS-5 gave it,
+  // because the fastest rival (SS-12) stays alongside the rider up to 5 rows past its row.
   {
     id: 'rival-cut',
     tier: 3,
     rows: [
+      '...........',
       '...........',
       '...........',
       '.T.......n.',
@@ -411,6 +413,7 @@ export const SEGMENTS = [
     id: 'rival-gauntlet',
     tier: 4,
     rows: [
+      '...........',
       '...........',
       '...........',
       '.T......e..',

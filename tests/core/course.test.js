@@ -16,8 +16,10 @@ const SEEDS = Array.from({ length: 200 }, (_, i) => Math.imul(i + 1, 2654435761)
 // Recorded with seed 12345. A change here means course content or the building rules changed:
 // update on purpose, and once scores exist, bump rulesVersion.
 // SS-11: special-target segments joined the Day 2-7 pools; Day 1 is unchanged.
+// SS-12: rivals carry their day's speed and the rival segments gained a row, so Days 4-7 (the days
+// with rivals) changed; Days 1-3 didn't.
 const COURSE_SEED = 12345;
-const COURSE_FINGERPRINTS = [2035234814, 3702490127, 3204683987, 1279385028, 3810137040, 3422985675, 2954605238];
+const COURSE_FINGERPRINTS = [2035234814, 3702490127, 3204683987, 873784230, 1123497929, 3211820880, 4227476183];
 
 describe('courseFor', () => {
   it('returns the same frozen course for the same day and seed', () => {
@@ -193,6 +195,18 @@ describe('built courses', () => {
       };
       expect(courseToAscii(single), segment.id).toEqual(segment.rows);
     }
+  });
+
+  it("gives every rival its day's speed, and nothing else a speed (SS-12)", () => {
+    for (const day of dayNumbers) {
+      for (const seed of SEEDS.slice(0, 20)) {
+        for (const object of buildCourse(day, seed).objects) {
+          if (object.kind === 'rival') expect(object.ride, `Day ${day}`).toEqual(DAYS[day - 1].rival);
+          else expect(object.ride).toBeUndefined();
+        }
+      }
+    }
+    expect(DAYS[6].rival).toEqual({ num: 2, den: 3 });
   });
 
   it('matches the recorded fingerprint for each day', () => {

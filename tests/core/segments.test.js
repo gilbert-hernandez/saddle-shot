@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { COURSE } from '../../src/config/course.js';
 import { parseSegment, validateGrid } from '../../src/core/courseCheck.js';
-import { DAYS, SEGMENTS } from '../../src/courses/index.js';
+import { buildCourse } from '../../src/core/course.js';
+import { BY_KIND, DAYS, SEGMENTS } from '../../src/courses/index.js';
 
 const byId = new Map(SEGMENTS.map((s) => [s.id, s]));
 const isCalm = (id) => byId.get(id)?.tier === 0;
@@ -38,6 +39,13 @@ describe('day table', () => {
   it('has one entry per tournament day', () => {
     expect(DAYS).toHaveLength(COURSE.days);
     expect(DAYS).toHaveLength(7);
+  });
+
+  it("gives every day a rival speed below the rider's (SS-12)", () => {
+    for (const [i, { rival }] of DAYS.entries()) {
+      expect(Number.isInteger(rival.num) && Number.isInteger(rival.den), `Day ${i + 1}`).toBe(true);
+      expect(rival.num > 0 && rival.num < rival.den, `Day ${i + 1}`).toBe(true);
+    }
   });
 
   it('never gets shorter', () => {
@@ -83,4 +91,54 @@ describe('special targets in the day table (SS-11)', () => {
       }
     },
   );
+});
+
+describe('difficulty ramp (SS-12)', () => {
+  const PENALTY = ['spectator', 'herald', 'banner'];
+  /** Averages over seeds 1-200 for one day, with rival speed as a fraction. */
+  const measure = (day) => {
+    let length = 0;
+    let obstacles = 0;
+    let moving = 0;
+    let penalties = 0;
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const course = buildCourse(day, seed);
+      length += course.length;
+      for (const { kind, category } of course.objects) {
+        if (category === 'obstacle') obstacles += 1;
+        if (category === 'target' && BY_KIND[kind].moves) moving += 1;
+        if (PENALTY.includes(kind)) penalties += 1;
+      }
+    }
+    return {
+      length: length / 200,
+      'obstacles per 100 rows': (obstacles * 100) / length,
+      'moving targets': moving / 200,
+      'penalty objects': penalties / 200,
+    };
+  };
+  const days = DAYS.map((_, i) => measure(i + 1));
+
+  it('makes each day longer than the one before', () => {
+    for (let i = 1; i < days.length; i += 1) {
+      expect(days[i].length, `Day ${i + 1} length`).toBeGreaterThan(days[i - 1].length);
+    }
+  });
+
+  it.each(['obstacles per 100 rows', 'moving targets', 'penalty objects'])(
+    'never has fewer %s than the day before',
+    (measureName) => {
+      for (let i = 1; i < days.length; i += 1) {
+        expect(days[i][measureName], `Day ${i + 1} ${measureName}`).toBeGreaterThanOrEqual(days[i - 1][measureName]);
+      }
+    },
+  );
+
+  it('never has slower rivals than the day before', () => {
+    for (let i = 1; i < DAYS.length; i += 1) {
+      const a = DAYS[i - 1].rival;
+      const b = DAYS[i].rival;
+      expect(b.num * a.den, `Day ${i + 1} rival speed`).toBeGreaterThanOrEqual(a.num * b.den);
+    }
+  });
 });

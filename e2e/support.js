@@ -124,13 +124,17 @@ export function setCrowd(page, { meter, volley = false, peak = 1 }) {
 }
 
 /**
- * From Title, go through Day `day`'s intro into its course, with the HUD up (SS-11). Until the
- * tournament runs days in order (SS-12), later days are reached only this way, in dev builds.
+ * From Title, go through Day `day`'s intro into its course, with the HUD up (SS-11). The scene makes
+ * a tournament placed at that day (SS-12), optionally with carried horseshoes and run score.
  * @param {import('@playwright/test').Page} page
  * @param {number} day
+ * @param {{horseshoes?: number, score?: number}} [carried]
  */
-export async function startDay(page, day) {
-  await page.evaluate((d) => window.__GAME__.scene.getScene('Title').scene.start('CourseIntro', { day: d }), day);
+export async function startDay(page, day, carried = {}) {
+  await page.evaluate(
+    ([d, c]) => window.__GAME__.scene.getScene('Title').scene.start('CourseIntro', { day: d, ...c }),
+    /** @type {[number, {horseshoes?: number, score?: number}]} */ ([day, carried]),
+  );
   // The intro moves on by itself after a moment, which a busy machine can take, so it may be gone.
   await page.waitForFunction(() => ['CourseIntro', 'UI'].some((k) => window.__GAME__.scene.isActive(k)));
   if (await page.evaluate(() => window.__GAME__.scene.isActive('CourseIntro'))) await page.keyboard.press('Enter');

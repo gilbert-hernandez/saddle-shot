@@ -51,13 +51,32 @@ export function objectPosition(object, distance) {
     const { num, den } = RULES.obstacles.cross[/** @type {'chicken' | 'pig'} */ (object.kind)];
     return { x: x - dir * div(gap * num, den), y };
   }
-  const { num, den, cutStartRows, cutEndRows } = RULES.obstacles.rival;
+  const { cutStartRows, cutEndRows } = RULES.obstacles.rival;
+  // Built courses give each rival its day's speed (SS-12); test fixtures use the default.
+  const { num, den } = object.ride ?? RULES.obstacles.rival;
   const start = cutStartRows * TILE;
   const end = cutEndRows * TILE;
   let shift = 0; // how far it still has to go to reach its column
   if (gap >= start) shift = TILE;
   else if (gap > end) shift = div((gap - end) * TILE, start - end);
   return { x: x - dir * shift, y: y - div(gap * num, den) };
+}
+
+/**
+ * How far the rider can be from a rival's written row, short of it (`before`) and past it (`after`),
+ * while their hitboxes can overlap at that speed (sub-px). The gap between them closes at
+ * (1 - num/den) of the rider's speed, so a faster rival stays alongside further past its row.
+ * @param {{num: number, den: number}} [ride] the rival's speed, the default if none
+ * @returns {{before: number, after: number}}
+ */
+export function rivalReach(ride = RULES.obstacles.rival) {
+  const { num, den } = ride;
+  const { rider, boxes } = RULES.obstacles;
+  const ahead = (rider.front - boxes.rival.bottom) * SUB; // rival bottom inside the rider's front
+  const behind = (boxes.rival.top + rider.back) * SUB; // rival top still past the rider's back
+  /** @param {number} px */
+  const reach = (px) => Math.floor((px * den + den - num - 1) / (den - num)); // rounded up
+  return { before: reach(ahead), after: reach(behind) };
 }
 
 /**

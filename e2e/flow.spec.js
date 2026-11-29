@@ -7,6 +7,11 @@ const isActive = (page, key) => page.evaluate((k) => window.__GAME__.scene.isAct
 const text = (page, sceneKey, name) =>
   page.evaluate(([k, n]) => window.__GAME__.scene.getScene(k)[n].text, [sceneKey, name]);
 const day = (page, sceneKey) => page.evaluate((k) => window.__GAME__.scene.getScene(k).day, sceneKey);
+/** The Tally's lines. */
+const tallyLines = (page) => page.evaluate(() => window.__GAME__.scene.getScene('Tally').lineTexts.map((t) => t.text));
+/** How many horseshoe icons the HUD shows. */
+const horseshoesShown = (page) =>
+  page.evaluate(() => window.__GAME__.scene.getScene('UI').horseshoes.filter((i) => i.visible).length);
 /** How far the course ground has scrolled. */
 const scrolled = (page) =>
   page.evaluate(() => window.__GAME__.scene.getScene('Course').view.ground.grass.tilePositionY);
@@ -70,9 +75,13 @@ test('Esc pauses the course and its HUD; Esc and RESUME resume it; QUIT goes to 
   expect(problems).toEqual([]);
 });
 
-test('T ends the course: Bonus Range, then Tally, then Day 2', async ({ page }) => {
+test('T ends the course: Bonus Range, then Tally, then Day 2 with the run carried over', async ({ page }) => {
   const problems = await openGame(page);
   await startCourse(page);
+  await page.evaluate(() => {
+    const scene = window.__GAME__.scene.getScene('Course');
+    scene.engine = { ...scene.engine, score: 31 };
+  });
 
   await page.keyboard.press('t');
   await waitForScene(page, 'BonusRange');
@@ -84,6 +93,8 @@ test('T ends the course: Bonus Range, then Tally, then Day 2', async ({ page }) 
   await page.keyboard.press('Enter');
   await waitForScene(page, 'Tally');
   expect(await day(page, 'Tally')).toBe(1);
+  // No crash: clean, so a horseshoe is added.
+  expect(await tallyLines(page)).toEqual(['DAY SCORE 31', 'CLEAN COURSE +1 HORSESHOE', 'RUN SCORE 31']);
   await waitFrames(page);
 
   await clickButton(page, 'Tally', 'nextButton');
@@ -92,11 +103,19 @@ test('T ends the course: Bonus Range, then Tally, then Day 2', async ({ page }) 
   await waitFrames(page);
   await page.keyboard.press('Enter');
   await waitForScene(page, 'UI');
+  await waitFrames(page);
   expect(await text(page, 'UI', 'dayText')).toBe('DAY 2');
+  expect(await text(page, 'UI', 'scoreText')).toBe('SCORE 31');
+  expect(await horseshoesShown(page)).toBe(4);
+  const engine = await page.evaluate(() => {
+    const { score, horseshoes, quiver } = window.__GAME__.scene.getScene('Course').engine;
+    return { score, horseshoes, quiver };
+  });
+  expect(engine).toEqual({ score: 0, horseshoes: 4, quiver: 12 });
   expect(problems).toEqual([]);
 });
 
-test('finishing Day 7 wins the tournament', async ({ page }) => {
+test('finishing Day 7 wins the tournament, with the days summed', async ({ page }) => {
   const problems = await openGame(page);
   await startCourse(page);
   for (let d = 1; d <= 7; d++) {
@@ -108,7 +127,12 @@ test('finishing Day 7 wins the tournament', async ({ page }) => {
       await waitFrames(page);
     }
     expect(await day(page, 'Course')).toBe(d);
+    await page.evaluate((n) => {
+      const scene = window.__GAME__.scene.getScene('Course');
+      scene.engine = { ...scene.engine, score: n * 10 };
+    }, d);
     await page.keyboard.press('t');
+    if (d === 7) break;
     await waitForScene(page, 'BonusRange');
     await waitFrames(page);
     await page.keyboard.press('Enter');
@@ -118,6 +142,8 @@ test('finishing Day 7 wins the tournament', async ({ page }) => {
   }
   await waitForScene(page, 'GameOver');
   expect(await page.evaluate(() => window.__GAME__.scene.getScene('GameOver').result)).toBe('won');
+  expect(await text(page, 'GameOver', 'headingText')).toBe('TOURNAMENT WON');
+  expect(await text(page, 'GameOver', 'scoreText')).toBe('SCORE 280');
   expect(problems).toEqual([]);
 });
 
@@ -127,7 +153,7 @@ test('G ends the run: GameOver, then TITLE back to Title', async ({ page }) => {
 
   await page.keyboard.press('g');
   await waitForScene(page, 'GameOver');
-  expect(await page.evaluate(() => window.__GAME__.scene.getScene('GameOver').result)).toBe('out');
+  expect(await page.evaluate(() => window.__GAME__.scene.getScene('GameOver').result)).toBe('lost');
   expect(await isActive(page, 'UI')).toBe(false);
   await waitFrames(page);
 

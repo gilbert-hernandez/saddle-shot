@@ -66,7 +66,7 @@ A run SHALL have one run seed, an unsigned 32-bit integer, that decides every da
 - **THEN** they are each that day's course for the run seed
 
 ### Requirement: Tournament state is data
-The tournament SHALL be plain data that can be copied and compared: the rules version, the run seed, the current day, the horseshoes, the run score, a record of each day ridden (its score, whether it was finished, whether it was clean, horseshoes after it) and the result (none yet, won or lost). Ending a day SHALL produce a new tournament and SHALL NOT change the one it was given.
+The tournament SHALL be plain data that can be copied and compared: the rules version, the run seed, the current day, the horseshoes, the run score, a record of each day ridden (its score, whether it was finished, whether it was clean, the horseshoes the clean course gave, horseshoes after it) and the result (none yet, won or lost). Ending a day SHALL produce a new tournament and SHALL NOT change the one it was given.
 
 #### Scenario: Record of days
 - **WHEN** a run is won

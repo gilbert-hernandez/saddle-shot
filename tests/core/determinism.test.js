@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createState, fingerprint, step } from '../../src/core/engine.js';
 import { phaseCycle } from '../../src/core/targets.js';
-import { autopilot } from './autopilot.js';
+import { autopilot } from '../../src/sim/autopilot.js';
+import { rideState, rideTournament } from '../../src/sim/sim.js';
 import { fixtureCourse } from './helpers.js';
 import { SCRIPT_FINGERPRINT, SCRIPT_SEED, inputScript } from './script.js';
 
@@ -133,5 +134,22 @@ describe('determinism with special targets (SS-11)', () => {
     expect(b.state.score).toBe(a.state.score);
     expect(fingerprint(b.state)).toBe(fingerprint(a.state));
     expect(b.states).toEqual(a.states);
+  });
+});
+
+describe('determinism of a whole tournament (SS-12)', () => {
+  it('gives the same days, horseshoes, run score and result for the same run seed', () => {
+    const a = rideTournament(4);
+    const b = rideTournament(4);
+    expect(b.tournament).toEqual(a.tournament);
+    expect(b.rides.map((r) => fingerprint(r.state))).toEqual(a.rides.map((r) => fingerprint(r.state)));
+    expect(a.tournament.days.length).toBeGreaterThan(1);
+  });
+
+  it('rides each day on the run seed, Day 1 exactly as a single run of Day 1', () => {
+    const { rides } = rideTournament(4);
+    expect(rides.every((r) => r.state.seed === 4)).toBe(true);
+    expect(rides.map((r) => r.state.day)).toEqual(rides.map((_, i) => i + 1));
+    expect(fingerprint(rides[0].state)).toBe(fingerprint(rideState(createState(4, 1)).state));
   });
 });

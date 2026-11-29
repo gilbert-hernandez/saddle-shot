@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import { DEBUG, FLOW, SUB, VIEW } from '../config/index.js';
 import { courseFor } from '../core/course.js';
-import { createState, step } from '../core/engine.js';
+import { step } from '../core/engine.js';
+import { endDay, startDay } from '../core/tournament.js';
 import { bindKeyboard } from '../input/bindKeyboard.js';
 import KeyboardInput from '../input/keyboard.js';
 import { currentLayout } from '../layout/layout.js';
 import { createFixedStep } from '../util/fixedStep.js';
-import { courseOutcome, dayFrom, seedFrom } from '../util/runFlow.js';
+import { afterCourse, courseOutcome, tournamentFrom } from '../util/runFlow.js';
 import AimView from '../view/AimView.js';
 import ArrowsView from '../view/ArrowsView.js';
 import { anchorFor, cameraScrollY, easeToward } from '../view/camera.js';
@@ -15,25 +16,27 @@ import ObjectsView from '../view/ObjectsView.js';
 import PopupsView from '../view/PopupsView.js';
 import PaceLabelView from '../view/PaceLabelView.js';
 import RiderView from '../view/RiderView.js';
+import { runSeed } from './runSeed.js';
 
 // A course: keys become one input mask per tick (src/input/), the engine runs at a fixed 60 Hz, and
 // the view pieces in src/view/ draw its state and events in world space under a camera that keeps
 // the rider in the lower third (SS-8). The view never writes to the engine state.
-// When the course ends (finish line, or out of horseshoes) and the last arrows have landed, the end
-// screen opens with the score (SS-9). SS-12 sends a finished course on to the next day instead.
+// The course is the tournament's current day (SS-12), started with the horseshoes the run carries.
+// When it ends (finish line, or out of horseshoes) and the last arrows have landed, the day is ended
+// in the tournament and the run goes on to the Bonus Range, or to the end screen once won or lost.
 
 export default class CourseScene extends Phaser.Scene {
   constructor() {
     super('Course');
   }
 
-  /** @param {{day?: number}} [data] */
+  /** @param {Parameters<typeof tournamentFrom>[0]} [data] */
   init(data) {
-    this.day = dayFrom(data);
+    this.tournament = tournamentFrom(data, runSeed());
+    this.day = this.tournament.day;
+    this.seed = this.tournament.seed;
     this.pauseOpen = false;
-    // A new seed per course until the tournament owns the run seed (SS-12); `?seed=` in dev builds.
-    this.seed = seedFrom(window.location.search, DEBUG.enabled, Date.now() >>> 0);
-    this.engine = createState(this.seed, this.day);
+    this.engine = startDay(this.tournament);
     this.course = courseFor(this.day, this.seed);
     /** @type {'finished' | 'out' | null} */
     this.outcome = null;
@@ -66,7 +69,7 @@ export default class CourseScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-ESC', () => this.openPause());
     this.draw(0);
 
-    this.scene.launch('UI', { day: this.day });
+    this.scene.launch('UI', { tournament: this.tournament });
     if (DEBUG.enabled) {
       this.input.keyboard.on(`keydown-${DEBUG.keys.endCourse}`, () => this.endCourse());
       this.input.keyboard.on(`keydown-${DEBUG.keys.gameOver}`, () => this.gameOver());
@@ -91,9 +94,19 @@ export default class CourseScene extends Phaser.Scene {
     }
   }
 
-  /** Opens the end screen with how the course ended and its final score. */
+  /** Ends the day in the tournament and moves the run on. */
   end() {
-    this.leave('GameOver', { result: this.outcome, score: this.engine.score, day: this.day });
+    this.endDay(this.engine);
+  }
+
+  /**
+   * Ends the day with a settled engine state and goes to the Bonus Range, or the end screen once the
+   * run is won or lost.
+   * @param {Parameters<typeof endDay>[1]} state
+   */
+  endDay(state) {
+    const { scene, data } = afterCourse(endDay(this.tournament, state));
+    this.leave(scene, data);
   }
 
   /**
@@ -133,12 +146,13 @@ export default class CourseScene extends Phaser.Scene {
     this.scene.start(next, data);
   }
 
+  /** Dev key T: end the day now as finished, with its score and horseshoes so far. */
   endCourse() {
-    this.leave('BonusRange', { day: this.day });
+    this.endDay({ ...this.engine, finished: true, over: false, arrows: [] });
   }
 
-  /** Dev key G: end the run now. */
+  /** Dev key G: end the run now, as lost. */
   gameOver() {
-    this.leave('GameOver', { result: 'out', score: this.engine.score, day: this.day });
+    this.endDay({ ...this.engine, finished: false, over: true, horseshoes: 0, arrows: [] });
   }
 }

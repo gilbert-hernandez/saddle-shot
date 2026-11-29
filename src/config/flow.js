@@ -13,7 +13,17 @@ export const FLOW = {
   // After a course ends (and the last arrows land), the end screen opens after this long.
   endDelayMs: 1000,
   // End screen headings by result.
-  endHeadings: { finished: 'COURSE COMPLETE', out: 'GAME OVER', won: 'TOURNAMENT WON' },
+  endHeadings: { lost: 'GAME OVER', won: 'TOURNAMENT WON' },
+  // The Tally's lines (SS-12): the day's score, the clean-course horseshoe and the run score. The real
+  // breakdown comes in SS-14.
+  tally: {
+    dayScore: 'DAY SCORE',
+    clean: 'CLEAN COURSE',
+    runScore: 'RUN SCORE',
+    given: '+1 HORSESHOE', // clean, horseshoe added
+    full: 'YES', // clean, but the run already held the most horseshoes
+    crashed: 'NO',
+  },
   // The HUD's ROYAL VOLLEY notice blinks: shown this long, hidden this long.
   volleyBlinkMs: 250,
   hint: 'A/D steer · W/S pace · J/K hold to draw · Space jump · Esc pause',

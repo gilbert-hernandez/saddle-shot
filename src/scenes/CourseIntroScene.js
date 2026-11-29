@@ -1,19 +1,22 @@
 import Phaser from 'phaser';
 import { COURSE, FLOW } from '../config/index.js';
 import { currentLayout } from '../layout/layout.js';
-import { dayFrom } from '../util/runFlow.js';
+import { tournamentFrom } from '../util/runFlow.js';
+import { runSeed } from './runSeed.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { addText } from './text.js';
 
-// "Day n" card before each course. Moves on by itself, or on Enter, Space or a click.
+// "Day n" card before each course. Moves on by itself, or on Enter, Space or a click. It passes the
+// tournament (SS-12) on to the course.
 export default class CourseIntroScene extends Phaser.Scene {
   constructor() {
     super('CourseIntro');
   }
 
-  /** @param {{day?: number}} [data] */
+  /** @param {Parameters<typeof tournamentFrom>[0]} [data] */
   init(data) {
-    this.day = dayFrom(data);
+    this.tournament = tournamentFrom(data, runSeed());
+    this.day = this.tournament.day;
     this.left = false;
   }
 
@@ -31,6 +34,6 @@ export default class CourseIntroScene extends Phaser.Scene {
   next() {
     if (this.left) return;
     this.left = true;
-    this.scene.start('Course', { day: this.day });
+    this.scene.start('Course', { tournament: this.tournament });
   }
 }

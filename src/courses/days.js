@@ -5,10 +5,17 @@
 //   pool        [segment id, weight] pairs; calm (tier 0) entries open, close and break up the course
 //   maxBusyRun  how many busy segments may follow one another before a calm one (density)
 //   kinds       the object kinds that day may use; every segment in its pool must keep to them
+//   rival       how fast that day's rival riders ride up the trail: num/den of the ground the rider
+//               covers, below 1 (SS-12). Days 1-3 have no rivals but carry one so every day compares.
 //
 // Starting values; balanced in SS-18.
 
 const DAY_1_KINDS = ['hay', 'fence', 'mud', 'chicken', 'arrowBundle', 'targetLarge', 'targetSmall', 'spectator'];
+// Rival speeds (SS-12): faster rivals stay alongside the rider longer, and further past their row.
+const HALF = { num: 1, den: 2 };
+const THREE_FIFTHS = { num: 3, den: 5 };
+const TWO_THIRDS = { num: 2, den: 3 };
+
 // Special targets (SS-11) come in one a day: pennants on Day 2, swinging targets on Day 3, cart
 // targets on Day 4 and rider-carried targets from Day 5.
 const DAY_2_KINDS = [...DAY_1_KINDS, 'barrel', 'cart', 'squire', 'pig', 'pennant'];
@@ -16,7 +23,9 @@ const DAY_3_KINDS = [...DAY_2_KINDS, 'herald', 'banner', 'targetSwing'];
 const DAY_4_KINDS = [...DAY_3_KINDS, 'rival', 'targetCart'];
 const DAY_5_KINDS = [...DAY_4_KINDS, 'targetCarried'];
 
-/** @typedef {{length: number, pool: [string, number][], maxBusyRun: number, kinds: string[]}} Day */
+/** @typedef {{num: number, den: number}} Ratio */
+
+/** @typedef {{length: number, pool: [string, number][], maxBusyRun: number, kinds: string[], rival: Ratio}} Day */
 
 /** @type {Day[]} */
 export const DAYS = [
@@ -33,6 +42,7 @@ export const DAYS = [
     ],
     maxBusyRun: 2,
     kinds: DAY_1_KINDS,
+    rival: HALF,
   },
   {
     length: 230,
@@ -52,6 +62,7 @@ export const DAYS = [
     ],
     maxBusyRun: 3,
     kinds: DAY_2_KINDS,
+    rival: HALF,
   },
   {
     length: 260,
@@ -72,6 +83,7 @@ export const DAYS = [
     ],
     maxBusyRun: 3,
     kinds: DAY_3_KINDS,
+    rival: HALF,
   },
   {
     length: 300,
@@ -93,6 +105,7 @@ export const DAYS = [
     ],
     maxBusyRun: 4,
     kinds: DAY_4_KINDS,
+    rival: HALF,
   },
   {
     length: 340,
@@ -115,6 +128,7 @@ export const DAYS = [
     ],
     maxBusyRun: 4,
     kinds: DAY_5_KINDS,
+    rival: THREE_FIFTHS,
   },
   {
     length: 380,
@@ -137,6 +151,7 @@ export const DAYS = [
     ],
     maxBusyRun: 5,
     kinds: DAY_5_KINDS,
+    rival: THREE_FIFTHS,
   },
   {
     length: 420,
@@ -158,5 +173,6 @@ export const DAYS = [
     ],
     maxBusyRun: 5,
     kinds: DAY_5_KINDS,
+    rival: TWO_THIRDS,
   },
 ];

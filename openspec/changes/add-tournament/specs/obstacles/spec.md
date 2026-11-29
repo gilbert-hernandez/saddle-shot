@@ -19,7 +19,7 @@ Loose chickens and pigs SHALL run sideways across the trail, from one verge to t
 
 #### Scenario: Faster rivals later
 - **WHEN** the rider is 6 rows short of a rival's row on Day 4 and on Day 7
-- **THEN** the Day 7 rival is further up the trail than the Day 4 rival, and both meet the rider at their row
+- **THEN** the Day 7 rival is nearer the rider than the Day 4 rival (it rides more of the way itself), both meet the rider at their row, and past it the Day 7 rival stays alongside for longer
 
 #### Scenario: Same position on replay
 - **WHEN** a moving obstacle's position is computed twice for the same course and distance

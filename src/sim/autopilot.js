@@ -1,9 +1,9 @@
-import { RULES, SUB } from '../../src/config/rules.js';
-import { BY_KIND } from '../../src/courses/index.js';
-import { aimFor } from '../../src/core/bow.js';
-import { INPUT } from '../../src/core/engine.js';
-import { columnCenter, laneCenters, objectPosition, tileKey } from '../../src/core/obstacles.js';
-import { targetAt, targetCenter } from '../../src/core/targets.js';
+import { RULES, SUB } from '../config/rules.js';
+import { BY_KIND } from '../courses/index.js';
+import { aimFor } from '../core/bow.js';
+import { INPUT } from '../core/engine.js';
+import { columnCenter, laneCenters, objectPosition, tileKey } from '../core/obstacles.js';
+import { targetAt, targetCenter } from '../core/targets.js';
 
 // A deliberately simple test rider for whole-course tests (SS-9). It reads the course ahead: it
 // keeps to a free trail column, steers around blocking obstacles, jumps the jumpable ones, and
@@ -12,7 +12,8 @@ import { targetAt, targetCenter } from '../../src/core/targets.js';
 // obstacles as if they stood where they are now, and reacts late, so it crashes now and then. It
 // leads moving targets (SS-11): it lets go when the aim lands where the target will be on the
 // landing tick.
-// Not a balancing bot: that's `npm run sim` (SS-12).
+// Not a balancing bot, but `npm run sim` (SS-12) rides it over many seeds to see how the days compare.
+// It lives in src/sim/ so tests, the sim and `npm run record` share it; the game never imports it.
 
 const TILE = RULES.tile * SUB;
 /** How many rows ahead it looks for obstacles. */
@@ -25,8 +26,8 @@ const GIVE_UP = RULES.bow.fullDrawTicks + 30;
 const TARGET_ROWS = 8;
 
 /**
- * @param {import('../../src/core/engine.js').State} state
- * @param {{objects: readonly import('../../src/core/courseCheck.js').Placed[]}} course
+ * @param {import('../core/engine.js').State} state
+ * @param {{objects: readonly import('../core/courseCheck.js').Placed[]}} course
  * @returns {number} the input mask for the next tick
  */
 export function autopilot(state, course) {
@@ -79,7 +80,7 @@ export function autopilot(state, course) {
 
 /**
  * The clock moving targets are placed by, now.
- * @param {import('../../src/core/engine.js').State} state
+ * @param {import('../core/engine.js').State} state
  */
 function clockOf(state) {
   return { tick: state.tick, distance: state.world.distance };
@@ -88,8 +89,8 @@ function clockOf(state) {
 /**
  * The side to start drawing on now, if a draw started this tick and let go when its range reaches
  * an unsettled target would land on it (where a moving target will be by then), or 0.
- * @param {import('../../src/core/engine.js').State} state
- * @param {{objects: readonly import('../../src/core/courseCheck.js').Placed[]}} course
+ * @param {import('../core/engine.js').State} state
+ * @param {{objects: readonly import('../core/courseCheck.js').Placed[]}} course
  * @returns {number}
  */
 function shotNow(state, course) {

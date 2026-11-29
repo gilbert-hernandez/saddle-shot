@@ -52,6 +52,24 @@ export default [
   // Game code runs in the browser.
   { files: ['src/**/*.js'], languageOptions: { globals: globals.browser } },
   { files: ['src/core/**/*.js', 'src/courses/**/*.js', 'src/config/rules.js'], rules: pureRules },
+  // The bot and the simulation (SS-12) must give the same numbers everywhere too; they drive the engine.
+  {
+    files: ['src/sim/**/*.js'],
+    rules: {
+      ...pureRules,
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(?!\\./[\\w-]+\\.js$|\\.\\./(core|courses)/[\\w-]+\\.js$|\\.\\./config/rules\\.js$)',
+              message: `${purity} The simulation imports only from sim, core, courses and config/rules.js.`,
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Course data is read by the engine, never the other way round.
   {
     files: ['src/courses/**/*.js'],

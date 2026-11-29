@@ -27,7 +27,7 @@ describe('engine state', () => {
     const state = createState(1);
     expect(state.tick).toBe(0);
     expect(state.rulesVersion).toBe(RULES_VERSION);
-    expect(RULES_VERSION).toBe(4);
+    expect(RULES_VERSION).toBe(5);
     expect(state.rider.pace).toBe('trot');
     expect(state.world.distance).toBe(0);
   });
@@ -73,6 +73,30 @@ describe('engine state', () => {
     }
     expect(real.crashed).toBe(true);
     expect(run(createState(12345), 0, 3600).state.horseshoes).toBe(3);
+  });
+
+  it('starts with the horseshoes it is given (SS-12), and ends on the crash that takes the last', () => {
+    let state = createState(12345, 4, { horseshoes: 2 });
+    expect(state.horseshoes).toBe(2);
+    let crashes = 0;
+    for (let i = 0; i < 36_000 && !state.over; i += 1) {
+      const out = step(state, 0);
+      state = out.state;
+      crashes += out.events.filter((e) => e.type === 'crashed').length;
+    }
+    expect(state.over).toBe(true);
+    expect(crashes).toBe(2);
+  });
+
+  it.each([0, RULES.horseshoes.max + 1, 2.5])('rejects %s horseshoes', (horseshoes) => {
+    expect(() => createState(1, 1, { horseshoes })).toThrow(`got ${horseshoes}`);
+  });
+
+  it('starts Day 1 from the seed itself, and each day of a seed from a different RNG state', () => {
+    expect(createState(777, 1, { horseshoes: RULES.horseshoes.start })).toEqual(createState(777));
+    expect(createState(777).rng).toBe(777);
+    const rngs = [1, 2, 3, 4, 5, 6, 7].map((day) => createState(777, day).rng);
+    expect(new Set(rngs).size).toBe(7);
   });
 
   it('advances the tick and remembers the mask', () => {

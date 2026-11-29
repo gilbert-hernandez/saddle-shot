@@ -1,22 +1,56 @@
-// Where the stub tournament goes next. Pure, so the day-walking is unit-tested. SS-12 replaces the
-// stubs' use of it with the real tournament state.
+import { RULES } from '../config/rules.js';
+import { DAYS } from '../courses/days.js';
+import { createTournament } from '../core/tournament.js';
+
+// How the scenes move through a run. Pure, so it is unit-tested. The tournament (SS-12) is passed
+// from scene to scene in scene data: Title → CourseIntro → Course → BonusRange → Tally → CourseIntro
+// for the next day, or GameOver once the run is won or lost.
+
+/** @typedef {import('../core/tournament.js').Tournament} Tournament */
 
 /**
- * The scene after a course's tally.
- * @param {number} day the day just finished (1-based)
- * @param {number} days the tournament's length
- * @returns {{scene: 'CourseIntro', data: {day: number}} | {scene: 'GameOver', data: {result: 'won', score: number, day: number}}}
+ * The tournament a scene was started with. Scene data with a `tournament` uses it. Otherwise (a scene
+ * started directly, as dev tools and browser tests do) a new run on `seed` is placed at `data.day`,
+ * with `data.horseshoes` and `data.score` when they are valid.
+ * @param {{tournament?: Tournament, day?: number, horseshoes?: number, score?: number} | undefined} data
+ * @param {number} seed used only when no tournament is given
+ * @returns {Tournament}
  */
-export function afterTally(day, days) {
-  return day < days
-    ? { scene: 'CourseIntro', data: { day: day + 1 } }
-    : { scene: 'GameOver', data: { result: 'won', score: 0, day } };
+export function tournamentFrom(data, seed) {
+  if (data?.tournament) return data.tournament;
+  const t = createTournament(seed);
+  const inRange = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
+  return {
+    ...t,
+    day: inRange(data?.day, 1, DAYS.length) ? /** @type {number} */ (data?.day) : 1,
+    horseshoes: inRange(data?.horseshoes, 1, RULES.horseshoes.max)
+      ? /** @type {number} */ (data?.horseshoes)
+      : t.horseshoes,
+    score: inRange(data?.score, 0, Number.MAX_SAFE_INTEGER) ? /** @type {number} */ (data?.score) : 0,
+  };
 }
 
-/** A day number from scene data, defaulting to Day 1. */
-export function dayFrom(data) {
-  const day = data?.day;
-  return Number.isInteger(day) && day >= 1 ? day : 1;
+/**
+ * Where a run goes once a day has ended in the tournament: the Bonus Range, or the end screen once
+ * the run is won or lost.
+ * @param {Tournament} tournament after endDay
+ * @returns {{scene: 'BonusRange' | 'GameOver', data: {tournament: Tournament}}}
+ */
+export function afterCourse(tournament) {
+  return { scene: tournament.result === null ? 'BonusRange' : 'GameOver', data: { tournament } };
+}
+
+/**
+ * The Tally's lines for the last day ridden: its score, whether it was clean (and whether that gave a
+ * horseshoe) and the run score.
+ * @param {Tournament} tournament after endDay
+ * @param {typeof import('../config/flow.js').FLOW.tally} labels
+ * @returns {string[]}
+ */
+export function tallyLines(tournament, labels) {
+  const last = tournament.days[tournament.days.length - 1];
+  const clean = !last.clean ? labels.crashed : last.bonus > 0 ? labels.given : labels.full;
+  return [`${labels.dayScore} ${last.score}`, `${labels.clean} ${clean}`, `${labels.runScore} ${tournament.score}`];
 }
 
 /**
@@ -34,7 +68,7 @@ export function courseOutcome(state) {
 }
 
 /**
- * The course seed: the page's `seed` query parameter in development builds, when it is an unsigned
+ * The run seed: the page's `seed` query parameter in development builds, when it is an unsigned
  * 32-bit integer, or else `fallback`.
  * @param {string} search the page's query string, e.g. `?seed=123`
  * @param {boolean} dev

@@ -1,5 +1,7 @@
-import { RULES } from '../config/rules.js';
+import { RULES, SUB } from '../config/rules.js';
+import { DAYS } from '../courses/days.js';
 import { BY_KIND, EMPTY, LEGEND } from '../courses/legend.js';
+import { rivalReach } from './obstacles.js';
 
 // Reading segments and checking that a segment or a whole course is fair. A grid is a column of 32 px
 // rows: row 0 is the first row the rider meets. Segments are written top row first, as on screen, so
@@ -14,6 +16,7 @@ import { BY_KIND, EMPTY, LEGEND } from '../courses/legend.js';
  * @property {number} rows how many rows it covers
  * @property {number} [dir] a moving object's direction: -1 moves left, 1 moves right (built courses only)
  * @property {number} [phase] a swinging or cart target's phase, in ticks (built courses only)
+ * @property {{num: number, den: number}} [ride] a rival's speed, its day's (built courses only)
  */
 
 /**
@@ -101,18 +104,37 @@ const SEVERITY = ['clear', 'ground', 'jump', 'block'];
  * @returns {{row: number, col: number}[]}
  */
 export function footprintTiles(object) {
-  const { footprint } = BY_KIND[object.kind];
+  const { footprint, moves } = BY_KIND[object.kind];
   if (!footprint) return [];
   const { first, last } = trailColumns();
   const dirs = object.dir === undefined ? [1, -1] : [object.dir];
+  const { low, high } = moves === 'rival' ? rivalRows(object.ride ?? FASTEST_RIVAL) : { low: 0, high: 0 };
   const tiles = [];
   for (const dir of dirs) {
     for (const [dRow, dCol] of footprint) {
       const col = object.col + dir * dCol;
-      if (col >= first && col <= last) tiles.push({ row: object.row + dRow, col });
+      if (col < first || col > last) continue;
+      for (let r = low; r <= high; r += 1) tiles.push({ row: object.row + dRow + r, col });
     }
   }
   return tiles;
+}
+
+/**
+ * The fastest rival speed in the day table. A lone segment belongs to no day, so its rivals are
+ * checked at this speed: a faster rival blocks every row a slower one does, and more (SS-12).
+ */
+export const FASTEST_RIVAL = DAYS.map((day) => day.rival).reduce((a, b) => (b.num * a.den > a.num * b.den ? b : a));
+
+/**
+ * The rows, relative to a rival's written row, the rider can be in while they overlap at this speed.
+ * The rider's row is floor(distance / tile).
+ * @param {{num: number, den: number}} ride
+ */
+export function rivalRows(ride) {
+  const tile = RULES.tile * SUB;
+  const { before, after } = rivalReach(ride);
+  return { low: -Math.floor((before + tile - 1) / tile), high: Math.floor((after - 1) / tile) };
 }
 
 /**

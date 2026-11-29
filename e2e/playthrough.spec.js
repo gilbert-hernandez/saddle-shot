@@ -1,8 +1,18 @@
 import { expect, test } from '@playwright/test';
-import { clickButton, makeInvulnerable, openGame, startCourse, steerTo, waitForScene, waitFrames } from './support.js';
+import {
+  clickButton,
+  makeInvulnerable,
+  openGame,
+  startCourse,
+  startDay,
+  steerTo,
+  waitForScene,
+  waitFrames,
+} from './support.js';
 
-// SS-9: a whole Day 1 course on a fixed seed, from Title to the end screen and back into a new
-// course, plus losing the last horseshoe. Waits on game state, never on wall-clock time.
+// SS-9: a whole Day 1 course on a fixed seed, from Title through the Bonus Range and Tally into Day 2
+// with the run carried over (SS-12), plus losing the last horseshoe on Day 2 and playing again. Waits
+// on game state, never on wall-clock time.
 
 // Day 1 on this seed: 210 rows, 42 targets, and a hay bale in the left lane at row 12.
 const SEED = 2026;
@@ -74,7 +84,7 @@ async function shootAt(page, side) {
   await waitFrames(page, 2);
 }
 
-test('a scripted Day 1 run reaches the end screen with its score, then PLAY AGAIN', async ({ page }) => {
+test('a scripted clean Day 1 run carries its score and a new horseshoe into Day 2', async ({ page }) => {
   // About 40 s of game time at Gallop, which runs slower than real time when the suite is busy.
   test.setTimeout(180_000);
   const problems = await openGame(page, `/?seed=${SEED}`);
@@ -90,14 +100,76 @@ test('a scripted Day 1 run reaches the end screen with its score, then PLAY AGAI
     if (next) await shootAt(page, next.side);
     else await waitFrames(page, 5);
   }
-  await waitForScene(page, 'GameOver');
+  await waitForScene(page, 'BonusRange');
 
   const final = await page.evaluate(() => window.__GAME__.scene.getScene('Course').engine);
   expect(final.finished).toBe(true);
+  expect(final.horseshoes).toBe(3);
   expect(final.score).toBeGreaterThan(0);
   expect(final.targetsHit.length + final.targetsMissed.length).toBe(42);
-  expect(await text(page, 'GameOver', 'headingText')).toBe('COURSE COMPLETE');
-  expect(await text(page, 'GameOver', 'scoreText')).toBe(`SCORE ${final.score}`);
+  await waitFrames(page);
+  await page.keyboard.press('Enter');
+  await waitForScene(page, 'Tally');
+  const lines = await page.evaluate(() => window.__GAME__.scene.getScene('Tally').lineTexts.map((t) => t.text));
+  expect(lines).toEqual([`DAY SCORE ${final.score}`, 'CLEAN COURSE +1 HORSESHOE', `RUN SCORE ${final.score}`]);
+  await waitFrames(page);
+  await page.keyboard.press('Enter');
+  await waitForScene(page, 'CourseIntro');
+  await waitFrames(page);
+  await page.keyboard.press('Enter');
+  await waitForScene(page, 'UI');
+  await waitFrames(page);
+
+  const day2 = await page.evaluate(() => {
+    const { engine, seed, tournament } = window.__GAME__.scene.getScene('Course');
+    const ui = window.__GAME__.scene.getScene('UI');
+    return {
+      seed,
+      day: engine.day,
+      score: engine.score,
+      quiver: engine.quiver,
+      horseshoes: engine.horseshoes,
+      runScore: tournament.score,
+      icons: ui.horseshoes.filter((i) => i.visible).length,
+      scoreText: ui.scoreText.text,
+    };
+  });
+  expect(day2).toEqual({
+    seed: SEED,
+    day: 2,
+    score: 0,
+    quiver: 12,
+    horseshoes: 4,
+    runScore: final.score,
+    icons: 4,
+    scoreText: `SCORE ${final.score}`,
+  });
+  expect(problems).toEqual([]);
+});
+
+test('losing the last horseshoe on Day 2 ends on GAME OVER with the run score; PLAY AGAIN starts over', async ({
+  page,
+}) => {
+  test.slow();
+  const problems = await openGame(page, `/?seed=${SEED}`);
+  await startDay(page, 2, { horseshoes: 1, score: 140 });
+  expect(await text(page, 'UI', 'scoreText')).toBe('SCORE 140');
+  const obstacle = await page.evaluate(() => {
+    const scene = window.__GAME__.scene.getScene('Course');
+    scene.engine = { ...scene.engine, score: 25 };
+    // The first still obstacle that crashes a rider on the ground.
+    const first = scene.course.objects.find(
+      (o) => o.category === 'obstacle' && !['mud', 'chicken', 'pig', 'rival'].includes(o.kind),
+    );
+    return { kind: first.kind, x: (first.col * 32 + 16) * 256 };
+  });
+  expect(obstacle.kind).toBeTruthy();
+  await steerTo(page, obstacle.x);
+
+  await waitForScene(page, 'GameOver');
+  expect(await text(page, 'GameOver', 'headingText')).toBe('GAME OVER');
+  expect(await text(page, 'GameOver', 'scoreText')).toBe('SCORE 165');
+  for (const key of ['Course', 'UI']) expect(await isActive(page, key)).toBe(false);
   await waitFrames(page);
 
   await clickButton(page, 'GameOver', 'againButton');
@@ -105,30 +177,12 @@ test('a scripted Day 1 run reaches the end screen with its score, then PLAY AGAI
   await waitFrames(page);
   await page.keyboard.press('Enter');
   await waitForScene(page, 'UI');
+  await waitFrames(page);
   const fresh = await page.evaluate(() => {
-    const { engine, seed } = window.__GAME__.scene.getScene('Course');
-    return { seed, day: engine.day, score: engine.score, quiver: engine.quiver, horseshoes: engine.horseshoes };
+    const { engine, seed, tournament } = window.__GAME__.scene.getScene('Course');
+    return { seed, day: engine.day, score: engine.score, horseshoes: engine.horseshoes, runScore: tournament.score };
   });
-  expect(fresh).toEqual({ seed: SEED, day: 1, score: 0, quiver: 12, horseshoes: 3 });
-  expect(problems).toEqual([]);
-});
-
-test('losing the last horseshoe ends on GAME OVER with the score', async ({ page }) => {
-  test.slow();
-  const problems = await openGame(page, `/?seed=${SEED}`);
-  await startCourse(page);
-  const hay = await page.evaluate(() => {
-    const scene = window.__GAME__.scene.getScene('Course');
-    scene.engine = { ...scene.engine, horseshoes: 1, score: 25 };
-    const first = scene.course.objects.find((o) => o.category === 'obstacle' && o.kind !== 'mud');
-    return { kind: first.kind, x: (first.col * 32 + 16) * 256 };
-  });
-  expect(hay.kind).toBe('hay');
-  await steerTo(page, hay.x);
-
-  await waitForScene(page, 'GameOver');
-  expect(await text(page, 'GameOver', 'headingText')).toBe('GAME OVER');
-  expect(await text(page, 'GameOver', 'scoreText')).toBe('SCORE 25');
-  for (const key of ['Course', 'UI']) expect(await isActive(page, key)).toBe(false);
+  expect(fresh).toEqual({ seed: SEED, day: 1, score: 0, horseshoes: 3, runScore: 0 });
+  expect(await text(page, 'UI', 'scoreText')).toBe('SCORE 0');
   expect(problems).toEqual([]);
 });

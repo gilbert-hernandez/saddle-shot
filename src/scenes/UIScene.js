@@ -2,13 +2,16 @@ import Phaser from 'phaser';
 import { FLOW, RULES } from '../config/index.js';
 import { crowdLevel } from '../core/crowd.js';
 import { currentLayout } from '../layout/layout.js';
-import { dayFrom } from '../util/runFlow.js';
+import { runScore } from '../core/tournament.js';
+import { tournamentFrom } from '../util/runFlow.js';
+import { runSeed } from './runSeed.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { addText, isPlaceholder } from './text.js';
 
-// HUD overlay on top of Course: the side panels with the day, score, horseshoes, quiver, pace and
-// the crowd (multiplier, meter bar, ROYAL VOLLEY while one is ready), read from the Course scene's
-// engine every frame (SS-9, SS-10). The real HUD art and layout come in SS-15.
+// HUD overlay on top of Course: the side panels with the day, the run score, horseshoes (up to the
+// cap), quiver, pace and the crowd (multiplier, meter bar, ROYAL VOLLEY while one is ready), read from
+// the Course scene's engine and tournament every frame (SS-9, SS-10, SS-12). The real HUD art and
+// layout come in SS-15.
 
 /** How long the quiver shows EMPTY after a dry draw, ms. */
 const EMPTY_FLASH_MS = 600;
@@ -17,9 +20,9 @@ export default class UIScene extends Phaser.Scene {
     super('UI');
   }
 
-  /** @param {{day?: number}} [data] */
+  /** @param {Parameters<typeof tournamentFrom>[0]} [data] */
   init(data) {
-    this.day = dayFrom(data);
+    this.day = tournamentFrom(data, runSeed()).day;
   }
 
   create() {
@@ -31,7 +34,11 @@ export default class UIScene extends Phaser.Scene {
     this.dayText = addText(this, ui.day, `DAY ${this.day}`, { color: FLOW.accentColor });
     this.scoreText = addText(this, ui.score, 'SCORE 0');
     const { x, y, spacing } = ui.horseshoes;
-    this.horseshoes = [0, 1, 2].map((i) => this.add.image(x + (i - 1) * spacing, y, 'ui_icon_horseshoe'));
+    // One icon per horseshoe the run can hold, centered on the row; only the ones left are shown.
+    const middle = (RULES.horseshoes.max - 1) / 2;
+    this.horseshoes = Array.from({ length: RULES.horseshoes.max }, (_, i) =>
+      this.add.image(x + (i - middle) * spacing, y, 'ui_icon_horseshoe'),
+    );
     this.quiverText = addText(this, ui.quiver, 'QUIVER 12');
     this.paceText = addText(this, ui.pace, 'TROT');
     this.crowdText = addText(this, ui.crowd, 'CROWD ×1');
@@ -44,13 +51,14 @@ export default class UIScene extends Phaser.Scene {
   }
 
   update() {
-    const course = /** @type {{engine?: import('../core/engine.js').State, dryDrawAt?: number}} */ (
-      this.scene.get('Course')
-    );
-    const { engine } = course;
-    if (!engine) return;
+    const course =
+      /** @type {{engine?: import('../core/engine.js').State, tournament?: import('../core/tournament.js').Tournament, dryDrawAt?: number}} */ (
+        this.scene.get('Course')
+      );
+    const { engine, tournament } = course;
+    if (!engine || !tournament) return;
     this.horseshoes.forEach((icon, i) => icon.setVisible(i < engine.horseshoes));
-    this.scoreText.setText(`SCORE ${engine.score}`);
+    this.scoreText.setText(`SCORE ${runScore(tournament, engine)}`);
     const empty = this.time.now - (course.dryDrawAt ?? -Infinity) < EMPTY_FLASH_MS;
     this.quiverText.setText(empty ? 'EMPTY' : `QUIVER ${engine.quiver}`);
     this.paceText.setText(engine.rider.pace.toUpperCase());

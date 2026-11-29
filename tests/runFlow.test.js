@@ -1,36 +1,63 @@
 import { describe, expect, it } from 'vitest';
 import { COURSE } from '../src/config/index.js';
-import { afterTally, courseOutcome, dayFrom, seedFrom } from '../src/util/runFlow.js';
+import { RULES } from '../src/config/rules.js';
+import { createTournament, endDay, startDay } from '../src/core/tournament.js';
+import { FLOW } from '../src/config/flow.js';
+import { afterCourse, courseOutcome, seedFrom, tallyLines, tournamentFrom } from '../src/util/runFlow.js';
 
-describe('stub tournament flow', () => {
-  it('goes to the next day after each tally until the last', () => {
-    expect(afterTally(1, 7)).toEqual({ scene: 'CourseIntro', data: { day: 2 } });
-    expect(afterTally(6, 7)).toEqual({ scene: 'CourseIntro', data: { day: 7 } });
+describe('tournament flow (SS-12)', () => {
+  it('passes on the tournament it is given', () => {
+    const t = { ...createTournament(9), day: 3, score: 80 };
+    expect(tournamentFrom({ tournament: t }, 1)).toBe(t);
   });
 
-  it('ends in a won GameOver after the last day', () => {
-    expect(afterTally(COURSE.days, COURSE.days)).toEqual({
-      scene: 'GameOver',
-      data: { result: 'won', score: 0, day: COURSE.days },
+  it('starts a run on the seed at a day, horseshoes and score from scene data', () => {
+    expect(tournamentFrom(undefined, 5)).toEqual(createTournament(5));
+    expect(tournamentFrom({ day: 4, horseshoes: 2, score: 140 }, 5)).toEqual({
+      ...createTournament(5),
+      day: 4,
+      horseshoes: 2,
+      score: 140,
     });
   });
 
-  it('walks all 7 days from Day 1', () => {
-    const scenes = [];
-    let day = 1;
-    for (;;) {
-      const next = afterTally(day, COURSE.days);
-      scenes.push(next.scene);
-      if (next.scene !== 'CourseIntro') break;
-      day = next.data.day;
+  it('ignores scene data out of range', () => {
+    for (const data of [{ day: 0 }, { day: 8 }, { horseshoes: 0 }, { horseshoes: 6 }, { score: -1 }, { score: 1.5 }]) {
+      const t = tournamentFrom(data, 5);
+      expect([t.day, t.horseshoes, t.score]).toEqual([1, RULES.horseshoes.start, 0]);
     }
-    expect(scenes).toEqual([...Array(6).fill('CourseIntro'), 'GameOver']);
   });
 
-  it('defaults to Day 1', () => {
-    expect(dayFrom(undefined)).toBe(1);
-    expect(dayFrom({ day: 0 })).toBe(1);
-    expect(dayFrom({ day: 3 })).toBe(3);
+  it('goes to the Bonus Range after a day, and to the end screen once the run is over', () => {
+    const t = createTournament(1);
+    const end = { ...startDay(t), finished: true };
+    const next = endDay(t, end);
+    expect(afterCourse(next)).toEqual({ scene: 'BonusRange', data: { tournament: next } });
+    const lost = endDay(next, { ...startDay(next), over: true, horseshoes: 0 });
+    expect(afterCourse(lost)).toEqual({ scene: 'GameOver', data: { tournament: lost } });
+    let won = createTournament(1);
+    while (won.result === null) won = endDay(won, { ...startDay(won), finished: true });
+    expect(afterCourse(won).scene).toBe('GameOver');
+    expect(won.day).toBe(COURSE.days);
+  });
+});
+
+describe('tally lines (SS-12)', () => {
+  const finish = (t, score, crashes = 0) => {
+    const state = startDay(t);
+    return endDay(t, { ...state, score, horseshoes: state.horseshoes - crashes, finished: true });
+  };
+
+  it('shows the day score, the clean-course horseshoe and the run score', () => {
+    const day1 = finish(createTournament(1), 140);
+    expect(tallyLines(day1, FLOW.tally)).toEqual(['DAY SCORE 140', 'CLEAN COURSE +1 HORSESHOE', 'RUN SCORE 140']);
+    const day2 = finish(day1, 60, 1);
+    expect(tallyLines(day2, FLOW.tally)).toEqual(['DAY SCORE 60', 'CLEAN COURSE NO', 'RUN SCORE 200']);
+  });
+
+  it('says YES for a clean course that found the run already at the cap', () => {
+    const full = { ...createTournament(1), day: 2, horseshoes: RULES.horseshoes.max };
+    expect(tallyLines(finish(full, 10), FLOW.tally)[1]).toBe('CLEAN COURSE YES');
   });
 });
 

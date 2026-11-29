@@ -13,7 +13,9 @@
 //              it). The builder gives swinging and rolling targets a phase.
 //   footprint  for a moving object, the tiles it can crash the rider on, as [rows, columns] from the
 //              tile it's written on, for one moving right; mirrored for one moving left. Checked
-//              against the real engine by tests/core/agreement.test.js.
+//              against the real engine by tests/core/agreement.test.js. A rival's rows come from its
+//              speed (SS-12): the checker stretches its footprint over every row the rider can be in
+//              while they overlap (courseCheck.js).
 //
 // '.' is an empty tile. Special targets (SS-11) use capital letters, like the target butt T.
 
@@ -58,14 +60,11 @@ const CROSS_FOOTPRINT = /** @type {[number, number][]} */ ([
   [1, 1],
 ]);
 
-/** A rival is slower than the rider, so it stays alongside for a few rows past the meeting row. */
-const RIVAL_FOOTPRINT = /** @type {[number, number][]} */ ([
-  [-1, 0],
-  [0, 0],
-  [1, 0],
-  [2, 0],
-  [3, 0],
-]);
+/**
+ * A rival blocks its own column. It is slower than the rider, so it stays alongside for a few rows
+ * past the meeting row: how many depends on its speed, so the checker adds those rows (SS-12).
+ */
+const RIVAL_FOOTPRINT = /** @type {[number, number][]} */ ([[0, 0]]);
 
 /** @type {Record<string, Symbol>} */
 export const LEGEND = {

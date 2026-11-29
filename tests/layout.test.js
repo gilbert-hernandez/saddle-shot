@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { COURSE, DISPLAY, LAYOUT, SCREENS, trailColumnRange } from '../src/config/index.js';
+import { asset } from '../src/assets/manifest.js';
+import { COURSE, DISPLAY, LAYOUT, RULES, SCREENS, trailColumnRange } from '../src/config/index.js';
 import { currentLayout, layoutFor, screenFor } from '../src/layout/layout.js';
 
 describe('screens', () => {
@@ -52,5 +53,16 @@ describe('layout', () => {
 describe('trail', () => {
   it('is the 3 middle columns of 11', () => {
     expect(trailColumnRange()).toEqual({ first: 4, last: 6 });
+  });
+});
+
+describe('HUD horseshoes (SS-12)', () => {
+  it('fits a row of the most horseshoes a run can hold inside the left panel, without overlapping', () => {
+    const icon = asset('ui_icon_horseshoe').frameWidth;
+    const { horseshoes, leftPanel } = LAYOUT.landscape.ui;
+    const width = (RULES.horseshoes.max - 1) * horseshoes.spacing + icon;
+    expect(horseshoes.spacing).toBeGreaterThanOrEqual(icon);
+    expect(horseshoes.x - width / 2).toBeGreaterThanOrEqual(leftPanel.x - leftPanel.width / 2);
+    expect(horseshoes.x + width / 2).toBeLessThanOrEqual(leftPanel.x + leftPanel.width / 2);
   });
 });
