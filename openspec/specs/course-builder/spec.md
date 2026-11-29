@@ -44,7 +44,7 @@ The legend SHALL map each symbol to an object kind, a category and a size in row
 - **THEN** chicken, pig and rival are marked as moving obstacles with blocked tiles for both directions, swinging, cart and carried targets are marked as moving targets with no blocked tiles, and no other kind is marked as moving
 
 ### Requirement: Day table
-There SHALL be one day table entry for each of the 7 days, each giving the course length in rows, a weighted pool of segment ids, the most busy segments that may follow one another before a calm one, the object kinds allowed that day and the rival speed (the share of the rider's ground a rival covers, below 1). Every pool SHALL contain at least one calm and two busy segments and name only existing segments, and every segment in a day's pool SHALL use only that day's allowed kinds. Later days SHALL be at least as long as earlier ones. By default pennants SHALL be allowed from Day 2, swinging targets from Day 3, cart-mounted targets from Day 4 and rider-carried targets from Day 5, and each day that allows a special target SHALL have at least one segment using it in its pool. By default the rival speed SHALL be ½ on Day 4, ⅗ on Days 5 and 6 and ⅔ on Day 7.
+There SHALL be one day table entry for each of the 7 days, each giving the course length in rows, a weighted pool of segment ids, the most busy segments that may follow one another before a calm one, the object kinds allowed that day and the rival speed (the share of the rider's ground a rival covers, below 1). Every pool SHALL contain at least one calm and two busy segments and name only existing segments, and every segment in a day's pool SHALL use only that day's allowed kinds. No day's pool SHALL name a range segment, and the range pool SHALL name only range segments. Later days SHALL be at least as long as earlier ones. By default pennants SHALL be allowed from Day 2, swinging targets from Day 3, cart-mounted targets from Day 4 and rider-carried targets from Day 5, and each day that allows a special target SHALL have at least one segment using it in its pool. By default the rival speed SHALL be ½ on Day 4, ⅗ on Days 5 and 6 and ⅔ on Day 7.
 
 #### Scenario: Seven days
 - **WHEN** the day table is loaded
@@ -61,6 +61,10 @@ There SHALL be one day table entry for each of the 7 days, each giving the cours
 #### Scenario: Rival speed below the rider's
 - **WHEN** the day table is loaded
 - **THEN** every day's rival speed is above 0 and below 1
+
+#### Scenario: Range segment in a day pool
+- **WHEN** a day's pool names a range segment
+- **THEN** the day table tests fail naming the day and the segment
 
 ### Requirement: Seeded course building
 Building a course SHALL take a day (1 to 7) and a seed (an unsigned 32-bit integer) and SHALL give plain integer data: the day, the seed, the segment ids in order, the length in rows, and the placed objects, each with its kind, category, column, row from the course start and size, sorted by row and then column. Each moving object SHALL also have a direction, left or right, drawn from the course's generator; a rival rider written on a trail edge column SHALL always get the direction that starts it on the trail. Each swinging and cart-mounted target SHALL also have a phase, an integer within its motion's cycle, drawn from the same generator after every direction has been drawn, so a course with no special targets draws exactly the same numbers as one built before special targets existed. The same day and seed SHALL always give an identical course, in browsers and in Node. Building SHALL draw random numbers only from a generator seeded from the seed and the day, and SHALL NOT use or change any run state. An invalid day or seed SHALL be rejected with an error naming it.
@@ -113,7 +117,7 @@ Every course SHALL start and end with a calm segment. Between them, segments SHA
 - **THEN** its length is at least the day's length and less than the day's length plus the two longest segments in its pool
 
 ### Requirement: Passable courses
-Every segment and every built course SHALL leave the rider a way through: a route up the trail, one column wide, that never enters a blocking obstacle or a tile a blocking moving obstacle blocks, moves at most one column sideways at a time and only where both columns are free of obstacles for the configured lane-change rows, and meets jumpable obstacles (including the tiles a jumpable moving obstacle blocks) at least the configured jump gap apart. A segment SHALL pass with every moving obstacle's blocked tiles taken for both directions at once; a built course SHALL pass with the directions it was given. The first and last seam rows of every segment SHALL have no obstacles on the trail, so any two segments can be joined. Targets on the same side SHALL be at least the configured target gap apart, counted from their written rows. The tiles a cart-mounted target can roll over and a rider-carried target can ride through, in their column, SHALL lie inside their segment and hold no other object. All of these distances SHALL come from the rules configuration.
+Every segment and every built course and range SHALL leave the rider a way through: a route up the trail, one column wide, that never enters a blocking obstacle or a tile a blocking moving obstacle blocks, moves at most one column sideways at a time and only where both columns are free of obstacles for the configured lane-change rows, and meets jumpable obstacles (including the tiles a jumpable moving obstacle blocks) at least the configured jump gap apart. A segment SHALL pass with every moving obstacle's blocked tiles taken for both directions at once; a built course SHALL pass with the directions it was given. The first and last seam rows of every segment SHALL have no obstacles on the trail, so any two segments can be joined. Targets on the same side SHALL be at least the configured target gap apart, counted from their written rows. The tiles a cart-mounted target can roll over and a rider-carried target can ride through, in their column, SHALL lie inside their segment and hold no other object. All of these distances SHALL come from the rules configuration.
 
 #### Scenario: Wall of barrels
 - **WHEN** a segment has a row with blocking obstacles across all 3 trail columns
@@ -143,6 +147,10 @@ Every segment and every built course SHALL leave the rider a way through: a rout
 - **WHEN** every day's course is built for 200 seeds
 - **THEN** every course passes the same checks as a single segment
 
+#### Scenario: All built ranges pass
+- **WHEN** every day's Bonus Range is built for 200 seeds
+- **THEN** every range passes the same checks as a single segment
+
 #### Scenario: Cart rolls into a spectator
 - **WHEN** a segment puts a spectator in a cart target's column within its travel
 - **THEN** checking it fails naming the segment, the cart and the spectator
@@ -163,11 +171,15 @@ A built course SHALL be printable as ASCII in the segment format, top to bottom,
 - **THEN** the terminal shows Day 3's course for seed 12345 as ASCII, with the segment ids beside their rows
 
 ### Requirement: Recorded course fingerprints
-The tests SHALL record a fingerprint of each day's course for one fixed seed. Any change to segments, the legend, the day table or the building rules that changes a course SHALL fail that test until the recorded values are updated on purpose.
+The tests SHALL record a fingerprint of each day's course and each day's Bonus Range for one fixed seed. Any change to segments, the legend, the day table, the range table or the building rules that changes a course or a range SHALL fail that test until the recorded values are updated on purpose.
 
 #### Scenario: Segment edited
 - **WHEN** a segment in Day 1's pool is changed
 - **THEN** the course fingerprint test fails until its recorded value is updated
+
+#### Scenario: Range segment edited
+- **WHEN** a segment in the range pool is changed
+- **THEN** the range fingerprint test fails until its recorded values are updated, and no day course fingerprint changes
 
 ### Requirement: Difficulty ramp
 Over the courses built for 200 seeds, each day SHALL on average be longer than the day before and have at least as many obstacles per 100 rows, at least as many moving targets per course and at least as many penalty objects per course, and its rival speed SHALL be at least the day before's.
