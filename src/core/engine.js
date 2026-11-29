@@ -2,6 +2,7 @@ import { RULES, RULES_VERSION, SUB } from '../config/rules.js';
 import { BY_KIND } from '../courses/legend.js';
 import { advanceArrows, cancelDraw, createBow, updateBow } from './bow.js';
 import { courseFor, finishLine } from './course.js';
+import { applyCrowd, createCrowd, crowdLevel, penaltyAt, penaltyRules, spendVolley } from './crowd.js';
 import { hashJson } from './hash.js';
 import { INPUT, pressed, steerDirection } from './input.js';
 import { laneCenters, tileKey, touching, touchingPickups } from './obstacles.js';
@@ -36,6 +37,7 @@ export { RULES_VERSION } from '../config/rules.js';
  * @property {number} score points scored so far
  * @property {number[]} targetsHit keys of the targets hit at least once, ascending
  * @property {number[]} targetsMissed keys of the targets passed without a hit, ascending
+ * @property {import('./crowd.js').Crowd} crowd the crowd meter, Royal Volley and peak multiplier
  * @property {import('./rider.js').Rider} rider
  * @property {import('./world.js').World} world
  */
@@ -56,15 +58,24 @@ export { RULES_VERSION } from '../config/rules.js';
  *   | {type: 'pickedUp', tick: number, kind: string, quiver: number}
  *   | TargetHit
  *   | {type: 'targetMissed', tick: number, kind: string, key: number}
+ *   | PenaltyHit
+ *   | import('./crowd.js').CrowdEvent
  *   | import('./bow.js').BowEvent} Event
  */
 
 /**
  * An arrow landing on a target. `base` is ring points plus any dead-center bonus; `points` is that
- * times the pace multiplier. x, y is the landing spot and dx, dy its offset from the target's
- * center (sub-px), for the hit mark.
+ * times the pace multiplier (rounded down) times `crowd`, the crowd multiplier the arrow was fired
+ * with. x, y is the landing spot and dx, dy its offset from the target's center (sub-px), for the
+ * hit mark.
  * @typedef {{type: 'targetHit', tick: number, kind: string, key: number, ring: number,
- *   deadCenter: boolean, base: number, points: number, x: number, y: number, dx: number, dy: number}} TargetHit
+ *   deadCenter: boolean, crowd: number, base: number, points: number, x: number, y: number, dx: number, dy: number}} TargetHit
+ */
+
+/**
+ * An arrow landing on a penalty object (and on no target). `points` is what the score actually lost:
+ * the kind's cost, or less when the score was lower.
+ * @typedef {{type: 'penaltyHit', tick: number, kind: string, key: number, points: number, x: number, y: number}} PenaltyHit
  */
 
 /**
@@ -92,6 +103,7 @@ export function createState(seed, day = 1) {
     score: 0,
     targetsHit: [],
     targetsMissed: [],
+    crowd: createCrowd(),
     rider: createRider(),
     world: createWorld(),
   };
@@ -138,32 +150,52 @@ function insertSorted(list, key) {
 }
 
 /**
- * Score arrows that just landed, in landing order. Each hit's targetHit follows its arrowLanded.
+ * Score arrows that just landed, in landing order. Each hit's targetHit or penaltyHit follows its
+ * arrowLanded, and any crowd change it causes follows that.
  * @param {CourseLike} course
- * @param {{score: number, targetsHit: number[]}} scored
+ * @param {{score: number, targetsHit: number[], crowd: import('./crowd.js').Crowd}} scored
  * @param {import('./bow.js').Arrow[]} landed
  * @param {import('./bow.js').BowEvent[]} landings the arrowLanded events, one per landed arrow
  * @param {Event[]} events
  */
-function scoreLandings(course, { score, targetsHit }, landed, landings, events) {
+function scoreLandings(course, { score, targetsHit, crowd }, landed, landings, events) {
   for (let i = 0; i < landed.length; i += 1) {
     const arrow = landed[i];
     const landing = landings[i];
+    const { tick } = landing;
     events.push(landing);
     const hit = targetAt(course.objects, arrow.toX, arrow.toY);
-    if (!hit) continue;
+    if (!hit) {
+      const struck = penaltyAt(course.objects, arrow.toX, arrow.toY);
+      if (!struck) continue;
+      const rules = penaltyRules(struck.object.kind);
+      const points = Math.min(score, rules.points);
+      score -= points;
+      events.push({
+        type: 'penaltyHit',
+        tick,
+        kind: struck.object.kind,
+        key: struck.key,
+        points,
+        x: arrow.toX,
+        y: arrow.toY,
+      });
+      crowd = applyCrowd(crowd, -rules.drop, 'penalty', tick, events);
+      continue;
+    }
     const { target, ring, deadCenter, dx, dy } = hit;
     const key = tileKey(target);
-    const { base, points } = hitPoints(ring, deadCenter, arrow.pace);
+    const { base, points } = hitPoints(ring, deadCenter, arrow.pace, arrow.crowd);
     score += points;
     if (!targetsHit.includes(key)) targetsHit = insertSorted(targetsHit, key);
     events.push({
       type: 'targetHit',
-      tick: landing.tick,
+      tick,
       kind: target.kind,
       key,
       ring,
       deadCenter,
+      crowd: arrow.crowd,
       base,
       points,
       x: arrow.toX,
@@ -171,49 +203,53 @@ function scoreLandings(course, { score, targetsHit }, landed, landings, events) 
       dx,
       dy,
     });
+    if (ring >= RULES.crowd.innerRing) crowd = applyCrowd(crowd, 1, 'hit', tick, events);
   }
-  return { score, targetsHit };
+  return { score, targetsHit, crowd };
 }
 
 /**
- * Report the unhit targets whose miss line the rider passed this tick, once each.
+ * Report the unhit targets whose miss line the rider passed this tick, once each. Each miss drops
+ * the crowd.
  * @param {CourseLike} course
- * @param {{targetsHit: number[], targetsMissed: number[]}} held
+ * @param {{targetsHit: number[], targetsMissed: number[], crowd: import('./crowd.js').Crowd}} held
  * @param {number} from
  * @param {number} to
  * @param {number} tick
  * @param {Event[]} events
  */
-function collectMisses(course, { targetsHit, targetsMissed }, from, to, tick, events) {
+function collectMisses(course, { targetsHit, targetsMissed, crowd }, from, to, tick, events) {
   for (const target of targetsPassed(course.objects, from, to)) {
     const key = tileKey(target);
     if (targetsHit.includes(key) || targetsMissed.includes(key)) continue;
     targetsMissed = insertSorted(targetsMissed, key);
     events.push({ type: 'targetMissed', tick, kind: target.kind, key });
+    crowd = applyCrowd(crowd, -RULES.crowd.drops.miss, 'miss', tick, events);
   }
-  return targetsMissed;
+  return { targetsMissed, crowd };
 }
 
 /**
  * Once a finished course has nothing left in flight, every target not yet hit or missed counts as
- * missed, in course order. Returns the new missed list.
+ * missed, in course order, each dropping the crowd like any miss.
  * @param {CourseLike} course
- * @param {number[]} targetsHit
- * @param {number[]} targetsMissed
+ * @param {{targetsHit: number[], targetsMissed: number[], crowd: import('./crowd.js').Crowd}} held
  * @param {number} tick
  * @param {Event[]} events
  */
-function missLeftovers(course, targetsHit, targetsMissed, tick, events) {
+function missLeftovers(course, { targetsHit, targetsMissed, crowd }, tick, events) {
   for (const target of unresolvedTargets(course.objects, targetsHit, targetsMissed)) {
     const key = tileKey(target);
     targetsMissed = insertSorted(targetsMissed, key);
     events.push({ type: 'targetMissed', tick, kind: target.kind, key });
+    crowd = applyCrowd(crowd, -RULES.crowd.drops.miss, 'miss', tick, events);
   }
-  return targetsMissed;
+  return { targetsMissed, crowd };
 }
 
 /**
- * Run one tick. Order: arrows land and score → (finished, nothing in flight: leftover targets missed) →
+ * Run one tick. Crowd changes happen where their causes do (hits, penalty hits, misses, crashes, a
+ * Royal Volley fired). Order: arrows land and score → (finished, nothing in flight: leftover targets missed) →
  * reload → (crash, over or finished: timers only) → press edges → pace → speed easing → steering → jump →
  * scroll → mud → missed targets → finish line → collisions → pickups → bow.
  * @param {State} state
@@ -230,8 +266,9 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
   const flight = advanceArrows(state.arrows, tick);
   const scored = scoreLandings(course, state, flight.landed, flight.events, events);
   let { targetsMissed } = state;
+  let { crowd } = scored;
   if (state.finished && flight.arrows.length === 0) {
-    targetsMissed = missLeftovers(course, scored.targetsHit, targetsMissed, tick, events);
+    ({ targetsMissed, crowd } = missLeftovers(course, { ...scored, targetsMissed }, tick, events));
   }
   const reload = Math.max(0, state.bow.reload - 1);
   const reloadEnded = state.bow.reload === 1;
@@ -243,6 +280,7 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
     score: scored.score,
     targetsHit: scored.targetsHit,
     targetsMissed,
+    crowd,
     bow: reload === state.bow.reload ? state.bow : { ...state.bow, reload },
   };
 
@@ -281,7 +319,7 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
     if (rider.speed > RULES.mud.speed) rider = { ...rider, speed: RULES.mud.speed };
     if (!onMud(course, state.rider, state.world.distance)) events.push({ type: 'enteredMud', tick });
   }
-  targetsMissed = collectMisses(course, next, state.world.distance, distance, tick, events);
+  ({ targetsMissed, crowd } = collectMisses(course, next, state.world.distance, distance, tick, events));
 
   // The finish line ends the run: a draw in progress is put away and nothing else happens this tick.
   if (distance >= finishLine(course)) {
@@ -291,9 +329,14 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
     // The rider comes to rest on the line: on the ground, not drifting sideways.
     rider = { ...rider, vx: 0, air: 0, height: 0, cooldown: 0 };
     if (next.arrows.length === 0) {
-      targetsMissed = missLeftovers(course, next.targetsHit, targetsMissed, tick, events);
+      ({ targetsMissed, crowd } = missLeftovers(
+        course,
+        { targetsHit: next.targetsHit, targetsMissed, crowd },
+        tick,
+        events,
+      ));
     }
-    return { state: { ...next, bow: cancelled.bow, finished: true, rider, world, targetsMissed }, events };
+    return { state: { ...next, bow: cancelled.bow, finished: true, rider, world, targetsMissed, crowd }, events };
   }
 
   // Collisions. Invulnerability lasts its ticks and then until the rider is clear.
@@ -313,21 +356,35 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
       const cancelled = cancelDraw(next.bow, tick);
       events.push(...cancelled.events);
       events.push({ type: 'crashed', tick, kind: hit.kind, horseshoes });
+      crowd = applyCrowd(crowd, -RULES.crowd.drops.crash, 'crash', tick, events);
       const over = horseshoes === 0;
       if (over) events.push({ type: 'outOfHorseshoes', tick });
-      return { state: { ...next, bow: cancelled.bow, horseshoes, over, rider, world, targetsMissed }, events };
+      return { state: { ...next, bow: cancelled.bow, horseshoes, over, rider, world, targetsMissed, crowd }, events };
     }
   }
 
   const pickups = collectPickups(course, next, rider.x, distance, tick, events);
   const shot = updateBow(
     { bow: next.bow, quiver: pickups.quiver, arrows: next.arrows, rng: next.rng },
-    { held, input, reloadEnded, x: rider.x, y: distance, speed: rider.speed, pace: rider.pace, tick },
+    {
+      held,
+      input,
+      reloadEnded,
+      x: rider.x,
+      y: distance,
+      speed: rider.speed,
+      pace: rider.pace,
+      crowd: crowdLevel(crowd.meter),
+      volley: crowd.volley,
+      tick,
+    },
   );
   events.push(...shot.events);
+  // Firing a Royal Volley spends it; the meter's drop follows the fired event.
+  if (shot.events.some((e) => e.type === 'fired' && e.volley)) crowd = spendVolley(crowd, tick, events);
   const { bow, quiver, arrows, rng } = shot;
   return {
-    state: { ...next, picked: pickups.picked, bow, quiver, arrows, rng, rider, world, targetsMissed },
+    state: { ...next, picked: pickups.picked, bow, quiver, arrows, rng, rider, world, targetsMissed, crowd },
     events,
   };
 }

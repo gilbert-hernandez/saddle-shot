@@ -25,7 +25,17 @@ function shootNextTarget(page) {
     const target = course.objects.find((o) => o.category === 'target' && o.row > row + 1 && o.row < row + 6);
     const x = target.col * tile + tile / 2 + 2 * 256;
     const y = target.row * tile + tile / 2;
-    const arrow = { side: 1, fromX: engine.rider.x, fromY: y, toX: x, toY: y, age: 0, flight: 10, pace: 'trot' };
+    const arrow = {
+      side: 1,
+      fromX: engine.rider.x,
+      fromY: y,
+      toX: x,
+      toY: y,
+      age: 0,
+      flight: 10,
+      pace: 'trot',
+      crowd: 1,
+    };
     scene.engine = { ...engine, arrows: [...engine.arrows, arrow] };
     return target.row * 11 + target.col;
   });

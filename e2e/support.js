@@ -107,3 +107,18 @@ export async function steerTo(page, x) {
   );
   await page.keyboard.up(key);
 }
+
+/**
+ * Set the Course scene's crowd state (SS-10), e.g. one short of a full meter.
+ * @param {import('@playwright/test').Page} page
+ * @param {{meter: number, volley?: boolean, peak?: number}} crowd
+ */
+export function setCrowd(page, { meter, volley = false, peak = 1 }) {
+  return page.evaluate(
+    (crowd) => {
+      const scene = window.__GAME__.scene.getScene('Course');
+      scene.engine = { ...scene.engine, crowd };
+    },
+    { meter, volley, peak },
+  );
+}

@@ -125,7 +125,7 @@ describe('bow in the engine', () => {
     ]);
     expect(ofType(events, 'drawStarted')).toEqual([{ type: 'drawStarted', tick: 0, side: 'right' }]);
     expect(ofType(events, 'fired')).toEqual([
-      { type: 'fired', tick: 30, side: 'right', range: drawRange(30), quiver: 11 },
+      { type: 'fired', tick: 30, side: 'right', range: drawRange(30), quiver: 11, volley: false },
     ]);
     expect(state.quiver).toBe(11);
     expect(state.arrows).toHaveLength(1);
@@ -162,7 +162,7 @@ describe('bow in the engine', () => {
     ]);
     expect(ofType(events, 'drawStarted')).toHaveLength(1);
     expect(ofType(events, 'fired')).toEqual([
-      { type: 'fired', tick: 30, side: 'left', range: drawRange(30), quiver: 11 },
+      { type: 'fired', tick: 30, side: 'left', range: drawRange(30), quiver: 11, volley: false },
     ]);
     expect(state.quiver).toBe(11);
   });

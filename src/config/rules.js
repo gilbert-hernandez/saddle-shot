@@ -5,7 +5,7 @@
 // second. Times are in ticks.
 
 /** Rises with any change that affects scores or bot behavior. Scores compare only within one. */
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;
 
 export const SUB = 256;
 
@@ -122,6 +122,26 @@ export const RULES = {
       canter: { num: 3, den: 2 },
       gallop: { num: 2, den: 1 },
     },
+  },
+  // The Crowd (SS-10). Each target hit in ring innerRing or better adds one to the meter (0..full);
+  // the crowd multiplier is 1 + meter / levelEvery, rounded down, up to x5. A missed target, a crash
+  // and a penalty object hit drop it. Penalty objects (spectators, heralds, royal banners) are circles
+  // of radius px centered on their tile; an arrow landing in one (and on no target) costs `points`
+  // (never below a score of 0) and `drop` meter. A full meter calls a Royal Volley: the next release
+  // fires three arrows, spreadPx px apart along the course, then the meter falls to meterAfter.
+  // Starting values; tuned in SS-18.
+  crowd: {
+    innerRing: 8,
+    full: 12,
+    levelEvery: 3,
+    maxLevel: 5,
+    drops: { miss: 3, crash: 6 },
+    penalties: {
+      spectator: { radius: 10, points: 20, drop: 3 },
+      herald: { radius: 10, points: 30, drop: 6 },
+      banner: { radius: 10, points: 50, drop: 12 },
+    },
+    volley: { spreadPx: 16, meterAfter: 6 },
   },
   // The most ticks one rendered frame may run; time past that is dropped.
   maxTicksPerFrame: 5,

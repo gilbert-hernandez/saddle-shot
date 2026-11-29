@@ -198,7 +198,7 @@ The bow is engine rules too (`src/core/bow.js`); every number is in `src/config/
 - **Aim prediction:** `aimFor` gives where a release would land before wobble, and the wobble in px; `aimOf(state)` does it for the draw in progress (null when idle or crashing). `buildArrow` starts from the same spot, so a clean release lands exactly there. The course view's aim marker draws it. Reading it never changes the run.
 - **Reload:** `bow.reloadTicks` after each shot. Holding a draw bit through the reload starts the next draw as soon as it ends; after a crash or an empty quiver, press again.
 - **Quiver:** 12 arrows, never more. With none left, a press reports `dryDraw`. Riding over an arrow bundle adds `pickups.arrowBundle.arrows`, capped at 12. Each bundle is collected once per run (by its tile, in the state's `picked`), even if a crash puts the rider back before it; with a full quiver it's left for later.
-- **Landing:** only the landing spot counts; arrows pass over everything in flight. `arrowLanded` gives the spot in course coordinates and `offField`. A landing on a target scores (see Targets); penalty objects are checked in SS-10.
+- **Landing:** only the landing spot counts; arrows pass over everything in flight. `arrowLanded` gives the spot in course coordinates and `offField`. A landing on a target scores (see Targets); one on a penalty object costs (see Crowd).
 - **Crashes:** a crash cancels a draw (the arrow is kept). Arrows in flight still land during a crash and after the run is over.
 - **Target spacing** (`course.targetGapRows`, 3) was checked against draw time: at Gallop a shot to the inner verge column plus the reload fits between two targets 3 rows apart; outer targets need a slower pace or a choice.
 
@@ -211,10 +211,21 @@ Scoring is engine rules too (`src/core/targets.js`); every number is in `src/con
 - **Geometry:** a target butt is a circle centered on its tile, `targets.kinds.<kind>.radius` px (16 large, 12 small), split into 10 rings of equal width: 10 at the center down to 1 at the edge.
 - **Rings:** an arrow scores the ring its landing spot is in. Distances are compared squared, in integers, so ring lines are exact: a landing exactly on a line scores the higher ring (as in archery), and one exactly on the edge scores 1. Outside every target scores nothing.
 - **Dead center:** a landing within `deadCenter` px of the center adds `scoring.deadCenterBonus`.
-- **Pace:** points are multiplied by the multiplier for the pace the arrow was **fired** at (`scoring.pace`, Trot ×1, Canter ×3/2, Gallop ×2, rounded down). Each arrow remembers its pace, so spurring after release changes nothing.
-- **Several hits:** a target takes any number of arrows and each scores. `targetHit` carries the ring, `deadCenter`, `base` (ring plus bonus) and `points` (after the pace), the landing spot and its offset from the center (`dx`, `dy`) for the hit mark. If an arrow is on two targets the nearer center wins.
+- **Pace:** points are multiplied by the multiplier for the pace the arrow was **fired** at (`scoring.pace`, Trot ×1, Canter ×3/2, Gallop ×2, rounded down), then by the crowd multiplier it was fired with (see Crowd). Each arrow remembers both, so spurring or the crowd changing after release changes nothing.
+- **Several hits:** a target takes any number of arrows and each scores. `targetHit` carries the ring, `deadCenter`, `base` (ring plus bonus), `crowd` (the crowd multiplier) and `points` (after pace and crowd), the landing spot and its offset from the center (`dx`, `dy`) for the hit mark. If an arrow is on two targets the nearer center wins.
 - **Misses:** a target with no hits is reported once by `targetMissed` when the rider is `targets.missRows` rows past its center. That distance is chosen so a missed target can never be hit afterwards: not by an arrow still in flight, and not after a crash puts the rider back (`tests/core/targets.test.js` recomputes both bounds from the rules, so retuning ranges, speeds, wobble, radii or the respawn distance can't break it silently).
 - **Timing:** arrows that land during a crash, after the run is over or after the finish still score. Misses are only checked while the rider moves, plus once at the end of a finished course for the targets left over.
+
+## Crowd
+
+The Crowd is engine rules too (`src/core/crowd.js`); every number is in `src/config/rules.js` under `crowd`. The run state's `crowd` holds `meter`, `volley` and `peak`.
+
+- **Meter:** each target hit in ring `crowd.innerRing` (8) or better adds 1, up to `crowd.full` (12). Outer-ring hits leave it alone.
+- **Multiplier:** ×(1 + meter / `levelEvery`), rounded down, up to ×5: ×1 at 0–2, ×2 at 3–5, ×3 at 6–8, ×4 at 9–11, ×5 at 12. It is taken when the arrow is **released** (stored on the arrow, like the pace), so hits landing meanwhile don't change an arrow's points. `peak` keeps the highest multiplier reached, for the tally (SS-14).
+- **Drops:** a missed target (`drops.miss`, 3, also for targets left over at the finish), a crash (`drops.crash`, 6) and a penalty object hit each lower the meter, never below 0.
+- **Penalty objects:** spectators, heralds and royal banners on the verges are circles of `penalties.<kind>.radius` px around their tile center. An arrow landing in one, and on no target, costs `points` (the score never goes below 0; `penaltyHit.points` is what it actually took) and `drop` meter: 20/3 for a spectator, 30/6 for a herald, 50/12 (the whole meter) for a royal banner. A target under the same spot wins.
+- **Royal Volley:** the meter reaching full calls one (`volleyReady`). The next release that fires sends three arrows, `volley.spreadPx` px behind, on and ahead of the aimed spot, for one arrow from the quiver (`fired.volley`), all at the crowd multiplier of the moment (×5). Firing it drops the meter to `volley.meterAfter` (6, ×3). A ready volley stays ready through misses, crashes and cancelled draws until fired; reaching full again while one is ready doesn't call another.
+- **Events:** `crowdChanged` (from, to, multiplier, reason: hit, miss, crash, penalty or volley) follows the event that caused it in the same tick; `volleyReady` follows the `crowdChanged` that filled the meter.
 
 ## Adding art
 

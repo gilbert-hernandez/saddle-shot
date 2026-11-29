@@ -14,5 +14,7 @@ export const FLOW = {
   endDelayMs: 1000,
   // End screen headings by result.
   endHeadings: { finished: 'COURSE COMPLETE', out: 'GAME OVER', won: 'TOURNAMENT WON' },
+  // The HUD's ROYAL VOLLEY notice blinks: shown this long, hidden this long.
+  volleyBlinkMs: 250,
   hint: 'A/D steer · W/S pace · J/K hold to draw · Space jump · Esc pause',
 };

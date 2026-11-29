@@ -53,4 +53,5 @@ export const SCRIPT_SEED = 12345;
 // The final-state fingerprint of SCRIPT_SEED + inputScript(), recorded on purpose. When a rules
 // change moves it, bump RULES_VERSION if scores or bot behavior changed, then update this value.
 // SS-9: the run gained `finished` (rules version 2).
-export const SCRIPT_FINGERPRINT = 673791600;
+// SS-10: the run gained `crowd`, and arrows carry the crowd multiplier (rules version 3).
+export const SCRIPT_FINGERPRINT = 564575197;

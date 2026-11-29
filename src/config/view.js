@@ -18,7 +18,16 @@ export const VIEW = {
     stuck: 48, // most stuck-arrow marks kept; the oldest is reused
     hits: 64, // most hit marks kept on targets
   },
-  popup: { ms: 600, rise: 16 },
+  popup: {
+    ms: 600,
+    rise: 16,
+    color: '#ffffff',
+    deadCenterColor: '#fde047',
+    penaltyColor: '#f87171', // a penalty object hit's -N (SS-10)
+    volleyColor: '#fbbf24', // ROYAL VOLLEY!
+  },
+  // The Royal Volley flourish over the rider (SS-10).
+  volley: { frameRate: 12 },
   // Height of an arrow's drawn arc at mid-flight, px.
   arcPx: 12,
   // Missed targets are drawn at this alpha.
@@ -31,5 +40,5 @@ export const VIEW = {
   // Objects this far outside the camera's view are hidden, px.
   cullMargin: 32,
   // Draw order, back to front. The dev labels sit above all of these.
-  depth: { ground: 0, objects: 1, marks: 2, rider: 3, arrows: 4, aim: 5, popups: 6, label: 100 },
+  depth: { ground: 0, objects: 1, marks: 2, rider: 3, arrows: 4, aim: 5, flourish: 6, popups: 7, label: 100 },
 };

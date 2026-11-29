@@ -33,9 +33,10 @@ export const LAYOUT = {
       horseshoes: { x: 152, y: 160, spacing: 24 },
       quiver: { x: 808, y: 60, size: 20 },
       pace: { x: 808, y: 110, size: 20 },
-      // The crowd meter's place, unused until SS-10.
-      crowd: { x: 808, y: 110, size: 16 },
-      crowdMeter: { x: 808, y: 160 },
+      // The crowd (SS-10): multiplier text, meter bar (frame center) and the Royal Volley notice.
+      crowd: { x: 808, y: 160, size: 18 },
+      crowdMeter: { x: 808, y: 190 },
+      volley: { x: 808, y: 220, size: 16 },
     },
     pause: { heading: { x: 480, y: 160, size: 40 }, resume: { x: 480, y: 260 }, quit: { x: 480, y: 330 } },
     bonusRange: { heading: { x: 480, y: 200, size: 40 }, note: { x: 480, y: 260, size: 16 }, next: { x: 480, y: 360 } },

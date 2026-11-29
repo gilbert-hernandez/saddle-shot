@@ -11,7 +11,11 @@ import {
 } from '../../src/core/targets.js';
 import { INPUT, createState, step } from '../../src/core/engine.js';
 import { tileKey } from '../../src/core/obstacles.js';
+import { crowdLevel } from '../../src/core/crowd.js';
 import { fixtureCourse, run } from './helpers.js';
+
+/** @param {{crowd: {meter: number}}} state */
+const crowdLevelOf = (state) => crowdLevel(state.crowd.meter);
 
 // Target rules in isolation: geometry, rings, points, which target an arrow hits, and misses.
 
@@ -190,10 +194,10 @@ const target = (kind, col, row) => ({ kind, category: 'target', col, row, rows: 
  * @param {Placed} t
  * @param {number} dx
  * @param {number} dy
- * @param {{pace?: import('../../src/core/rider.js').Pace, flight?: number, state?: State}} [options]
+ * @param {{pace?: import('../../src/core/rider.js').Pace, crowd?: number, flight?: number, state?: State}} [options]
  * @returns {State}
  */
-const arrowOn = (t, dx, dy, { pace = 'trot', flight = 1, state = createState(1) } = {}) => {
+const arrowOn = (t, dx, dy, { pace = 'trot', crowd = 1, flight = 1, state = createState(1) } = {}) => {
   const c = targetCenter(t);
   const arrow = {
     side: /** @type {1} */ (1),
@@ -204,6 +208,7 @@ const arrowOn = (t, dx, dy, { pace = 'trot', flight = 1, state = createState(1) 
     age: 0,
     flight,
     pace,
+    crowd,
   };
   return { ...state, arrows: [...state.arrows, arrow] };
 };
@@ -224,7 +229,8 @@ describe('scoring in the engine', () => {
 
   it('scores a landing on a target, reporting the hit right after the landing', () => {
     const { state, events } = step(arrowOn(butt, 3 * PX, -2 * PX), 0, course);
-    expect(events.map((e) => e.type)).toEqual(['arrowLanded', 'targetHit']);
+    // Ring 8 is an inner ring, so the crowd change follows the hit (SS-10).
+    expect(events.map((e) => e.type)).toEqual(['arrowLanded', 'targetHit', 'crowdChanged']);
     const c = targetCenter(butt);
     expect(events[1]).toEqual({
       type: 'targetHit',
@@ -233,6 +239,7 @@ describe('scoring in the engine', () => {
       key: tileKey(butt),
       ring: 8,
       deadCenter: false,
+      crowd: 1,
       base: 8,
       points: 8,
       x: c.x + 3 * PX,
@@ -269,6 +276,22 @@ describe('scoring in the engine', () => {
     const { state: end, events } = run(state, 0, 3, course);
     expect(end.rider.pace).toBe('gallop');
     expect(ofType(events, 'targetHit')).toEqual([expect.objectContaining({ ring: 7, points: 7 })]);
+  });
+
+  it('multiplies by the crowd at release, after the pace rounding (SS-10)', () => {
+    expect(hitPoints(5, false, 'canter', 3)).toEqual({ base: 5, points: 21 });
+    expect(step(arrowOn(butt, 9 * PX, 0, { pace: 'canter', crowd: 3 }), 0, course).state.score).toBe(21);
+    // Fired at x2; another arrow's inner hit raises the crowd to x3 before it lands in ring 9 at Trot.
+    let state = { ...createState(1), crowd: { meter: 5, volley: false, peak: 2 } };
+    state = arrowOn(butt, 0, 3 * PX, { crowd: 2, flight: 1, state });
+    state = arrowOn(butt, 0, 2 * PX, { crowd: 2, flight: 3, state });
+    const { state: end, events } = run(state, 0, 4, course);
+    expect(ofType(events, 'targetHit').map((h) => [h.ring, h.crowd, h.points])).toEqual([
+      [9, 2, 18],
+      [9, 2, 18],
+    ]);
+    expect(end.crowd.meter).toBe(7);
+    expect(crowdLevelOf(end)).toBe(3);
   });
 
   it('adds the dead-center bonus', () => {

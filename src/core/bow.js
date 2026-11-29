@@ -1,4 +1,5 @@
 import { RULES, SUB } from '../config/rules.js';
+import { volleyArrows } from './crowd.js';
 import { INPUT, pressed } from './input.js';
 import { nextInt } from './rng.js';
 
@@ -25,11 +26,12 @@ import { nextInt } from './rng.js';
  * @property {number} age ticks flown
  * @property {number} flight ticks from release to landing
  * @property {import('./rider.js').Pace} pace the rider's pace at release, for scoring
+ * @property {number} crowd the crowd multiplier at release, for scoring (SS-10)
  */
 
 /**
  * @typedef {{type: 'drawStarted', tick: number, side: SideName}
- *   | {type: 'fired', tick: number, side: SideName, range: number, quiver: number}
+ *   | {type: 'fired', tick: number, side: SideName, range: number, quiver: number, volley: boolean}
  *   | {type: 'drawCancelled', tick: number, side: SideName}
  *   | {type: 'dryDraw', tick: number, side: SideName}
  *   | {type: 'arrowLanded', tick: number, side: SideName, x: number, y: number, offField: boolean}} BowEvent
@@ -106,14 +108,15 @@ export function aimOf({ bow, rider, world }) {
 /**
  * The arrow fired by a release. Wobble shifts the landing spot sideways, then forward, by amounts
  * drawn from the run RNG; with no wobble nothing is drawn.
- * @param {{side: Side, x: number, y: number, speed: number, pace: import('./rider.js').Pace, draw: number, rng: number}} shot
- *   x and y: the rider's position; speed and pace: its forward speed and pace at release
+ * @param {{side: Side, x: number, y: number, speed: number, pace: import('./rider.js').Pace, crowd?: number, draw: number, rng: number}} shot
+ *   x and y: the rider's position; speed and pace: its forward speed and pace at release; crowd: the
+ *   crowd multiplier at release (1 when left out)
  * @returns {{arrow: Arrow, rng: number, range: number}}
  */
-export function buildArrow({ side, x, y, speed, pace, draw, rng }) {
+export function buildArrow({ side, x, y, speed, pace, crowd = 1, draw, rng }) {
   const aim = aimFor({ side, x, y, speed, draw });
   if (aim.wobble === 0) {
-    const arrow = { side, fromX: x, fromY: y, toX: aim.x, toY: aim.y, age: 0, flight: aim.flight, pace };
+    const arrow = { side, fromX: x, fromY: y, toX: aim.x, toY: aim.y, age: 0, flight: aim.flight, pace, crowd };
     return { arrow, rng, range: aim.range };
   }
   const amp = aim.wobble * SUB;
@@ -122,7 +125,7 @@ export function buildArrow({ side, x, y, speed, pace, draw, rng }) {
   const toX = aim.x + a.value - amp;
   const flight = Math.max(1, ceilDiv(Math.abs(toX - x), RULES.bow.arrowSpeed));
   const toY = y + speed * flight + b.value - amp;
-  return { arrow: { side, fromX: x, fromY: y, toX, toY, age: 0, flight, pace }, rng: b.rng, range: aim.range };
+  return { arrow: { side, fromX: x, fromY: y, toX, toY, age: 0, flight, pace, crowd }, rng: b.rng, range: aim.range };
 }
 
 /**
@@ -199,12 +202,14 @@ function bitFor(side) {
 /**
  * One tick of the bow, after the rider has moved. A draw starts when exactly one draw bit is held
  * while the bow is idle and the quiver isn't empty, and that bit was just pressed or the reload
- * ended this tick. Letting go of the drawing side's bit fires (or cancels a draw too short).
+ * ended this tick. Letting go of the drawing side's bit fires (or cancels a draw too short). With
+ * `volley` set, a release that fires sends the three arrows of a Royal Volley for one from the
+ * quiver; `fired.volley` says so, and the caller spends the volley.
  * @param {{bow: Bow, quiver: number, arrows: Arrow[], rng: number}} bowState
- * @param {{held: number, input: number, reloadEnded: boolean, x: number, y: number, speed: number, pace: import('./rider.js').Pace, tick: number}} ctx
+ * @param {{held: number, input: number, reloadEnded: boolean, x: number, y: number, speed: number, pace: import('./rider.js').Pace, crowd?: number, volley?: boolean, tick: number}} ctx
  * @returns {{bow: Bow, quiver: number, arrows: Arrow[], rng: number, events: BowEvent[]}}
  */
-export function updateBow(bowState, { held, input, reloadEnded, x, y, speed, pace, tick }) {
+export function updateBow(bowState, { held, input, reloadEnded, x, y, speed, pace, crowd = 1, volley = false, tick }) {
   const { bow } = bowState;
   /** @type {BowEvent[]} */
   const events = [];
@@ -219,13 +224,14 @@ export function updateBow(bowState, { held, input, reloadEnded, x, y, speed, pac
       events.push({ type: 'drawCancelled', tick, side: sideName(side) });
       return { ...bowState, bow: { ...bow, side: 0, draw: 0 }, events };
     }
-    const shot = buildArrow({ side, x, y, speed, pace, draw: bow.draw, rng: bowState.rng });
+    const shot = buildArrow({ side, x, y, speed, pace, crowd, draw: bow.draw, rng: bowState.rng });
     const quiver = bowState.quiver - 1;
-    events.push({ type: 'fired', tick, side: sideName(side), range: shot.range, quiver });
+    events.push({ type: 'fired', tick, side: sideName(side), range: shot.range, quiver, volley });
+    const fired = volley ? volleyArrows(shot.arrow) : [shot.arrow];
     return {
       bow: { side: 0, draw: 0, reload: RULES.bow.reloadTicks },
       quiver,
-      arrows: [...bowState.arrows, shot.arrow],
+      arrows: [...bowState.arrows, ...fired],
       rng: shot.rng,
       events,
     };

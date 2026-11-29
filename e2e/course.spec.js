@@ -32,7 +32,7 @@ test('Day 1 draws the built course, and its obstacles scroll into view', async (
   expect(problems).toEqual([]);
 });
 
-test('the HUD shows the pace and no crowd value', async ({ page }) => {
+test('the HUD shows the pace and the crowd at x1 with no volley', async ({ page }) => {
   const problems = await openGame(page);
   await startCourse(page);
   const pace = () => page.evaluate(() => window.__GAME__.scene.getScene('UI').paceText.text);
@@ -49,6 +49,7 @@ test('the HUD shows the pace and no crowd value', async ({ page }) => {
       .children.list.filter((c) => c.type === 'Text')
       .map((c) => c.text),
   );
-  expect(texts.some((t) => /CROWD/.test(t))).toBe(false);
+  expect(texts).toContain('CROWD ×1');
+  expect(texts.some((t) => /ROYAL VOLLEY/.test(t))).toBe(false);
   expect(problems).toEqual([]);
 });

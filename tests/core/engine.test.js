@@ -27,7 +27,7 @@ describe('engine state', () => {
     const state = createState(1);
     expect(state.tick).toBe(0);
     expect(state.rulesVersion).toBe(RULES_VERSION);
-    expect(RULES_VERSION).toBe(2);
+    expect(RULES_VERSION).toBe(3);
     expect(state.rider.pace).toBe('trot');
     expect(state.world.distance).toBe(0);
   });

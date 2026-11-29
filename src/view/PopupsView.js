@@ -3,7 +3,9 @@ import { tileKey } from '../core/obstacles.js';
 import { targetCenter } from '../core/targets.js';
 import { toWorld } from './camera.js';
 
-// A hit's points (and DEAD CENTER) float up from its target and fade, in world space.
+// Popups float up and fade, in world space: a hit's points (and DEAD CENTER) above its target, a
+// penalty object hit's lost points (-N, in the warning color) above the object, and ROYAL VOLLEY!
+// above the rider when one is called (SS-10).
 export default class PopupsView {
   /**
    * @param {Phaser.Scene} scene
@@ -13,6 +15,9 @@ export default class PopupsView {
     this.scene = scene;
     this.x0 = x0;
     this.targets = course.objects.filter((o) => o.category === 'target');
+    this.penalties = course.objects.filter((o) => o.category === 'penalty');
+    /** The rider's last drawn spot, where ROYAL VOLLEY! appears. */
+    this.rider = { x: 0, y: 0 };
     /** @type {{text: Phaser.GameObjects.Text, x: number, y: number, born: number}[]} */
     this.popups = [];
     /** The last popup's label, for tests. */
@@ -24,17 +29,37 @@ export default class PopupsView {
    * @param {number} now
    */
   onEvent(event, now) {
-    if (event.type !== 'targetHit') return;
-    const target = this.targets.find((o) => tileKey(o) === event.key);
-    if (!target) return;
-    const center = targetCenter(target);
+    if (event.type === 'volleyReady') {
+      this.spawn(this.rider, 'ROYAL VOLLEY!', VIEW.popup.volleyColor, now);
+      return;
+    }
+    if (event.type !== 'targetHit' && event.type !== 'penaltyHit') return;
+    const objects = event.type === 'targetHit' ? this.targets : this.penalties;
+    const object = objects.find((o) => tileKey(o) === event.key);
+    if (!object) return;
+    const center = targetCenter(object);
     const at = toWorld(this.x0, center.x, center.y + (COURSE.tile / 2) * SUB);
-    this.last = event.deadCenter ? `+${event.points}\nDEAD CENTER` : `+${event.points}`;
+    if (event.type === 'penaltyHit') {
+      this.spawn(at, `-${event.points}`, VIEW.popup.penaltyColor, now);
+      return;
+    }
+    const label = event.deadCenter ? `+${event.points}\nDEAD CENTER` : `+${event.points}`;
+    this.spawn(at, label, event.deadCenter ? VIEW.popup.deadCenterColor : VIEW.popup.color, now);
+  }
+
+  /**
+   * @param {{x: number, y: number}} at
+   * @param {string} label
+   * @param {string} color
+   * @param {number} now
+   */
+  spawn(at, label, color, now) {
+    this.last = label;
     const text = this.scene.add
-      .text(at.x, at.y, this.last, {
+      .text(at.x, at.y, label, {
         fontFamily: 'monospace',
         fontSize: '12px',
-        color: event.deadCenter ? '#fde047' : '#ffffff',
+        color,
         stroke: '#000000',
         strokeThickness: 3,
         align: 'center',
@@ -45,10 +70,11 @@ export default class PopupsView {
   }
 
   /**
-   * @param {unknown} _state
+   * @param {import('../core/engine.js').State} state
    * @param {import('./types.js').Frame} frame
    */
-  update(_state, { now }) {
+  update(state, { now }) {
+    this.rider = toWorld(this.x0, state.rider.x, state.world.distance - (COURSE.tile / 2) * SUB);
     const { ms, rise } = VIEW.popup;
     this.popups = this.popups.filter((popup) => {
       const t = (now - popup.born) / ms;

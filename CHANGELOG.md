@@ -4,6 +4,27 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.1.1] - 2026-11-28
+
+The Crowd (SS-10), the game's signature mechanic: accuracy builds a score multiplier, mistakes and stray arrows near the crowd cost it, and a full meter earns a Royal Volley. First ticket of milestone M2 Tournament.
+
+### Added
+
+- **Crowd meter:** each target hit in ring 8 or better adds 1 to the meter (0–12). The meter sets a **crowd multiplier** from ×1 to ×5 (a step every 3). Outer-ring hits leave it alone. The run state gains `crowd: {meter, volley, peak}`; `peak` is the highest multiplier reached, for the tally later.
+- **Drops:** a missed target (3), a crash (6) and a penalty object hit each lower the meter, never below 0. Targets left over at the finish count as misses here too.
+- **Penalty objects:** an arrow landing on a spectator, herald or royal banner (and on no target) costs 20, 30 or 50 points (the score never goes below 0) and 3, 6 or 12 meter. A target under the same spot wins.
+- **Royal Volley:** a full meter calls one. The next release fires three arrows (on the aimed spot and 16 px behind and ahead of it) for one arrow from the quiver, all at ×5, and then the meter falls to 6 (×3). A called volley stays ready until fired.
+- **Events:** `crowdChanged` (from, to, multiplier, reason), `volleyReady` and `penaltyHit` (kind, tile, points lost, spot). `fired` reports `volley`, and `targetHit` reports the `crowd` multiplier it scored with.
+- **HUD:** `CROWD ×n`, a crowd meter bar (the `ui_crowd_frame` / `ui_crowd_fill` placeholders, filled to the meter) and a blinking `ROYAL VOLLEY` while one is ready.
+- **Popups:** a penalty hit floats `-N` in red above the object. A called volley plays the `fx_volley` flourish over the rider and floats `ROYAL VOLLEY!`.
+- **Tests:** crowd rules in isolation (`tests/core/crowd.test.js`) and in the engine (`tests/core/crowdEngine.test.js`: build-up, drops, penalties, score floor, event order, release-time multiplier, the volley's arrows and spread, replays); the Day 1 playthrough now also checks the meter stays in range and every score change is a hit or a penalty; browser tests (`e2e/crowd.spec.js`) for calling and firing a Royal Volley and for shooting a spectator.
+
+### Changed
+
+- **Points** are ring points plus any dead-center bonus, times the pace multiplier (rounded down), times the crowd multiplier the arrow was released with. Arrows now carry `crowd` as well as `pace`.
+- **`rulesVersion` is 3**, because scores changed. The recorded engine fingerprint changed; course fingerprints did not.
+- All crowd numbers live in `RULES.crowd` (starting values; tuned in SS-18).
+
 ## [0.1.0] - 2026-11-28
 
 First playable (SS-9): one course from the title screen to a score and back. Ends milestone M1 Core.

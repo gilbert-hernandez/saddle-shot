@@ -16,11 +16,13 @@ const STRIPS = [
     frameRate: Math.round((2 * 1000) / VIEW.rider.shootMs),
     repeat: 0,
   })),
+  { key: 'fx_volley', texture: 'fx_volley', frameRate: VIEW.volley.frameRate, repeat: 0 },
 ];
 
 // The archer on horseback, drawn from the engine's rider and bow. What shows, first match wins:
 // crash, draw (frame from draw strength), shoot (just after a release), jump, the pace's strip.
-// Once the run is finished the strip stops on its current frame.
+// Once the run is finished the strip stops on its current frame. A called Royal Volley plays its
+// flourish once over the rider (SS-10).
 export default class RiderView {
   /**
    * @param {Phaser.Scene} scene
@@ -33,6 +35,8 @@ export default class RiderView {
         scene.anims.create({ key, frames: scene.anims.generateFrameNumbers(texture), frameRate, repeat });
     }
     this.sprite = scene.add.sprite(0, 0, 'rider_archer_trot').setDepth(VIEW.depth.rider);
+    this.flourish = scene.add.sprite(0, 0, 'fx_volley').setDepth(VIEW.depth.flourish).setVisible(false);
+    this.flourish.on('animationcomplete', () => this.flourish.setVisible(false));
     /** What is showing: an animation key, or 'draw'. */
     this.mode = '';
     this.shootUntil = -Infinity;
@@ -49,6 +53,8 @@ export default class RiderView {
       this.shootSide = event.side;
     } else if (event.type === 'crashed') {
       this.shootUntil = -Infinity;
+    } else if (event.type === 'volleyReady') {
+      this.flourish.setVisible(true).play('fx_volley');
     }
   }
 
@@ -60,6 +66,7 @@ export default class RiderView {
     const lift = rider.height / SUB;
     this.sprite.setPosition(this.x0 + rider.x / SUB, -scrolled - lift);
     this.sprite.setScale(1 + lift * VIEW.rider.jumpScale);
+    this.flourish.setPosition(this.sprite.x, this.sprite.y);
 
     if (rider.crash > 0) this.show('rider_crash');
     else if (bow.side !== 0) {

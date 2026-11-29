@@ -60,17 +60,18 @@ export function ringFor(kind, dx, dy) {
 }
 
 /**
- * A hit's points: ring points plus any dead-center bonus, then times the pace multiplier, rounded
- * down.
+ * A hit's points: ring points plus any dead-center bonus, times the pace multiplier rounded down,
+ * then times the crowd multiplier (a whole number, so no more rounding).
  * @param {number} ring 1..10
  * @param {boolean} deadCenter
  * @param {Pace} pace the pace the arrow was fired at
+ * @param {number} [crowd] the crowd multiplier the arrow was fired with (SS-10)
  * @returns {{base: number, points: number}}
  */
-export function hitPoints(ring, deadCenter, pace) {
+export function hitPoints(ring, deadCenter, pace, crowd = 1) {
   const base = ring + (deadCenter ? RULES.scoring.deadCenterBonus : 0);
   const { num, den } = RULES.scoring.pace[pace];
-  return { base, points: Math.floor((base * num) / den) };
+  return { base, points: Math.floor((base * num) / den) * crowd };
 }
 
 /**

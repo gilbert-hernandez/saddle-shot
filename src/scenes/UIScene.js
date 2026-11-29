@@ -1,13 +1,14 @@
 import Phaser from 'phaser';
-import { FLOW } from '../config/index.js';
+import { FLOW, RULES } from '../config/index.js';
+import { crowdLevel } from '../core/crowd.js';
 import { currentLayout } from '../layout/layout.js';
 import { dayFrom } from '../util/runFlow.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { addText, isPlaceholder } from './text.js';
 
-// HUD overlay on top of Course: the side panels with the day, score, horseshoes, quiver and pace,
-// read from the Course scene's engine every frame (SS-9). The crowd joins in SS-10; the real HUD art
-// and layout come in SS-15.
+// HUD overlay on top of Course: the side panels with the day, score, horseshoes, quiver, pace and
+// the crowd (multiplier, meter bar, ROYAL VOLLEY while one is ready), read from the Course scene's
+// engine every frame (SS-9, SS-10). The real HUD art and layout come in SS-15.
 
 /** How long the quiver shows EMPTY after a dry draw, ms. */
 const EMPTY_FLASH_MS = 600;
@@ -33,6 +34,12 @@ export default class UIScene extends Phaser.Scene {
     this.horseshoes = [0, 1, 2].map((i) => this.add.image(x + (i - 1) * spacing, y, 'ui_icon_horseshoe'));
     this.quiverText = addText(this, ui.quiver, 'QUIVER 12');
     this.paceText = addText(this, ui.pace, 'TROT');
+    this.crowdText = addText(this, ui.crowd, 'CROWD ×1');
+    const meter = this.add.image(ui.crowdMeter.x, ui.crowdMeter.y, 'ui_crowd_frame');
+    // The fill is cropped from the left to the meter's share of its width.
+    this.crowdFill = this.add.image(ui.crowdMeter.x - meter.width / 2 + 2, ui.crowdMeter.y, 'ui_crowd_fill');
+    this.crowdFill.setOrigin(0, 0.5).setCrop(0, 0, 0, this.crowdFill.height);
+    this.volleyText = addText(this, ui.volley, '', { color: FLOW.accentColor });
     addSceneLabel(this)?.setY(20);
   }
 
@@ -47,5 +54,11 @@ export default class UIScene extends Phaser.Scene {
     const empty = this.time.now - (course.dryDrawAt ?? -Infinity) < EMPTY_FLASH_MS;
     this.quiverText.setText(empty ? 'EMPTY' : `QUIVER ${engine.quiver}`);
     this.paceText.setText(engine.rider.pace.toUpperCase());
+    const { meter, volley } = engine.crowd;
+    this.crowdText.setText(`CROWD ×${crowdLevel(meter)}`);
+    const fill = this.crowdFill;
+    fill.setCrop(0, 0, Math.round((fill.width * meter) / RULES.crowd.full), fill.height);
+    this.volleyText.setText(volley ? 'ROYAL VOLLEY' : '');
+    this.volleyText.setVisible(Math.floor(this.time.now / FLOW.volleyBlinkMs) % 2 === 0);
   }
 }
