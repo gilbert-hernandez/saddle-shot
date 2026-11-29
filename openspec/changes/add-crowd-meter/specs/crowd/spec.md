@@ -27,11 +27,11 @@ The meter SHALL set a crowd multiplier from ×1 to ×5 in configured steps: by d
 - **THEN** the run's peak multiplier is still ×4
 
 ### Requirement: Crowd drops
-A target reported missed, a crash and a penalty object hit SHALL each lower the meter by an amount from the rules configuration. The meter SHALL NOT go below 0. A missed target reported at the end of a finished course SHALL drop the meter like any other miss.
+A crash and a penalty object hit SHALL each lower the meter by an amount from the rules configuration. The meter SHALL NOT go below 0. A missed target, including one reported at the end of a finished course, SHALL leave the meter unchanged.
 
 #### Scenario: Miss
 - **WHEN** the meter is 7 and a target is reported missed
-- **THEN** the meter drops by the configured miss amount
+- **THEN** the meter stays at 7 and no `crowdChanged` is reported
 
 #### Scenario: Crash
 - **WHEN** the meter is 7 and the rider crashes

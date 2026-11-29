@@ -112,14 +112,13 @@ describe('crowd in the engine', () => {
     expect(end.crowd.meter).toBe(4);
   });
 
-  it('drops on a missed target', () => {
+  it('leaves the meter on a missed target', () => {
     const missCourse = fixtureCourse(['.T.........']);
     const { state, events } = rideUntil(withMeter(createState(1), 7), missCourse, (_s, ev) =>
       ev.some((e) => e.type === 'targetMissed'),
     );
-    const at = types(events).indexOf('targetMissed');
-    expect(events[at + 1]).toMatchObject({ type: 'crowdChanged', from: 7, to: 7 - drops.miss, reason: 'miss' });
-    expect(state.crowd.meter).toBe(7 - drops.miss);
+    expect(ofType(events, 'crowdChanged')).toEqual([]);
+    expect(state.crowd.meter).toBe(7);
   });
 
   it('drops on a crash, on the crash tick, never below 0', () => {
@@ -133,11 +132,11 @@ describe('crowd in the engine', () => {
     expect(rideUntil(withMeter(createState(1), 1), barrel, crashed).state.crowd.meter).toBe(0);
   });
 
-  it('drops for targets missed at the end of a finished course', () => {
+  it('leaves the meter for targets missed at the end of a finished course', () => {
     const short = { length: 12, objects: [placed('targetLarge', 'target', 1, 11)] };
     const { state, events } = rideUntil(withMeter(createState(1), 5), short, (s) => s.finished);
     expect(ofType(events, 'targetMissed')).toHaveLength(1);
-    expect(state.crowd.meter).toBe(5 - drops.miss);
+    expect(state.crowd.meter).toBe(5);
   });
 });
 

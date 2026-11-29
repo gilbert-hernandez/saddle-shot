@@ -209,47 +209,45 @@ function scoreLandings(course, { score, targetsHit, crowd }, landed, landings, e
 }
 
 /**
- * Report the unhit targets whose miss line the rider passed this tick, once each. Each miss drops
- * the crowd.
+ * Report the unhit targets whose miss line the rider passed this tick, once each.
  * @param {CourseLike} course
- * @param {{targetsHit: number[], targetsMissed: number[], crowd: import('./crowd.js').Crowd}} held
+ * @param {{targetsHit: number[], targetsMissed: number[]}} held
  * @param {number} from
  * @param {number} to
  * @param {number} tick
  * @param {Event[]} events
  */
-function collectMisses(course, { targetsHit, targetsMissed, crowd }, from, to, tick, events) {
+function collectMisses(course, { targetsHit, targetsMissed }, from, to, tick, events) {
   for (const target of targetsPassed(course.objects, from, to)) {
     const key = tileKey(target);
     if (targetsHit.includes(key) || targetsMissed.includes(key)) continue;
     targetsMissed = insertSorted(targetsMissed, key);
     events.push({ type: 'targetMissed', tick, kind: target.kind, key });
-    crowd = applyCrowd(crowd, -RULES.crowd.drops.miss, 'miss', tick, events);
   }
-  return { targetsMissed, crowd };
+  return targetsMissed;
 }
 
 /**
  * Once a finished course has nothing left in flight, every target not yet hit or missed counts as
- * missed, in course order, each dropping the crowd like any miss.
+ * missed, in course order. Returns the new missed list.
  * @param {CourseLike} course
- * @param {{targetsHit: number[], targetsMissed: number[], crowd: import('./crowd.js').Crowd}} held
+ * @param {number[]} targetsHit
+ * @param {number[]} targetsMissed
  * @param {number} tick
  * @param {Event[]} events
  */
-function missLeftovers(course, { targetsHit, targetsMissed, crowd }, tick, events) {
+function missLeftovers(course, targetsHit, targetsMissed, tick, events) {
   for (const target of unresolvedTargets(course.objects, targetsHit, targetsMissed)) {
     const key = tileKey(target);
     targetsMissed = insertSorted(targetsMissed, key);
     events.push({ type: 'targetMissed', tick, kind: target.kind, key });
-    crowd = applyCrowd(crowd, -RULES.crowd.drops.miss, 'miss', tick, events);
   }
-  return { targetsMissed, crowd };
+  return targetsMissed;
 }
 
 /**
- * Run one tick. Crowd changes happen where their causes do (hits, penalty hits, misses, crashes, a
- * Royal Volley fired). Order: arrows land and score → (finished, nothing in flight: leftover targets missed) →
+ * Run one tick. Crowd changes happen where their causes do (hits, penalty hits, crashes, a Royal
+ * Volley fired). Order: arrows land and score → (finished, nothing in flight: leftover targets missed) →
  * reload → (crash, over or finished: timers only) → press edges → pace → speed easing → steering → jump →
  * scroll → mud → missed targets → finish line → collisions → pickups → bow.
  * @param {State} state
@@ -268,7 +266,7 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
   let { targetsMissed } = state;
   let { crowd } = scored;
   if (state.finished && flight.arrows.length === 0) {
-    ({ targetsMissed, crowd } = missLeftovers(course, { ...scored, targetsMissed }, tick, events));
+    targetsMissed = missLeftovers(course, scored.targetsHit, targetsMissed, tick, events);
   }
   const reload = Math.max(0, state.bow.reload - 1);
   const reloadEnded = state.bow.reload === 1;
@@ -319,7 +317,7 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
     if (rider.speed > RULES.mud.speed) rider = { ...rider, speed: RULES.mud.speed };
     if (!onMud(course, state.rider, state.world.distance)) events.push({ type: 'enteredMud', tick });
   }
-  ({ targetsMissed, crowd } = collectMisses(course, next, state.world.distance, distance, tick, events));
+  targetsMissed = collectMisses(course, next, state.world.distance, distance, tick, events);
 
   // The finish line ends the run: a draw in progress is put away and nothing else happens this tick.
   if (distance >= finishLine(course)) {
@@ -329,12 +327,7 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
     // The rider comes to rest on the line: on the ground, not drifting sideways.
     rider = { ...rider, vx: 0, air: 0, height: 0, cooldown: 0 };
     if (next.arrows.length === 0) {
-      ({ targetsMissed, crowd } = missLeftovers(
-        course,
-        { targetsHit: next.targetsHit, targetsMissed, crowd },
-        tick,
-        events,
-      ));
+      targetsMissed = missLeftovers(course, next.targetsHit, targetsMissed, tick, events);
     }
     return { state: { ...next, bow: cancelled.bow, finished: true, rider, world, targetsMissed, crowd }, events };
   }

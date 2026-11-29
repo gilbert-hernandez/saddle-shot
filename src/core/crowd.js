@@ -4,7 +4,7 @@ import { targetCenter } from './targets.js';
 
 // The Crowd (SS-10): the meter that inner-ring hits build and mistakes drop, the crowd multiplier it
 // sets, penalty objects and the Royal Volley. Pure functions of plain integer data; the engine calls
-// them where hits, misses and crashes already happen.
+// them where hits and crashes already happen. Missed targets leave the meter alone.
 
 /** @typedef {import('./courseCheck.js').Placed} Placed */
 
@@ -15,7 +15,7 @@ import { targetCenter } from './targets.js';
  * @property {number} peak the highest multiplier reached this run
  */
 
-/** @typedef {'hit' | 'miss' | 'crash' | 'penalty' | 'volley'} CrowdReason */
+/** @typedef {'hit' | 'crash' | 'penalty' | 'volley'} CrowdReason */
 
 /**
  * @typedef {{type: 'crowdChanged', tick: number, from: number, to: number, multiplier: number, reason: CrowdReason}

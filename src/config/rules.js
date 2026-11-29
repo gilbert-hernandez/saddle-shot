@@ -124,7 +124,7 @@ export const RULES = {
     },
   },
   // The Crowd (SS-10). Each target hit in ring innerRing or better adds one to the meter (0..full);
-  // the crowd multiplier is 1 + meter / levelEvery, rounded down, up to x5. A missed target, a crash
+  // the crowd multiplier is 1 + meter / levelEvery, rounded down, up to x5. A crash
   // and a penalty object hit drop it. Penalty objects (spectators, heralds, royal banners) are circles
   // of radius px centered on their tile; an arrow landing in one (and on no target) costs `points`
   // (never below a score of 0) and `drop` meter. A full meter calls a Royal Volley: the next release
@@ -135,7 +135,7 @@ export const RULES = {
     full: 12,
     levelEvery: 3,
     maxLevel: 5,
-    drops: { miss: 3, crash: 6 },
+    drops: { crash: 6 },
     penalties: {
       spectator: { radius: 10, points: 20, drop: 3 },
       herald: { radius: 10, points: 30, drop: 6 },

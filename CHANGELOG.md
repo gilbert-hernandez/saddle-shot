@@ -11,7 +11,7 @@ The Crowd (SS-10), the game's signature mechanic: accuracy builds a score multip
 ### Added
 
 - **Crowd meter:** each target hit in ring 5 or better adds 1 to the meter (0–12). The meter sets a **crowd multiplier** from ×1 to ×5 (a step every 3). Outer-ring hits leave it alone. The run state gains `crowd: {meter, volley, peak}`; `peak` is the highest multiplier reached, for the tally later.
-- **Drops:** a missed target (3), a crash (6) and a penalty object hit each lower the meter, never below 0. Targets left over at the finish count as misses here too.
+- **Drops:** a crash (6) and a penalty object hit each lower the meter, never below 0. Missed targets leave it alone.
 - **Penalty objects:** an arrow landing on a spectator, herald or royal banner (and on no target) costs 20, 30 or 50 points (the score never goes below 0) and 3, 6 or 12 meter. A target under the same spot wins.
 - **Royal Volley:** a full meter calls one. The next release fires three arrows (on the aimed spot and 16 px behind and ahead of it) for one arrow from the quiver, all at ×5, and then the meter falls to 6 (×3). A called volley stays ready until fired.
 - **Events:** `crowdChanged` (from, to, multiplier, reason), `volleyReady` and `penaltyHit` (kind, tile, points lost, spot). `fired` reports `volley`, and `targetHit` reports the `crowd` multiplier it scored with.

@@ -48,7 +48,7 @@ describe('crowd meter', () => {
     const events = [];
     expect(applyCrowd(crowdAt(1), -6, 'crash', 0, events).meter).toBe(0);
     const empty = crowdAt(0);
-    expect(applyCrowd(empty, -3, 'miss', 0, events)).toBe(empty);
+    expect(applyCrowd(empty, -3, 'crash', 0, events)).toBe(empty);
     const top = crowdAt(full, true);
     expect(applyCrowd(top, 1, 'hit', 0, events)).toBe(top);
     expect(events.map((e) => e.type)).toEqual(['crowdChanged']);
@@ -68,7 +68,7 @@ describe('crowd meter', () => {
     expect(events.map((e) => e.type)).toEqual(['crowdChanged', 'volleyReady']);
 
     events.length = 0;
-    crowd = applyCrowd(crowd, -3, 'miss', 2, events);
+    crowd = applyCrowd(crowd, -3, 'penalty', 2, events);
     crowd = applyCrowd(crowd, 3, 'hit', 3, events);
     expect(crowd.volley).toBe(true);
     expect(events.filter((e) => e.type === 'volleyReady')).toEqual([]);
