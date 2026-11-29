@@ -1,0 +1,168 @@
+import Phaser from 'phaser';
+import { DEBUG, FLOW, SUB, VIEW } from '../config/index.js';
+import { step } from '../core/engine.js';
+import { bindKeyboard } from '../input/bindKeyboard.js';
+import KeyboardInput from '../input/keyboard.js';
+import { currentLayout } from '../layout/layout.js';
+import { createFixedStep } from '../util/fixedStep.js';
+import { courseOutcome, tournamentFrom } from '../util/runFlow.js';
+import AimView from '../view/AimView.js';
+import ArrowsView from '../view/ArrowsView.js';
+import { anchorFor, cameraScrollY, easeToward } from '../view/camera.js';
+import GroundView from '../view/GroundView.js';
+import ObjectsView from '../view/ObjectsView.js';
+import PopupsView from '../view/PopupsView.js';
+import PaceLabelView from '../view/PaceLabelView.js';
+import RiderView from '../view/RiderView.js';
+import { runSeed } from './runSeed.js';
+
+// What a course and a Bonus Range (SS-13) share: keys become one input mask per tick (src/input/),
+// the engine runs at a fixed 60 Hz, and the view pieces in src/view/ draw its state and events in
+// world space under a camera that keeps the rider in the lower third (SS-8). The view never writes to
+// the engine state. The UI overlay and Pause are told which ride they belong to. Once the ride has
+// settled (crossed its finish, or ended and the crash has played out) and the last arrows have
+// landed, a short delay later the subclass's `settled` decides where the run goes.
+
+/** @typedef {import('../core/engine.js').State} State */
+/** @typedef {import('../core/course.js').Course} Course */
+/** @typedef {import('../core/tournament.js').Tournament} Tournament */
+
+export default class RideScene extends Phaser.Scene {
+  /** @param {Parameters<typeof tournamentFrom>[0]} [data] */
+  init(data) {
+    this.tournament = tournamentFrom(data, runSeed());
+    this.day = this.tournament.day;
+    this.seed = this.tournament.seed;
+    this.pauseOpen = false;
+    const { engine, course } = this.startRide(this.tournament);
+    /** @type {State} */
+    this.engine = engine;
+    /** @type {Course} */
+    this.course = course;
+    /** @type {'finished' | 'out' | null} */
+    this.outcome = null;
+    this.fixedStep = createFixedStep();
+    /** Scene time of the last dry draw, for the HUD's EMPTY flash. */
+    this.dryDrawAt = -Infinity;
+    /** False while something (a range's intro card) holds the ride before it starts. */
+    this.running = true;
+  }
+
+  /**
+   * The engine state and course this ride starts with.
+   * @param {Tournament} tournament
+   * @returns {{engine: State, course: Course}}
+   */
+  startRide(tournament) {
+    throw new Error(`${this.scene.key} must implement startRide (day ${tournament.day})`);
+  }
+
+  /**
+   * Called once the ride has settled and the end delay has passed: end it in the tournament and move on.
+   * @param {State} state
+   */
+  // eslint-disable-next-line no-unused-vars
+  settled(state) {
+    throw new Error(`${this.scene.key} must implement settled`);
+  }
+
+  create() {
+    this.layout = currentLayout();
+    const ctx = { x0: this.layout.course.playfield.x, course: this.course };
+    // Back to front; each piece sets its own depth too.
+    this.view = {
+      ground: new GroundView(this, ctx),
+      objects: new ObjectsView(this, ctx),
+      arrows: new ArrowsView(this, ctx),
+      rider: new RiderView(this, ctx),
+      aim: new AimView(this, ctx),
+      popups: new PopupsView(this, ctx),
+      label: new PaceLabelView(this, ctx),
+    };
+    /** @type {{update: (state: any, frame: any) => void, onEvent?: (event: any, now: number) => void}[]} */
+    this.pieces = Object.values(this.view);
+
+    this.cameras.main.setRoundPixels(true);
+    this.anchorY = anchorFor(this.engine.rider.pace, this.layout);
+
+    this.keyboard = new KeyboardInput();
+    bindKeyboard(this, this.keyboard);
+    this.input.keyboard.on('keydown-ESC', () => this.openPause());
+    this.draw(0);
+    if (this.running) this.launchHud();
+  }
+
+  /** Put the HUD up over this ride. */
+  launchHud() {
+    this.scene.launch('UI', { tournament: this.tournament, ride: this.scene.key });
+  }
+
+  /** Dev keys: `endCourse` and `gameOver` from DEBUG.keys, when debug mode is on. */
+  bindDevKeys() {
+    if (!DEBUG.enabled) return;
+    this.input.keyboard.on(`keydown-${DEBUG.keys.endCourse}`, () => this.devEnd());
+    this.input.keyboard.on(`keydown-${DEBUG.keys.gameOver}`, () => this.devGameOver());
+  }
+
+  /** Dev key T: end the ride now as finished. */
+  devEnd() {}
+
+  /** Dev key G: end the run now as lost. */
+  devGameOver() {}
+
+  update(_time, delta) {
+    if (!this.running) return;
+    const now = this.time.now;
+    for (let ticks = this.fixedStep.advance(delta); ticks > 0; ticks -= 1) {
+      const out = step(this.engine, this.keyboard.mask(), this.course);
+      this.engine = out.state;
+      for (const event of out.events) {
+        if (event.type === 'dryDraw') this.dryDrawAt = now;
+        for (const piece of this.pieces) piece.onEvent?.(event, now);
+      }
+    }
+    this.draw(delta);
+    if (this.outcome === null) {
+      this.outcome = courseOutcome(this.engine);
+      // A scene timer, so pausing during the wait pauses it too.
+      if (this.outcome !== null) this.time.delayedCall(FLOW.endDelayMs, () => this.settled(this.engine));
+    }
+  }
+
+  /**
+   * Move the camera, then let every view piece draw the engine state.
+   * @param {number} delta ms since the last frame
+   */
+  draw(delta) {
+    const { rider, world } = this.engine;
+    const scrolled = world.distance / SUB;
+    this.anchorY = easeToward(this.anchorY, anchorFor(rider.pace, this.layout), delta, VIEW.camera.easeMs);
+    const top = cameraScrollY(scrolled, this.anchorY);
+    this.cameras.main.scrollY = top;
+    const frame = { now: this.time.now, scrolled, view: { top, bottom: top + this.scale.height } };
+    for (const piece of this.pieces) piece.update(this.engine, frame);
+  }
+
+  openPause() {
+    if (this.pauseOpen || !this.running) return;
+    this.pauseOpen = true;
+    this.keyboard.releaseAll();
+    this.scene.pause();
+    this.scene.pause('UI');
+    this.scene.launch('Pause', { ride: this.scene.key });
+  }
+
+  /** Called by Pause once it is closing. */
+  closePause() {
+    this.pauseOpen = false;
+    this.fixedStep.reset();
+    this.scene.resume('UI');
+    this.scene.resume();
+  }
+
+  /** Stops this ride and its HUD, then starts `next`. */
+  leave(next, data) {
+    this.scene.stop('UI');
+    this.scene.start(next, data);
+  }
+}

@@ -21,8 +21,20 @@ describe('simulation', () => {
     expect(endedOn).toHaveLength(7);
     expect(endedOn.reduce((a, b) => a + b, 0) + (wonPct * 3) / 100).toBe(3);
     expect(text).toContain(`rules version ${RULES_VERSION}, seeds 4-6 (3)`);
-    expect(text.split('\n').filter((line) => /^ {2}[1-7] /.test(line))).toHaveLength(7);
+    // 7 day lines and 7 range lines.
+    expect(text.split('\n').filter((line) => /^ {2}[1-7] /.test(line))).toHaveLength(14);
     expect(text).toMatch(/Run score p10 \d+, median \d+, p90 \d+/);
+  });
+
+  it("reports each day's Bonus Range (SS-13)", () => {
+    expect(report.ranges.map((r) => r.day)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    for (const r of report.ranges) {
+      expect(r.finishPct + r.crashPct).toBeLessThanOrEqual(100);
+      expect(r.accuracyPct).toBeGreaterThan(0);
+      expect(r.points.p10).toBeLessThanOrEqual(r.points.median);
+      expect(r.points.median).toBeLessThanOrEqual(r.points.p90);
+    }
+    expect(text).toContain('Each Bonus Range from a fresh start, at Canter');
   });
 
   it('gives the same report for the same seeds', { timeout: 30_000 }, () => {
@@ -39,6 +51,9 @@ describe('simulation', () => {
   it('fails a ride that never ends, naming the day and seed', () => {
     const endless = { objects: [], length: 100_000 };
     expect(() => rideState(createState(77, 2), endless)).toThrow(`Day 2, seed 77`);
+    // A range whose clock never stops it: its finish line is out of reach and its state never times out.
+    const stuck = { ...createState(77, 3, { range: true }), tick: -1_000_000 };
+    expect(() => rideState(stuck, endless)).toThrow(`Day 3 range, seed 77`);
     expect(TICK_CAP).toBe(36_000);
   });
 });

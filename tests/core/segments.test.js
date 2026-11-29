@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { COURSE } from '../../src/config/course.js';
 import { parseSegment, validateGrid } from '../../src/core/courseCheck.js';
 import { buildCourse } from '../../src/core/course.js';
-import { BY_KIND, DAYS, SEGMENTS } from '../../src/courses/index.js';
+import { BY_KIND, DAYS, RANGE, RANGE_SEGMENT_ROWS, SEGMENTS } from '../../src/courses/index.js';
 
 const byId = new Map(SEGMENTS.map((s) => [s.id, s]));
 const isCalm = (id) => byId.get(id)?.tier === 0;
+const isRange = (id) => id.startsWith('range-');
 
 describe('segments', () => {
   it('have unique ids', () => {
@@ -63,6 +64,15 @@ describe('day table', () => {
     expect(Number.isInteger(day.maxBusyRun) && day.maxBusyRun > 0).toBe(true);
   });
 
+  it.each(DAYS.map((day, i) => [i + 1, day]))('Day %i names no range segment (SS-13)', (n, day) => {
+    expect(
+      day.pool
+        .map(([id]) => id)
+        .filter(isRange)
+        .map((id) => `Day ${n}: ${id}`),
+    ).toEqual([]);
+  });
+
   it.each(DAYS.map((day, i) => [i + 1, day]))('Day %i uses only its allowed kinds', (n, day) => {
     const wrong = day.pool.flatMap(([id]) =>
       parseSegment(byId.get(id))
@@ -70,6 +80,54 @@ describe('day table', () => {
         .map((o) => `Day ${n}: ${id} uses ${o.kind}`),
     );
     expect(wrong).toEqual([]);
+  });
+});
+
+describe('range table (SS-13)', () => {
+  const ids = RANGE.pool.map(([id]) => id);
+  const rangeSegments = SEGMENTS.filter((s) => isRange(s.id));
+
+  it('names only real range segments, with a calm and two busy', () => {
+    expect(ids.filter((id) => !byId.has(id))).toEqual([]);
+    expect(ids.filter((id) => !isRange(id))).toEqual([]);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.filter(isCalm).length).toBeGreaterThanOrEqual(1);
+    expect(ids.filter((id) => !isCalm(id)).length).toBeGreaterThanOrEqual(2);
+    for (const [id, weight] of RANGE.pool) expect(Number.isInteger(weight) && weight > 0, id).toBe(true);
+    expect(Number.isInteger(RANGE.length) && RANGE.length > 0).toBe(true);
+    expect(Number.isInteger(RANGE.maxBusyRun) && RANGE.maxBusyRun > 0).toBe(true);
+  });
+
+  it('uses every range segment', () => {
+    expect(rangeSegments.map((s) => s.id).filter((id) => !ids.includes(id))).toEqual([]);
+  });
+
+  it('keeps range segments to the range kinds: no moving or penalty objects', () => {
+    const wrong = rangeSegments.flatMap((segment) =>
+      parseSegment(segment)
+        .objects.filter((o) => !RANGE.kinds.includes(o.kind))
+        .map((o) => `${segment.id} uses ${o.kind}`),
+    );
+    expect(wrong).toEqual([]);
+    for (const kind of RANGE.kinds) {
+      expect(BY_KIND[kind].moves, kind).toBeNull();
+      expect(BY_KIND[kind].category, kind).not.toBe('penalty');
+    }
+  });
+
+  it('keeps range segments short enough for the clock', () => {
+    for (const { id, tier, rows } of rangeSegments) {
+      expect(rows.length, id).toBeLessThanOrEqual(tier === 0 ? RANGE_SEGMENT_ROWS.calm : RANGE_SEGMENT_ROWS.busy);
+    }
+  });
+
+  it('keeps targets out of the first and last row, so they stay apart across seams', () => {
+    for (const segment of rangeSegments) {
+      const { height, objects } = parseSegment(segment);
+      for (const o of objects.filter((t) => t.category === 'target')) {
+        expect(o.row > 0 && o.row < height - 1, `${segment.id} row ${height - o.row}`).toBe(true);
+      }
+    }
   });
 });
 

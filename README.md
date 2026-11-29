@@ -257,12 +257,13 @@ The Crowd is engine rules too (`src/core/crowd.js`); every number is in `src/con
 
 ## Simulation
 
-`npm run sim` (SS-12) rides, in Node, every day from a fresh start and whole tournaments with the bot in `src/sim/autopilot.js` (the same one the whole-course tests and `npm run record` use; the game never imports it). `--seeds n` (default 100) and `--start seed` (default 1) choose consecutive seeds, so the same arguments always print the same report:
+`npm run sim` (SS-12) rides, in Node, every day and every day's Bonus Range from a fresh start, and whole tournaments (ranges included), with the bot in `src/sim/autopilot.js` (the same one the whole-course tests and `npm run record` use; the game never imports it). `--seeds n` (default 100) and `--start seed` (default 1) choose consecutive seeds, so the same arguments always print the same report:
 
 - **Each day from a fresh start:** finish rate, average crashes, accuracy (targets hit out of targets on the course) and the score's 10th percentile, median and 90th percentile.
+- **Each Bonus Range from a fresh start** (SS-13; the bot rides ranges at Canter to beat the clock): how often it finished in time, how often it ended on a crash, accuracy, and the range points' spread (hits plus any finishing bonus).
 - **Whole tournaments:** how many runs were lost on each day, the win rate and the run score spread.
 
-It exits with an error naming the day and seed if a ride throws or runs past 36 000 ticks. The bot is deliberately simple (it rarely gets past Day 2), so read the numbers as a comparison between days and between rule changes, not as how a person plays. 100 seeds take about two minutes.
+It exits with an error naming the day (and `range` for a Bonus Range) and seed if a ride throws or runs past 36 000 ticks. The bot is deliberately simple (it rarely gets past Day 2), so read the numbers as a comparison between days and between rule changes, not as how a person plays. 100 seeds take about two minutes.
 
 ## Adding art
 

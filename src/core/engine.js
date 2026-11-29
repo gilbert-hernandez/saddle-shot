@@ -1,7 +1,7 @@
 import { RULES, RULES_VERSION, SUB } from '../config/rules.js';
 import { BY_KIND } from '../courses/legend.js';
 import { advanceArrows, cancelDraw, createBow, updateBow } from './bow.js';
-import { courseFor, finishLine } from './course.js';
+import { courseFor, finishLine, rangeFor } from './course.js';
 import { applyCrowd, createCrowd, crowdLevel, penaltyAt, penaltyRules, spendVolley } from './crowd.js';
 import { hashJson } from './hash.js';
 import { INPUT, pressed, steerDirection } from './input.js';
@@ -12,7 +12,8 @@ import { hitPoints, targetAt, targetSize, targetsPassed, unresolvedTargets } fro
 import { createWorld, scrollWorld } from './world.js';
 
 // The rules engine: createState(seed, day) starts a run, step(state, input) advances it one 60 Hz
-// tick. State is plain JSON data, all integers, so it can be copied, compared and replayed. step
+// tick. A run is a day's course, or with {range: true} that day's Bonus Range (SS-13): a range ends on
+// a crash (no horseshoe lost), its finish line or its clock. State is plain JSON data, all integers, so it can be copied, compared and replayed. step
 // never changes the state it is given. The course isn't in the state: it is rebuilt (and cached)
 // from the day and seed.
 
@@ -24,6 +25,9 @@ export { RULES_VERSION } from '../config/rules.js';
  * @property {number} rulesVersion the rules this run was created with
  * @property {number} seed the run seed
  * @property {number} day 1..7, the course being ridden
+ * @property {true} [range] set on a Bonus Range run (SS-13); course runs don't have the field, so their
+ *   fingerprints are what they were
+ * @property {true} [timeUp] set once a range's time has run out (SS-13)
  * @property {number} tick ticks run so far
  * @property {number} rng seeded RNG state
  * @property {number} held last tick's input mask, for press edges
@@ -55,6 +59,7 @@ export { RULES_VERSION } from '../config/rules.js';
  *   | {type: 'respawned', tick: number}
  *   | {type: 'outOfHorseshoes', tick: number}
  *   | {type: 'finished', tick: number}
+ *   | {type: 'timeUp', tick: number}
  *   | {type: 'pickedUp', tick: number, kind: string, quiver: number}
  *   | TargetHit
  *   | {type: 'targetMissed', tick: number, kind: string, key: number}
@@ -78,26 +83,33 @@ export { RULES_VERSION } from '../config/rules.js';
  * @typedef {{type: 'penaltyHit', tick: number, kind: string, key: number, points: number, x: number, y: number}} PenaltyHit
  */
 
+/** Mixed into a range run's RNG so it never draws what its day's course draws (SS-13). */
+const RANGE_SALT = 0x27d4eb2f;
+
 /**
  * Start a run of Day `day` on `seed`. A tournament (SS-12) passes the horseshoes it carries. The
  * run's random draws start from the seed mixed with the day: Day 1 starts from the seed itself, so
  * every day of one seed draws differently (the course builder mixes the day in its own way).
+ * `range: true` starts that day's Bonus Range instead (SS-13), with its own draws.
  * @param {number} seed unsigned 32-bit integer
  * @param {number} [day] 1..7
- * @param {{horseshoes?: number}} [options] horseshoes 1..RULES.horseshoes.max, the starting number by default
+ * @param {{horseshoes?: number, range?: boolean}} [options] horseshoes 1..RULES.horseshoes.max, the
+ *   starting number by default
  * @returns {State}
  */
-export function createState(seed, day = 1, { horseshoes = RULES.horseshoes.start } = {}) {
+export function createState(seed, day = 1, { horseshoes = RULES.horseshoes.start, range = false } = {}) {
   seedRng(seed);
-  courseFor(day, seed); // checks the day and warms the cache
+  (range ? rangeFor : courseFor)(day, seed); // checks the day and warms the cache
   if (!Number.isInteger(horseshoes) || horseshoes < 1 || horseshoes > RULES.horseshoes.max) {
     throw new Error(`Horseshoes must be an integer from 1 to ${RULES.horseshoes.max}, got ${String(horseshoes)}`);
   }
-  const rng = (seed ^ Math.imul(day - 1, 0x85ebca6b)) >>> 0;
+  const dayRng = (seed ^ Math.imul(day - 1, 0x85ebca6b)) >>> 0;
+  const rng = range ? (dayRng ^ RANGE_SALT) >>> 0 : dayRng;
   return {
     rulesVersion: RULES_VERSION,
     seed,
     day,
+    ...(range ? { range: /** @type {true} */ (true) } : {}),
     tick: 0,
     rng,
     held: 0,
@@ -256,15 +268,15 @@ function missLeftovers(course, targetsHit, targetsMissed, tick, events) {
 
 /**
  * Run one tick. Crowd changes happen where their causes do (hits, penalty hits, crashes, a Royal
- * Volley fired). Order: arrows land and score → (finished, nothing in flight: leftover targets missed) →
- * reload → (crash, over or finished: timers only) → press edges → pace → speed easing → steering → jump →
+ * Volley fired). Order: arrows land and score → (finished, or a range over, nothing in flight: leftover
+ * targets missed) → reload → (crash, over or finished: timers only) → (range out of time: timeUp) → press edges → pace → speed easing → steering → jump →
  * scroll → mud → missed targets → finish line → collisions → pickups → bow.
  * @param {State} state
  * @param {number} input this tick's mask (INPUT bits)
  * @param {CourseLike} [course] the course to ride; the run's own unless a test supplies one
  * @returns {{state: State, events: Event[]}}
  */
-export function step(state, input, course = courseFor(state.day, state.seed)) {
+export function step(state, input, course = rideFor(state)) {
   /** @type {Event[]} */
   const events = [];
   const { tick, held } = state;
@@ -274,7 +286,9 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
   const scored = scoreLandings(course, state, flight.landed, flight.events, events);
   let { targetsMissed } = state;
   let { crowd } = scored;
-  if (state.finished && flight.arrows.length === 0) {
+  // A range that ended early (crash or time up, SS-13) settles its targets like a finished course.
+  const ended = state.finished || (state.range === true && state.over);
+  if (ended && flight.arrows.length === 0) {
     targetsMissed = missLeftovers(course, scored.targetsHit, targetsMissed, tick, events);
   }
   const reload = Math.max(0, state.bow.reload - 1);
@@ -305,6 +319,22 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
     };
   }
   if (state.over || state.finished) return { state: next, events };
+
+  // A range's clock (SS-13): once it has run out the range is over, as at a finish line but not
+  // finished. A draw in progress is put away; arrows in flight still land and score.
+  if (state.range && tick >= RULES.range.timeTicks) {
+    const cancelled = cancelDraw(next.bow, tick);
+    events.push(...cancelled.events);
+    events.push({ type: 'timeUp', tick });
+    const rider = { ...state.rider, vx: 0, air: 0, height: 0, cooldown: 0 };
+    if (next.arrows.length === 0) {
+      targetsMissed = missLeftovers(course, next.targetsHit, targetsMissed, tick, events);
+    }
+    return {
+      state: { ...next, bow: cancelled.bow, over: true, timeUp: /** @type {true} */ (true), rider, targetsMissed },
+      events,
+    };
+  }
 
   const paceSteps = (pressed(held, input, INPUT.SPUR) ? 1 : 0) - (pressed(held, input, INPUT.REIN) ? 1 : 0);
   let rider = changePace(state.rider, paceSteps);
@@ -352,15 +382,16 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
   } else {
     const hit = solid.find((o) => BY_KIND[o.kind].blocks || rider.air === 0);
     if (hit) {
-      const horseshoes = state.horseshoes - 1;
+      // In a range (SS-13) a crash ends the run and costs no horseshoe.
+      const horseshoes = state.range ? state.horseshoes : state.horseshoes - 1;
       rider = { ...rider, vx: 0, air: 0, height: 0, cooldown: 0, crash: RULES.crash.ticks };
       // A crash ends a draw in progress; the arrow stays in the quiver.
       const cancelled = cancelDraw(next.bow, tick);
       events.push(...cancelled.events);
       events.push({ type: 'crashed', tick, kind: hit.kind, horseshoes });
       crowd = applyCrowd(crowd, -RULES.crowd.drops.crash, 'crash', tick, events);
-      const over = horseshoes === 0;
-      if (over) events.push({ type: 'outOfHorseshoes', tick });
+      const over = state.range === true || horseshoes === 0;
+      if (horseshoes === 0) events.push({ type: 'outOfHorseshoes', tick });
       return { state: { ...next, bow: cancelled.bow, horseshoes, over, rider, world, targetsMissed, crowd }, events };
     }
   }
@@ -389,6 +420,14 @@ export function step(state, input, course = courseFor(state.day, state.seed)) {
     state: { ...next, picked: pickups.picked, bow, quiver, arrows, rng, rider, world, targetsMissed, crowd },
     events,
   };
+}
+
+/**
+ * The course a run rides: its day's course, or for a range run its day's range.
+ * @param {Pick<State, 'day' | 'seed' | 'range'>} state
+ */
+export function rideFor(state) {
+  return state.range ? rangeFor(state.day, state.seed) : courseFor(state.day, state.seed);
 }
 
 /**

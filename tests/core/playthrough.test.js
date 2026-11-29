@@ -122,11 +122,27 @@ describe('whole tournaments (SS-12)', () => {
     }
   });
 
-  it('keeps the run score the sum of the day scores, and horseshoes within the cap', () => {
-    for (const { tournament, rides } of tournaments) {
-      expect(tournament.score).toBe(rides.reduce((sum, r) => sum + r.state.score, 0));
+  it('keeps the run score the sum of the day scores and range points, and horseshoes within the cap', () => {
+    for (const { tournament, rides, ranges } of tournaments) {
+      const dayScores = rides.reduce((sum, r) => sum + r.state.score, 0);
+      const rangePoints = tournament.days.reduce((sum, d) => sum + (d.range?.points ?? 0), 0);
+      expect(tournament.score).toBe(dayScores + rangePoints);
+      expect(ranges).toHaveLength(tournament.days.filter((d) => d.finished).length);
       for (const day of tournament.days) expect(day.horseshoes).toBeLessThanOrEqual(RULES.horseshoes.max);
     }
+  });
+
+  it('rides Bonus Ranges at Canter without ever losing a horseshoe (SS-13)', () => {
+    const all = tournaments.flatMap((t) => t.ranges);
+    expect(all.length).toBeGreaterThan(0);
+    for (const { state } of all) {
+      expect(state.range).toBe(true);
+      expect(state.finished || state.over).toBe(true);
+    }
+    for (const { tournament, ranges } of tournaments) {
+      ranges.forEach((r, i) => expect(r.state.horseshoes).toBe(tournament.days[i].horseshoes));
+    }
+    expect(all.some((r) => r.state.finished)).toBe(true);
   });
 
   it('starts each day with the horseshoes the day before left', () => {

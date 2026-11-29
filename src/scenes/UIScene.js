@@ -8,9 +8,9 @@ import { runSeed } from './runSeed.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { addText, isPlaceholder } from './text.js';
 
-// HUD overlay on top of Course: the side panels with the day, the run score, horseshoes (up to the
+// HUD overlay on top of a ride (Course, or BonusRange from SS-13): the side panels with the day, the run score, horseshoes (up to the
 // cap), quiver, pace and the crowd (multiplier, meter bar, ROYAL VOLLEY while one is ready), read from
-// the Course scene's engine and tournament every frame (SS-9, SS-10, SS-12). The real HUD art and
+// the ride scene's engine and tournament every frame (SS-9, SS-10, SS-12). The real HUD art and
 // layout come in SS-15.
 
 /** How long the quiver shows EMPTY after a dry draw, ms. */
@@ -20,9 +20,11 @@ export default class UIScene extends Phaser.Scene {
     super('UI');
   }
 
-  /** @param {Parameters<typeof tournamentFrom>[0]} [data] */
+  /** @param {Parameters<typeof tournamentFrom>[0] & {ride?: string}} [data] */
   init(data) {
     this.day = tournamentFrom(data, runSeed()).day;
+    /** The ride scene this HUD is over. */
+    this.ride = data?.ride ?? 'Course';
   }
 
   create() {
@@ -53,7 +55,7 @@ export default class UIScene extends Phaser.Scene {
   update() {
     const course =
       /** @type {{engine?: import('../core/engine.js').State, tournament?: import('../core/tournament.js').Tournament, dryDrawAt?: number}} */ (
-        this.scene.get('Course')
+        this.scene.get(this.ride)
       );
     const { engine, tournament } = course;
     if (!engine || !tournament) return;

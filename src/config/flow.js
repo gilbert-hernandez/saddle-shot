@@ -10,15 +10,18 @@ export const FLOW = {
   pauseInputDelayMs: 150,
   // The course intro moves on by itself after this long (or on Enter, Space or a click).
   introMs: 2000,
-  // After a course ends (and the last arrows land), the end screen opens after this long.
+  // After a course or range ends (and the last arrows land), the next screen opens after this long.
   endDelayMs: 1000,
   // End screen headings by result.
   endHeadings: { lost: 'GAME OVER', won: 'TOURNAMENT WON' },
-  // The Tally's lines (SS-12): the day's score, the clean-course horseshoe and the run score. The real
-  // breakdown comes in SS-14.
+  // The Tally's lines (SS-12): the day's score, the clean-course horseshoe, the Bonus Range's points
+  // and whether it was finished (SS-13), and the run score. The real breakdown comes in SS-14.
   tally: {
     dayScore: 'DAY SCORE',
     clean: 'CLEAN COURSE',
+    range: 'BONUS RANGE',
+    rangeFinish: 'RANGE FINISH',
+    rangeMissed: 'NO', // the range ended on a crash or the clock
     runScore: 'RUN SCORE',
     given: '+1 HORSESHOE', // clean, horseshoe added
     full: 'YES', // clean, but the run already held the most horseshoes

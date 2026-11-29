@@ -1,16 +1,20 @@
-import { courseFor } from '../core/course.js';
-import { step } from '../core/engine.js';
-import { createTournament, endDay, startDay } from '../core/tournament.js';
+import { RULES } from '../config/rules.js';
+import { rideFor, step } from '../core/engine.js';
+import { createTournament, endDay, endRange, startDay, startRange } from '../core/tournament.js';
 import { autopilot } from './autopilot.js';
 
 // The simulation (SS-12): the bot rides days and whole tournaments headlessly, so the difficulty of
 // each day can be compared with numbers. `npm run sim` (scripts/sim.js) prints the report.
+// SS-13: the bot rides each day's Bonus Range too, at Canter so it can beat the clock.
+
+/** The pace the bot rides Bonus Ranges at. @type {import('../core/rider.js').Pace} */
+export const RANGE_PACE = 'canter';
 
 /** Ten minutes of ticks: far more than any course needs. A ride that runs longer is a bug. */
 export const TICK_CAP = 36_000;
 
 /**
- * What one day ridden by the bot came to.
+ * What one day (or one Bonus Range) ridden by the bot came to.
  * @typedef {object} DayRide
  * @property {import('../core/engine.js').State} state the settled final state
  * @property {number} crashes
@@ -19,17 +23,19 @@ export const TICK_CAP = 36_000;
  */
 
 /**
- * The bot rides `state`'s day until it is settled: finished or out of horseshoes, with every arrow
- * landed. Throws, naming the day and seed, if that takes more than TICK_CAP ticks.
+ * The bot rides `state`'s day (or range) until it is settled: finished or over, with every arrow
+ * landed. Throws, naming the day, whether it was a range, and the seed, if that takes more than
+ * TICK_CAP ticks. A range is ridden at RANGE_PACE.
  * @param {import('../core/engine.js').State} start
  * @param {import('../core/engine.js').CourseLike} [course] the run's own unless a test supplies one
  * @returns {DayRide}
  */
-export function rideState(start, course = courseFor(start.day, start.seed)) {
+export function rideState(start, course = rideFor(start)) {
+  const options = start.range ? { pace: RANGE_PACE } : {};
   let state = start;
   let crashes = 0;
   for (let i = 0; i < TICK_CAP; i += 1) {
-    const out = step(state, autopilot(state, course), course);
+    const out = step(state, autopilot(state, course, options), course);
     state = out.state;
     for (const event of out.events) if (event.type === 'crashed') crashes += 1;
     if ((state.finished || (state.over && state.rider.crash === 0)) && state.arrows.length === 0) {
@@ -37,7 +43,8 @@ export function rideState(start, course = courseFor(start.day, start.seed)) {
       return { state, crashes, targets, hit: state.targetsHit.length };
     }
   }
-  throw new Error(`Day ${start.day}, seed ${start.seed}: the ride didn't end within ${TICK_CAP} ticks`);
+  const what = start.range ? `Day ${start.day} range` : `Day ${start.day}`;
+  throw new Error(`${what}, seed ${start.seed}: the ride didn't end within ${TICK_CAP} ticks`);
 }
 
 /**
@@ -50,19 +57,37 @@ export function rideDay(day, seed) {
 }
 
 /**
- * The bot rides a whole tournament on `seed`. Returns the final tournament and each day's ride.
+ * The bot rides Day `day`'s Bonus Range on `seed` from a fresh start (SS-13).
+ * @param {number} day
+ * @param {number} seed
+ */
+export function rideRange(day, seed) {
+  return rideState(startRange({ ...createTournament(seed), day, stage: 'range' }));
+}
+
+/**
+ * The bot rides a whole tournament on `seed`, each finished day's Bonus Range included. Returns the
+ * final tournament, each day's course ride and each range ride.
  * @param {number} seed
  */
 export function rideTournament(seed) {
   let tournament = createTournament(seed);
   /** @type {DayRide[]} */
   const rides = [];
+  /** @type {DayRide[]} */
+  const ranges = [];
   while (tournament.result === null) {
-    const ride = rideState(startDay(tournament));
-    rides.push(ride);
-    tournament = endDay(tournament, ride.state);
+    if (tournament.stage === 'course') {
+      const ride = rideState(startDay(tournament));
+      rides.push(ride);
+      tournament = endDay(tournament, ride.state);
+    } else {
+      const ride = rideState(startRange(tournament));
+      ranges.push(ride);
+      tournament = endRange(tournament, ride.state);
+    }
   }
-  return { tournament, rides };
+  return { tournament, rides, ranges };
 }
 
 /**
@@ -91,12 +116,26 @@ const spread = (values) => ({
  * @property {number} seeds how many seeds
  * @property {{day: number, finishPct: number, crashesTenths: number, accuracyPct: number,
  *   score: {p10: number, median: number, p90: number}}[]} days each day from a fresh start
+ * @property {{day: number, finishPct: number, crashPct: number, accuracyPct: number,
+ *   points: {p10: number, median: number, p90: number}}[]} ranges each day's Bonus Range from a fresh start:
+ *   finished in time, ended on a crash, accuracy, and points (score plus any finishing bonus)
  * @property {{endedOn: number[], wonPct: number, score: {p10: number, median: number, p90: number}}} tournaments
  *   endedOn[i]: runs lost on Day i + 1
  */
 
 /**
- * Ride every day from a fresh start and a whole tournament for seeds start..start + seeds - 1.
+ * Accuracy of rides as a whole percent: targets hit out of targets on their courses.
+ * @param {DayRide[]} rides
+ */
+function accuracyPct(rides) {
+  const hit = rides.reduce((n, r) => n + r.hit, 0);
+  const targets = rides.reduce((n, r) => n + r.targets, 0);
+  return targets === 0 ? 0 : Math.floor((hit * 100) / targets);
+}
+
+/**
+ * Ride every day and every day's Bonus Range from a fresh start, and a whole tournament, for seeds
+ * start..start + seeds - 1.
  * @param {{seeds?: number, start?: number}} [options]
  * @returns {Report}
  */
@@ -107,14 +146,25 @@ export function simulate({ seeds = 100, start = 1 } = {}) {
     const rides = list.map((seed) => rideDay(day, seed));
     const finished = rides.filter((r) => r.state.finished).length;
     const crashes = rides.reduce((n, r) => n + r.crashes, 0);
-    const hit = rides.reduce((n, r) => n + r.hit, 0);
-    const targets = rides.reduce((n, r) => n + r.targets, 0);
     return {
       day,
       finishPct: Math.floor((finished * 100) / seeds),
       crashesTenths: Math.floor((crashes * 10) / seeds),
-      accuracyPct: targets === 0 ? 0 : Math.floor((hit * 100) / targets),
+      accuracyPct: accuracyPct(rides),
       score: spread(rides.map((r) => r.state.score)),
+    };
+  });
+  const ranges = days.map(({ day }) => {
+    const rides = list.map((seed) => rideRange(day, seed));
+    const finished = rides.filter((r) => r.state.finished).length;
+    const crashed = rides.filter((r) => r.crashes > 0).length;
+    const points = (/** @type {DayRide} */ r) => r.state.score + (r.state.finished ? RULES.range.finishBonus : 0);
+    return {
+      day,
+      finishPct: Math.floor((finished * 100) / seeds),
+      crashPct: Math.floor((crashed * 100) / seeds),
+      accuracyPct: accuracyPct(rides),
+      points: spread(rides.map(points)),
     };
   });
   const runs = list.map((seed) => rideTournament(seed).tournament);
@@ -125,6 +175,7 @@ export function simulate({ seeds = 100, start = 1 } = {}) {
     start,
     seeds,
     days,
+    ranges,
     tournaments: { endedOn, wonPct: Math.floor((won * 100) / seeds), score: spread(runs.map((t) => t.score)) },
   };
 }
@@ -133,7 +184,7 @@ export function simulate({ seeds = 100, start = 1 } = {}) {
  * The report as fixed-width text.
  * @param {Report} report
  */
-export function formatReport({ rulesVersion, start, seeds, days, tournaments }) {
+export function formatReport({ rulesVersion, start, seeds, days, ranges, tournaments }) {
   /** @param {number | string} value @param {number} width */
   const col = (value, width) => String(value).padStart(width);
   const tenths = (n) => `${Math.floor(n / 10)}.${n % 10}`;
@@ -148,7 +199,15 @@ export function formatReport({ rulesVersion, start, seeds, days, tournaments }) 
         `${col(d.score.p10, 9)}  ${col(d.score.median, 6)}  ${col(d.score.p90, 5)}`,
     ),
     '',
-    'Whole tournaments',
+    'Each Bonus Range from a fresh start, at Canter',
+    'Day  Finish  Crashed  Accuracy  Points p10  median   p90',
+    ...ranges.map(
+      (r) =>
+        `${col(r.day, 3)}  ${col(`${r.finishPct}%`, 6)}  ${col(`${r.crashPct}%`, 7)}  ${col(`${r.accuracyPct}%`, 8)}  ` +
+        `${col(r.points.p10, 10)}  ${col(r.points.median, 6)}  ${col(r.points.p90, 5)}`,
+    ),
+    '',
+    'Whole tournaments (Bonus Ranges included)',
     `Lost on   ${tournaments.endedOn.map((_, i) => col(`Day ${i + 1}`, 6)).join('')}     Won`,
     `Runs      ${tournaments.endedOn.map((n) => col(n, 6)).join('')}  ${col(`${tournaments.wonPct}%`, 6)}`,
     `Run score p10 ${tournaments.score.p10}, median ${tournaments.score.median}, p90 ${tournaments.score.p90}`,

@@ -1,16 +1,19 @@
 import { RULES, SUB } from '../config/rules.js';
-import { BY_KIND, DAYS, EMPTY, SEGMENTS, SYMBOL_OF } from '../courses/index.js';
+import { BY_KIND, DAYS, EMPTY, RANGE, SEGMENTS, SYMBOL_OF } from '../courses/index.js';
 import { byRowThenCol, parseSegment, trailColumns } from './courseCheck.js';
 import { nextInt, nextUint32, seedRng } from './rng.js';
 import { phaseCycle } from './targets.js';
 
 // Building a day's course: hand-made segments stitched in an order picked by a seeded RNG. The
 // RNG is seeded from the run seed and the day, so a course never uses the run's own random numbers.
+// A day's Bonus Range (SS-13) is stitched the same way from the range table, with the day mixed in
+// differently, so building a range never changes a course.
 
 /**
  * @typedef {object} Course
  * @property {number} day 1..7
  * @property {number} seed the run seed it was built from
+ * @property {true} [range] set on a Bonus Range (SS-13)
  * @property {number} length rows
  * @property {{id: string, start: number}[]} segments in order, with the row each starts on
  * @property {import('./courseCheck.js').Placed[]} objects sorted by row, then column; moving obstacles have a
@@ -41,18 +44,20 @@ function pick(rng, entries, previous) {
 }
 
 /**
- * Build Day `day`'s course for a run seed. The same day and seed always give the same course.
- * @param {number} day 1..7
- * @param {number} seed unsigned 32-bit integer
- * @returns {Course}
+ * What a course or range is stitched from: a day table entry, or the range table.
+ * @typedef {{length: number, pool: [string, number][], maxBusyRun: number}} Plan
  */
-export function buildCourse(day, seed) {
-  if (!Number.isInteger(day) || day < 1 || day > DAYS.length) {
-    throw new Error(`Day must be an integer from 1 to ${DAYS.length}, got ${String(day)}`);
-  }
-  seedRng(seed);
-  const { length, pool, maxBusyRun, rival } = DAYS[day - 1];
-  let rng = nextUint32(seedRng((seed ^ Math.imul(day, 0x9e3779b1)) >>> 0)).value;
+
+/**
+ * Stitch segments from `plan`'s pool in an order drawn from `rng`: a calm segment first, then busy
+ * ones with a calm one after every maxBusyRun, until `plan.length` rows, then a closing calm one if the
+ * last was busy. Returns the RNG after the draws, the segments with their start rows and the objects
+ * placed on the whole course, sorted by row, then column.
+ * @param {Plan} plan
+ * @param {number} rng
+ */
+function stitch(plan, rng) {
+  const { length, pool, maxBusyRun } = plan;
   const calm = pool.filter(([id]) => PARSED.get(id)?.tier === 0);
   const busy = pool.filter(([id]) => PARSED.get(id)?.tier !== 0);
 
@@ -92,7 +97,17 @@ export function buildCourse(day, seed) {
     start += grid.height;
   }
   objects.sort(byRowThenCol);
+  return { rng, segments, objects, length: start };
+}
 
+/**
+ * Give moving objects their draws, in place: moving obstacles a direction (rivals also get `ride`,
+ * which draws nothing), then swinging and cart targets a phase. Returns the RNG after the draws.
+ * @param {Course['objects']} objects
+ * @param {number} rng
+ * @param {import('../courses/days.js').Ratio} ride the rival speed to stamp
+ */
+function drawMotion(objects, rng, ride) {
   // Moving obstacles get a direction, drawn after the order so the draws never change it. A rival on
   // an edge column must start on the trail, so its direction is forced and draws nothing. Rivals also
   // get their day's speed (SS-12), which draws nothing.
@@ -109,7 +124,7 @@ export function buildCourse(day, seed) {
       rng = draw.rng;
       dir = draw.value === 0 ? -1 : 1;
     }
-    objects[i] = moves === 'rival' ? { ...objects[i], dir, ride: rival } : { ...objects[i], dir };
+    objects[i] = moves === 'rival' ? { ...objects[i], dir, ride } : { ...objects[i], dir };
   }
   // Swinging and cart targets get a phase, drawn after every direction so a course without special
   // targets draws exactly what it did before they existed (SS-11).
@@ -120,10 +135,49 @@ export function buildCourse(day, seed) {
     rng = draw.rng;
     objects[i] = { ...objects[i], phase: draw.value };
   }
-  return { day, seed, length: start, segments, objects };
+  return rng;
 }
 
-/** Built courses by `day:seed`. Courses are pure and frozen, so runs can share them. */
+/** @param {number} day */
+function checkDay(day) {
+  if (!Number.isInteger(day) || day < 1 || day > DAYS.length) {
+    throw new Error(`Day must be an integer from 1 to ${DAYS.length}, got ${String(day)}`);
+  }
+}
+
+/**
+ * Build Day `day`'s course for a run seed. The same day and seed always give the same course.
+ * @param {number} day 1..7
+ * @param {number} seed unsigned 32-bit integer
+ * @returns {Course}
+ */
+export function buildCourse(day, seed) {
+  checkDay(day);
+  seedRng(seed);
+  const plan = DAYS[day - 1];
+  const rng = nextUint32(seedRng((seed ^ Math.imul(day, 0x9e3779b1)) >>> 0)).value;
+  const { rng: after, segments, objects, length } = stitch(plan, rng);
+  drawMotion(objects, after, plan.rival);
+  return { day, seed, length, segments, objects };
+}
+
+/**
+ * Build Day `day`'s Bonus Range for a run seed (SS-13). The same day and seed always give the same range.
+ * @param {number} day 1..7
+ * @param {number} seed unsigned 32-bit integer
+ * @returns {Course}
+ */
+export function buildRange(day, seed) {
+  checkDay(day);
+  seedRng(seed);
+  const rng = nextUint32(seedRng((seed ^ Math.imul(day, 0x7f4a7c15)) >>> 0)).value;
+  const { rng: after, segments, objects, length } = stitch(RANGE, rng);
+  // Range kinds don't move today, so this draws nothing; it keeps a moving kind added later working.
+  drawMotion(objects, after, RULES.obstacles.rival);
+  return { day, seed, range: true, length, segments, objects };
+}
+
+/** Built courses by `day:seed`, and ranges by `range:day:seed`. Courses are pure and frozen, so runs can share them. */
 const CACHE = new Map();
 const CACHE_LIMIT = 8;
 
@@ -147,10 +201,28 @@ function deepFreeze(value) {
  * @returns {Course}
  */
 export function courseFor(day, seed) {
-  const key = `${day}:${seed}`;
+  return cached(`${day}:${seed}`, () => buildCourse(day, seed));
+}
+
+/**
+ * The range a range run plays (SS-13): buildRange, cached and frozen.
+ * @param {number} day 1..7
+ * @param {number} seed unsigned 32-bit integer
+ * @returns {Course}
+ */
+export function rangeFor(day, seed) {
+  return cached(`range:${day}:${seed}`, () => buildRange(day, seed));
+}
+
+/**
+ * @param {string} key
+ * @param {() => Course} build
+ * @returns {Course}
+ */
+function cached(key, build) {
   let course = CACHE.get(key);
   if (!course) {
-    course = deepFreeze(buildCourse(day, seed));
+    course = deepFreeze(build());
     if (CACHE.size >= CACHE_LIMIT) CACHE.clear();
     CACHE.set(key, course);
   }
@@ -178,7 +250,8 @@ export function cachedCourses() {
  * @returns {import('./courseCheck.js').Grid}
  */
 export function courseGrid(course) {
-  return { name: `Day ${course.day}`, segment: false, height: course.length, objects: course.objects };
+  const name = course.range ? `Day ${course.day} range` : `Day ${course.day}`;
+  return { name, segment: false, height: course.length, objects: course.objects };
 }
 
 /**

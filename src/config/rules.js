@@ -7,8 +7,9 @@
 /**
  * Rises with any change that affects scores or bot behavior. Scores compare only within one.
  * 5 (SS-12): rivals ride at their day's speed, and Days 2-7 draw from a day-mixed RNG.
+ * 6 (SS-13): run scores include each day's Bonus Range, and Day 7 is won after its range.
  */
-export const RULES_VERSION = 5;
+export const RULES_VERSION = 6;
 
 export const SUB = 256;
 
@@ -163,6 +164,14 @@ export const RULES = {
       banner: { radius: 10, points: 50, drop: 12 },
     },
     volley: { spreadPx: 16, meterAfter: 6 },
+  },
+  // The Bonus Range (SS-13): a range ends when timeTicks have run (18 s), when the rider crosses its
+  // finish line, or on a crash, which costs no horseshoe. Crossing the line in time adds finishBonus
+  // points. The clock is set so a Trot can't reach the end of any range and a Canter always can
+  // (checked against the range table in tests/core/range.test.js). Starting values; tuned in SS-18.
+  range: {
+    timeTicks: 1080,
+    finishBonus: 200,
   },
   // The most ticks one rendered frame may run; time past that is dropped.
   maxTicksPerFrame: 5,

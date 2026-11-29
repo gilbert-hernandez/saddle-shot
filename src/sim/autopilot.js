@@ -14,6 +14,7 @@ import { targetAt, targetCenter } from '../core/targets.js';
 // landing tick.
 // Not a balancing bot, but `npm run sim` (SS-12) rides it over many seeds to see how the days compare.
 // It lives in src/sim/ so tests, the sim and `npm run record` share it; the game never imports it.
+// It rides at Trot unless told a pace (SS-13: the sim rides Bonus Ranges at Canter to beat the clock).
 
 const TILE = RULES.tile * SUB;
 /** How many rows ahead it looks for obstacles. */
@@ -28,9 +29,10 @@ const TARGET_ROWS = 8;
 /**
  * @param {import('../core/engine.js').State} state
  * @param {{objects: readonly import('../core/courseCheck.js').Placed[]}} course
+ * @param {{pace?: import('../core/rider.js').Pace}} [options] the pace to spur up to, Trot by default
  * @returns {number} the input mask for the next tick
  */
-export function autopilot(state, course) {
+export function autopilot(state, course, { pace = 'trot' } = {}) {
   const { rider, world, bow, held } = state;
   if (rider.crash > 0 || state.over || state.finished) return 0;
   const distance = world.distance;
@@ -42,6 +44,9 @@ export function autopilot(state, course) {
   const blockedIn = (c) => ahead.some((o) => BY_KIND[o.kind].blocks && columnOf(o) === c);
 
   let mask = 0;
+
+  // Pace: spur up to the asked pace. Spur acts on the press, so let go between.
+  if (RULES.paces.indexOf(rider.pace) < RULES.paces.indexOf(pace) && (held & INPUT.SPUR) === 0) mask |= INPUT.SPUR;
 
   // Steer: stay in this column unless something blocks it, then head for the nearest free one.
   const lanes = laneCenters();

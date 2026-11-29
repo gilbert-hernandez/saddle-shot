@@ -138,12 +138,14 @@ describe('determinism with special targets (SS-11)', () => {
 });
 
 describe('determinism of a whole tournament (SS-12)', () => {
-  it('gives the same days, horseshoes, run score and result for the same run seed', () => {
+  it('gives the same days, ranges, horseshoes, run score and result for the same run seed', () => {
     const a = rideTournament(4);
     const b = rideTournament(4);
     expect(b.tournament).toEqual(a.tournament);
     expect(b.rides.map((r) => fingerprint(r.state))).toEqual(a.rides.map((r) => fingerprint(r.state)));
+    expect(b.ranges.map((r) => fingerprint(r.state))).toEqual(a.ranges.map((r) => fingerprint(r.state)));
     expect(a.tournament.days.length).toBeGreaterThan(1);
+    expect(a.tournament.days[0].range).toBeDefined();
   });
 
   it('rides each day on the run seed, Day 1 exactly as a single run of Day 1', () => {

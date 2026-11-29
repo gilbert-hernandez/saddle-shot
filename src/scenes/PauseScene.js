@@ -5,10 +5,15 @@ import Button from '../ui/Button.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { addText } from './text.js';
 
-// Launched by Course, which is paused underneath along with its HUD.
+// Launched by a ride (Course, or BonusRange in SS-13), which is paused underneath along with its HUD.
 export default class PauseScene extends Phaser.Scene {
   constructor() {
     super('Pause');
+  }
+
+  /** @param {{ride?: string}} [data] the key of the ride that opened it */
+  init(data) {
+    this.ride = data?.ride ?? 'Course';
   }
 
   create() {
@@ -31,7 +36,7 @@ export default class PauseScene extends Phaser.Scene {
   resume() {
     if (this.left) return;
     this.left = true;
-    /** @type {any} */ (this.scene.get('Course')).closePause();
+    /** @type {any} */ (this.scene.get(this.ride)).closePause();
     this.scene.stop();
   }
 
@@ -39,7 +44,7 @@ export default class PauseScene extends Phaser.Scene {
     if (this.left) return;
     this.left = true;
     this.scene.stop('UI');
-    this.scene.stop('Course');
+    this.scene.stop(this.ride);
     this.scene.start('Title');
   }
 }
