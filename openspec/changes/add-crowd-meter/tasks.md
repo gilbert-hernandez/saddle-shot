@@ -20,7 +20,7 @@
 
 ## 4. Manual check and release
 
-- [ ] 4.1 Manual check: run `npm run dev`, open http://localhost:5177 and press START. Check that:
+- [x] 4.1 Manual check: run `npm run dev`, open http://localhost:5177 and press START. Check that:
   - The HUD shows `CROWD ×1` and an empty meter at the start, alongside day, score, quiver, horseshoes and pace, with nothing overlapping.
   - Three inner-ring hits in a row raise the HUD to `CROWD ×2` and the bar grows; an outer-ring hit leaves it.
   - Letting a target pass leaves the meter; crashing and shooting a spectator each drop it; the spectator shot floats a red `-20` and lowers the score (never below 0).
