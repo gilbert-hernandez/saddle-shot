@@ -27,7 +27,7 @@ Each game has its own ports, all strict: a taken port is an error, never a move 
 | 5178 | `npm run e2e`: its own dev server                   |
 | 5179 | `npm run e2e`: its own production build (`preview`) |
 
-Gun Hands uses 5173 and Splat Attack 5174–5176.
+Gun Hands uses 5173, Splat Attack 5174–5176 and Iron Swarm 5180–5182.
 
 ### Code checks
 
