@@ -25,7 +25,7 @@
 
 ## 5. Manual check and release
 
-- [ ] 5.1 Manual check: run `npm run dev`, open http://localhost:5177/?seed=123 and, on the title screen, run `__GAME__.scene.getScene('Title').scene.start('CourseIntro', {day: 5})` in the console (reload and do the same for Days 2–4 and 7). Check that:
+- [x] 5.1 Manual check: run `npm run dev`, open http://localhost:5177/?seed=123 and, on the title screen, run `__GAME__.scene.getScene('Title').scene.start('CourseIntro', {day: 5})` in the console (reload and do the same for Days 2–4 and 7). Check that:
   - Pennants are small and a ring 10 hit floats `+20` at Trot.
   - Swinging targets swing toward and away from the rider at a steady rhythm, not all in step, and keep swinging during a crash.
   - Cart targets roll up and down their verge and turn at the ends; a hit mark rides with the cart.
