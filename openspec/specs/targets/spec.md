@@ -6,7 +6,7 @@ Scoring arrows by where they land on targets: ring targets on the verges, 10 rin
 ## Requirements
 
 ### Requirement: Ring targets
-Every large and small target butt on the run's course SHALL be a scorable circle centered on its tile, with a radius per kind taken from the rules configuration. The circle SHALL be divided into 10 rings of equal width, numbered 10 at the center down to 1 at the edge.
+Every target on the run's course SHALL be a scorable circle: large and small target butts, pennants, swinging targets, cart-mounted targets and rider-carried targets. Still kinds SHALL be centered on their tile; moving kinds SHALL be centered where the special-targets rules put them on the current tick and rider distance. Each kind's radius, dead-center radius and value SHALL be taken from the rules configuration. The circle SHALL be divided into 10 rings of equal width, numbered 10 at the center down to 1 at the edge, and a ring's points SHALL be its number times the kind's value (1 for every kind except the pennant).
 
 #### Scenario: Target center
 - **WHEN** an arrow lands exactly at the center of a target's tile
@@ -15,6 +15,10 @@ Every large and small target butt on the run's course SHALL be a scorable circle
 #### Scenario: Small target is smaller
 - **WHEN** an arrow lands 13 px from the center of a small target and another lands 13 px from the center of a large target
 - **THEN** the first misses and the second hits
+
+#### Scenario: Butts are worth their ring
+- **WHEN** an arrow fired at Trot with the crowd at ×1 lands in ring 7 of a large butt
+- **THEN** its base is 7
 
 ### Requirement: Distance scoring
 An arrow that lands on a target SHALL score the points of the ring it lands in: 10 for the inner ring down to 1 for the outer ring. A landing exactly on the line between two rings SHALL score the higher ring, and a landing exactly on the outer edge SHALL score 1. A landing within the configured dead-center radius SHALL add the configured dead-center bonus. Distances SHALL be compared in integers, without rounding.
@@ -32,7 +36,7 @@ An arrow that lands on a target SHALL score the points of the ring it lands in: 
 - **THEN** it scores 10 with no bonus
 
 ### Requirement: Misses
-An arrow that lands outside every target, including off the playfield, SHALL score nothing and report no hit. An arrow SHALL hit at most one target; if it is on two, the one whose center is nearer SHALL count, and on a tie the first in course order.
+An arrow that lands outside every target, including off the playfield, SHALL score nothing and report no hit. Whether an arrow is on a target SHALL be decided with every target where it is on the tick the arrow lands, including moving targets far from their written row. An arrow SHALL hit at most one target; if it is on two, the one whose center is nearer SHALL count, and on a tie the first in course order (by written row, then column).
 
 #### Scenario: Just outside
 - **WHEN** an arrow lands just over 16 px from the center of a large target with no other target near
@@ -41,6 +45,10 @@ An arrow that lands outside every target, including off the playfield, SHALL sco
 #### Scenario: Off the playfield
 - **WHEN** an arrow lands off the playfield
 - **THEN** no hit is reported
+
+#### Scenario: Moving target beside a still one
+- **WHEN** an arrow lands where a cart target's circle and a still butt's circle overlap, nearer the cart's center on that tick
+- **THEN** it hits the cart target
 
 ### Requirement: Several hits per target
 A target SHALL accept any number of hits, and each SHALL score. Each hit SHALL report the target's kind and tile, the ring, whether it was dead center, the points before and after the pace multiplier, where it landed and its offset from the target's center, so the hit mark can stay where it landed.
@@ -73,7 +81,7 @@ A hit's points SHALL be its ring points plus any dead-center bonus, multiplied b
 - **THEN** it scores 18
 
 ### Requirement: Missed targets
-A target with no hits SHALL be reported as missed, exactly once, on the first tick the rider's distance passes the configured number of rows beyond the target's center. A target that has been hit SHALL never be reported as missed. The miss distance SHALL be large enough, given the configured ranges, speeds, wobble, radii and respawn distance, that no arrow can hit a target after it is reported missed, including arrows already in flight and shots taken after a crash puts the rider back. Misses SHALL be checked only while the rider moves: not during a crash and not after the run is over. Once a run is finished and no arrows are left in flight, every target on the course that is neither hit nor reported missed SHALL be reported missed on that tick, in course order, so that every target of a finished course ends up hit or missed.
+A target with no hits SHALL be reported as missed, exactly once, on the first tick the rider's distance passes its miss distance: the configured number of rows beyond the target's center for still kinds, beyond the far end of its swing or its cart stretch for swinging and cart targets, and the distance at which a carrier's center is that many rows behind the rider for rider-carried targets. A target that has been hit SHALL never be reported as missed. The miss distance SHALL be large enough, given the configured ranges, speeds, wobble, radii and respawn distance, that no arrow can hit a target after it is reported missed, including arrows already in flight, shots taken after a crash puts the rider back, and targets that move. Misses SHALL be checked only while the rider moves: not during a crash and not after the run is over. Once a run is finished and no arrows are left in flight, every target on the course that is neither hit nor reported missed SHALL be reported missed on that tick, in course order, so that every target of a finished course ends up hit or missed.
 
 #### Scenario: Passed unhit
 - **WHEN** the rider rides past a target without hitting it
@@ -98,6 +106,10 @@ A target with no hits SHALL be reported as missed, exactly once, on the first ti
 #### Scenario: Arrow in flight at the finish
 - **WHEN** a course is finished while an arrow that will hit a target in the last segment is still in flight
 - **THEN** that target is hit, not missed, and the remaining unhit targets are reported missed on the tick the arrow lands
+
+#### Scenario: Moving targets out of reach once missed
+- **WHEN** the rules configuration is checked for swinging, cart and rider-carried targets
+- **THEN** for each, no shot fired after its miss distance, or still in flight at it, can land within its radius, including after a respawn
 
 ### Requirement: Running score
 The run state SHALL hold the run's score, starting at 0, rising by each hit's points and falling by each penalty object hit's cost, never below 0, and the targets hit and missed so far. Arrows that land during a crash or after the run is over SHALL still score and still cost. The same seed and inputs SHALL always give the same score.

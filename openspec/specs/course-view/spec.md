@@ -72,7 +72,7 @@ While a draw is in progress and the rider isn't crashing, an aim marker SHALL be
 - **THEN** a ring appears around the marker and grows with the wobble, up to the wobble cap
 
 ### Requirement: Arrows, marks and popups
-Arrows in flight SHALL be drawn at the engine's arrow positions, facing their side, with a small drawn arc that peaks mid-flight. Each `arrowLanded` SHALL leave a stuck-arrow mark and each `targetHit` a hit mark at the landing spot in place of it. The most recent marks SHALL be kept up to a configured limit, oldest reused first. Each `targetHit` SHALL float its points, and `DEAD CENTER` when it applies, above the target for a short time. Each `penaltyHit` SHALL float the points lost, as `-N` in a warning color, above the penalty object. Each `volleyReady` SHALL play the Royal Volley flourish over the rider and float `ROYAL VOLLEY!`. Targets the engine reports missed SHALL be dimmed, and collected pickups SHALL disappear.
+Arrows in flight SHALL be drawn at the engine's arrow positions, facing their side, with a small drawn arc that peaks mid-flight. Each `arrowLanded` SHALL leave a stuck-arrow mark and each `targetHit` a hit mark at the landing spot in place of it. A hit mark on a moving target SHALL stay at its offset from the target's center and move with the target. The most recent marks SHALL be kept up to a configured limit, oldest reused first. Each `targetHit` SHALL float its points, and `DEAD CENTER` when it applies, above where the target was on the landing tick for a short time. Each `penaltyHit` SHALL float the points lost, as `-N` in a warning color, above the penalty object. Each `volleyReady` SHALL play the Royal Volley flourish over the rider and float `ROYAL VOLLEY!`. Targets the engine reports missed SHALL be dimmed, and collected pickups SHALL disappear.
 
 #### Scenario: Hit mark replaces stuck mark
 - **WHEN** an arrow lands on a target
@@ -90,6 +90,10 @@ Arrows in flight SHALL be drawn at the engine's arrow positions, facing their si
 - **WHEN** the engine reports `volleyReady`
 - **THEN** the Royal Volley flourish plays over the rider and `ROYAL VOLLEY!` floats up
 
+#### Scenario: Hit mark rides the cart
+- **WHEN** an arrow hits a cart-mounted target and the cart rolls on
+- **THEN** the hit mark moves with the cart, at the same offset from its center
+
 ### Requirement: Finish line
 The view SHALL draw a finish banner across the trail at the course's finish line, with a manifest asset, scrolling with the course like any other object. Once the run is finished the rider SHALL be drawn with its pace strip stopped, at the finish line.
 
@@ -100,3 +104,14 @@ The view SHALL draw a finish banner across the trail at the course's finish line
 #### Scenario: Rider at the finish
 - **WHEN** the run is finished
 - **THEN** the rider and the ground stop moving and the rider sits on the finish line
+
+### Requirement: Special targets on screen
+Pennants, swinging targets and cart-mounted targets SHALL be drawn with their manifest art, and a rider-carried target SHALL be drawn as a rival rider with a small target butt on it. Every moving target SHALL be drawn each frame where the engine puts it for the state's tick and rider distance, using the same position functions the engine scores with. Missed special targets SHALL be dimmed like other targets.
+
+#### Scenario: Swinging target moves
+- **WHEN** a swinging target is on screen for a second while the game runs
+- **THEN** it is drawn at more than one position along the course and never off its tile by more than the amplitude
+
+#### Scenario: Carrier on screen
+- **WHEN** the rider approaches a rider-carried target on Day 5
+- **THEN** a rival rider with a target is drawn on the verge, riding up it, and the rider passes it without crashing

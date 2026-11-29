@@ -25,7 +25,7 @@ A segment SHALL be data only: an id, a tier from 0 to 4 (0 = calm) and a list of
 - **THEN** the segment tests fail naming the id
 
 ### Requirement: Object legend
-The legend SHALL map each symbol to an object kind, a category and a size in rows. The categories SHALL be obstacle, pickup, target and penalty. It SHALL include at least: hay, fence and loose chicken (jumpable obstacles), barrel, cart, squire, loose pig and rival rider (blocking obstacles, the cart two rows long), mud (an obstacle that neither blocks nor needs a jump), arrow bundle (pickup), large and small target butts (targets), and spectator, herald and banner (penalty objects). Loose chickens, loose pigs and rival riders SHALL be marked as moving, and each moving kind SHALL list the tiles it blocks around the tile it is written on, for each direction it can come from. Obstacles and pickups SHALL sit only on the 3 trail columns; targets and penalty objects SHALL sit only on the verges. Two objects SHALL NOT share a tile.
+The legend SHALL map each symbol to an object kind, a category and a size in rows. The categories SHALL be obstacle, pickup, target and penalty. It SHALL include at least: hay, fence and loose chicken (jumpable obstacles), barrel, cart, squire, loose pig and rival rider (blocking obstacles, the cart two rows long), mud (an obstacle that neither blocks nor needs a jump), arrow bundle (pickup), large and small target butts, pennants, swinging targets, cart-mounted targets (two rows long) and rider-carried targets (targets), and spectator, herald and banner (penalty objects). Special targets SHALL use capital-letter symbols. Loose chickens, loose pigs and rival riders SHALL be marked as moving obstacles, and each SHALL list the tiles it blocks around the tile it is written on, for each direction it can come from. Swinging, cart-mounted and rider-carried targets SHALL be marked as moving targets, with no blocked tiles. Obstacles and pickups SHALL sit only on the 3 trail columns; targets and penalty objects SHALL sit only on the verges. Two objects SHALL NOT share a tile.
 
 #### Scenario: Obstacle on a verge
 - **WHEN** a segment puts a barrel outside the trail columns
@@ -41,10 +41,10 @@ The legend SHALL map each symbol to an object kind, a category and a size in row
 
 #### Scenario: Moving kinds
 - **WHEN** the legend is loaded
-- **THEN** chicken, pig and rival are marked as moving with blocked tiles for both directions, and no other kind is
+- **THEN** chicken, pig and rival are marked as moving obstacles with blocked tiles for both directions, swinging, cart and carried targets are marked as moving targets with no blocked tiles, and no other kind is marked as moving
 
 ### Requirement: Day table
-There SHALL be one day table entry for each of the 7 days, each giving the course length in rows, a weighted pool of segment ids, the most busy segments that may follow one another before a calm one, and the object kinds allowed that day. Every pool SHALL contain at least one calm and two busy segments and name only existing segments, and every segment in a day's pool SHALL use only that day's allowed kinds. Later days SHALL be at least as long as earlier ones.
+There SHALL be one day table entry for each of the 7 days, each giving the course length in rows, a weighted pool of segment ids, the most busy segments that may follow one another before a calm one, and the object kinds allowed that day. Every pool SHALL contain at least one calm and two busy segments and name only existing segments, and every segment in a day's pool SHALL use only that day's allowed kinds. Later days SHALL be at least as long as earlier ones. By default pennants SHALL be allowed from Day 2, swinging targets from Day 3, cart-mounted targets from Day 4 and rider-carried targets from Day 5, and each day that allows a special target SHALL have at least one segment using it in its pool.
 
 #### Scenario: Seven days
 - **WHEN** the day table is loaded
@@ -54,8 +54,12 @@ There SHALL be one day table entry for each of the 7 days, each giving the cours
 - **WHEN** a day's pool includes a segment with a kind that day doesn't allow
 - **THEN** the day table tests fail naming the day, the segment and the kind
 
+#### Scenario: Special targets by day
+- **WHEN** the day table is loaded
+- **THEN** Day 1 allows no special target, Days 1-4 don't allow rider-carried targets, and every day from 5 to 7 has a segment with a rider-carried target in its pool
+
 ### Requirement: Seeded course building
-Building a course SHALL take a day (1 to 7) and a seed (an unsigned 32-bit integer) and SHALL give plain integer data: the day, the seed, the segment ids in order, the length in rows, and the placed objects, each with its kind, category, column, row from the course start and size, sorted by row and then column. Each moving object SHALL also have a direction, left or right, drawn from the course's generator; a rival rider written on a trail edge column SHALL always get the direction that starts it on the trail. The same day and seed SHALL always give an identical course, in browsers and in Node. Building SHALL draw random numbers only from a generator seeded from the seed and the day, and SHALL NOT use or change any run state. An invalid day or seed SHALL be rejected with an error naming it.
+Building a course SHALL take a day (1 to 7) and a seed (an unsigned 32-bit integer) and SHALL give plain integer data: the day, the seed, the segment ids in order, the length in rows, and the placed objects, each with its kind, category, column, row from the course start and size, sorted by row and then column. Each moving object SHALL also have a direction, left or right, drawn from the course's generator; a rival rider written on a trail edge column SHALL always get the direction that starts it on the trail. Each swinging and cart-mounted target SHALL also have a phase, an integer within its motion's cycle, drawn from the same generator after every direction has been drawn, so a course with no special targets draws exactly the same numbers as one built before special targets existed. The same day and seed SHALL always give an identical course, in browsers and in Node. Building SHALL draw random numbers only from a generator seeded from the seed and the day, and SHALL NOT use or change any run state. An invalid day or seed SHALL be rejected with an error naming it.
 
 #### Scenario: Same day and seed
 - **WHEN** a course is built twice for the same day and seed
@@ -81,6 +85,14 @@ Building a course SHALL take a day (1 to 7) and a seed (an unsigned 32-bit integ
 - **WHEN** Day 4 is built for 50 seeds
 - **THEN** every moving object has a direction, both directions occur, and rivals on edge columns always start on the trail
 
+#### Scenario: Seeded phases
+- **WHEN** Day 7 is built for 50 seeds
+- **THEN** every swinging and cart target has a phase within its cycle, at least two phases differ across the seeds, and rider-carried targets have no phase
+
+#### Scenario: Directions unchanged
+- **WHEN** a course whose segments hold no special targets is built
+- **THEN** its moving obstacles get the same directions as when they were built before this change
+
 ### Requirement: Course shape
 Every course SHALL start and end with a calm segment. Between them, segments SHALL be drawn from the day's pool by weight, the same segment SHALL NOT appear twice in a row, and a calm segment SHALL be placed whenever the day's limit of busy segments in a row is reached. Segments SHALL be added until the course reaches at least the day's length; if the last one added isn't calm, a closing calm segment SHALL follow.
 
@@ -97,7 +109,7 @@ Every course SHALL start and end with a calm segment. Between them, segments SHA
 - **THEN** its length is at least the day's length and less than the day's length plus the two longest segments in its pool
 
 ### Requirement: Passable courses
-Every segment and every built course SHALL leave the rider a way through: a route up the trail, one column wide, that never enters a blocking obstacle or a tile a blocking moving obstacle blocks, moves at most one column sideways at a time and only where both columns are free of obstacles for the configured lane-change rows, and meets jumpable obstacles (including the tiles a jumpable moving obstacle blocks) at least the configured jump gap apart. A segment SHALL pass with every moving obstacle's blocked tiles taken for both directions at once; a built course SHALL pass with the directions it was given. The first and last seam rows of every segment SHALL have no obstacles on the trail, so any two segments can be joined. Targets on the same side SHALL be at least the configured target gap apart. All of these distances SHALL come from the rules configuration.
+Every segment and every built course SHALL leave the rider a way through: a route up the trail, one column wide, that never enters a blocking obstacle or a tile a blocking moving obstacle blocks, moves at most one column sideways at a time and only where both columns are free of obstacles for the configured lane-change rows, and meets jumpable obstacles (including the tiles a jumpable moving obstacle blocks) at least the configured jump gap apart. A segment SHALL pass with every moving obstacle's blocked tiles taken for both directions at once; a built course SHALL pass with the directions it was given. The first and last seam rows of every segment SHALL have no obstacles on the trail, so any two segments can be joined. Targets on the same side SHALL be at least the configured target gap apart, counted from their written rows. The tiles a cart-mounted target can roll over and a rider-carried target can ride through, in their column, SHALL lie inside their segment and hold no other object. All of these distances SHALL come from the rules configuration.
 
 #### Scenario: Wall of barrels
 - **WHEN** a segment has a row with blocking obstacles across all 3 trail columns
@@ -126,6 +138,14 @@ Every segment and every built course SHALL leave the rider a way through: a rout
 #### Scenario: All built courses pass
 - **WHEN** every day's course is built for 200 seeds
 - **THEN** every course passes the same checks as a single segment
+
+#### Scenario: Cart rolls into a spectator
+- **WHEN** a segment puts a spectator in a cart target's column within its travel
+- **THEN** checking it fails naming the segment, the cart and the spectator
+
+#### Scenario: Carrier rides off the segment
+- **WHEN** a segment puts a rider-carried target so near its top that its ride would leave the segment
+- **THEN** checking it fails naming the segment and the carrier's position
 
 ### Requirement: ASCII view of a course
 A built course SHALL be printable as ASCII in the segment format, top to bottom, so tests can compare against readable fixtures and a developer can inspect any course from the terminal with `npm run course -- <day> <seed>`.
