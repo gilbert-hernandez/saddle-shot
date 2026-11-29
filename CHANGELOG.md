@@ -4,6 +4,28 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.1.2] - 2026-11-28
+
+Special targets (SS-11): pennants that pay double, and swinging, cart-mounted and rider-carried targets the player has to lead.
+
+### Added
+
+- **Pennant** (`P`): a small still target (8 px radius) worth 2 points per ring, so ring 10 is 20 before pace and crowd. The dead-center bonus isn't doubled.
+- **Swinging target** (`S`): swings toward and away from the rider around its tile center, up to 8 px, once every 96 ticks, from a fixed integer sine table. It runs on the tick, so it keeps swinging during a crash.
+- **Cart target** (`C`, two rows): rolls up and down its verge column 2 rows either way at 30 px/s, turning at each end. Also on the tick.
+- **Rider-carried target** (`R`): a rival on the verge carrying a 12 px target. It waits until the rider is 8 rows short, then rides up the verge at half the rider's speed, so the rider meets it at its written row and passes it. It never crashes the rider.
+- **Scoring at impact:** a moving target is scored where it is on the tick the arrow lands (`targetCenter(object, {tick, distance})`), with the same rings, bonus, pace and crowd rules. Each kind has a miss line past the farthest its center reaches, and the out-of-reach check covers all of them.
+- **Course building:** swinging and cart targets get a seeded `phase`, drawn after every direction, so courses without special targets are built exactly as before. The course checks keep a cart's stretch and a carrier's ride inside their segment and clear of other objects.
+- **Segments and days:** `pennant-lists`, `swing-posts`, `cart-verge` and `carrier-ride`. Pennants join from Day 2, swinging targets from Day 3, carts from Day 4 and carriers from Day 5.
+- **View:** the new targets use the existing `target_pennant`, `target_swing` and `target_cart` placeholders; a carrier is the rival sprite with a small butt on it. Moving targets follow the engine each frame, and hit marks on them ride along.
+- **Tests:** special targets in isolation and in the engine (`tests/core/specialTargets.test.js`), course checks, phases and the day table; a determinism test with one of each special target; the whole-course playthroughs now cover Days 2–7 and hit every special kind; browser tests (`e2e/special-targets.spec.js`) for a pennant and a rider-carried target.
+
+### Changed
+
+- **Kind values:** every target kind has a `value`; a hit's `base` is ring × value plus any dead-center bonus (1 for butts, so their scores are unchanged).
+- **`rulesVersion` is 4**, because scores and the test autopilot's behavior changed. Course fingerprints for Days 2–7 changed; Day 1's did not. The recorded engine fingerprint changed only through the rules version.
+- The test autopilot now times each draw so the shot lands on its target, leading moving ones.
+
 ## [0.1.1] - 2026-11-28
 
 The Crowd (SS-10), the game's signature mechanic: accuracy builds a score multiplier, mistakes and stray arrows near the crowd cost it, and a full meter earns a Royal Volley. First ticket of milestone M2 Tournament.

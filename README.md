@@ -167,9 +167,13 @@ A segment is written as ASCII, one 11-character string per 32 px row, **top line
 | `r`         | rival rider (moving)                              | trail   | steers around         |
 | `a`         | arrow bundle                                      | trail   | picks it up           |
 | `T` `t`     | large, small target butt (scored by rings)        | verge   | shoots it             |
+| `P`         | pennant (small, 2 points per ring)                | verge   | shoots it             |
+| `S`         | swinging target on a post (moving)                | verge   | shoots it             |
+| `C`         | cart target (2 rows, moving; bottom row)          | verge   | shoots it             |
+| `R`         | rival carrying a target (moving)                  | verge   | shoots it             |
 | `s` `e` `n` | spectator, herald, royal banner (penalty objects) | verge   |                       |
 
-Rules every segment and built course must meet (`validateGrid` in `src/core/courseCheck.js`; distances in `RULES.course`): obstacles and pickups on the trail, targets and penalty objects on the verges, no two objects on one tile, no obstacles on the trail in the first and last 2 rows (so any two segments join), targets on one side at least 3 rows apart, and always a way through: a lane change needs 2 obstacle-free rows in both lanes, and jumps on one route must be at least 5 rows apart. A moving object counts as the tiles in its footprint (below), and its footprint rows must also stay out of the seams.
+Rules every segment and built course must meet (`validateGrid` in `src/core/courseCheck.js`; distances in `RULES.course`): obstacles and pickups on the trail, targets and penalty objects on the verges, no two objects on one tile, no obstacles on the trail in the first and last 2 rows (so any two segments join), targets on one side at least 3 rows apart, and always a way through: a lane change needs 2 obstacle-free rows in both lanes, and jumps on one route must be at least 5 rows apart. A moving object counts as the tiles in its footprint (below), and its footprint rows must also stay out of the seams. A cart target's column must be clear, inside the segment, for 2 rows beyond each end, and a carried target's from 4 rows below it to 7 rows above (see Special targets).
 
 Day table entries: `length` (rows before the closing calm segment), `pool` (`[id, weight]` pairs; calm entries open, close and break up the course), `maxBusyRun` (busy segments allowed in a row before a calm one) and `kinds` (the object kinds allowed that day).
 
@@ -215,6 +219,17 @@ Scoring is engine rules too (`src/core/targets.js`); every number is in `src/con
 - **Several hits:** a target takes any number of arrows and each scores. `targetHit` carries the ring, `deadCenter`, `base` (ring plus bonus), `crowd` (the crowd multiplier) and `points` (after pace and crowd), the landing spot and its offset from the center (`dx`, `dy`) for the hit mark. If an arrow is on two targets the nearer center wins.
 - **Misses:** a target with no hits is reported once by `targetMissed` when the rider is `targets.missRows` rows past its center. That distance is chosen so a missed target can never be hit afterwards: not by an arrow still in flight, and not after a crash puts the rider back (`tests/core/targets.test.js` recomputes both bounds from the rules, so retuning ranges, speeds, wobble, radii or the respawn distance can't break it silently).
 - **Timing:** arrows that land during a crash, after the run is over or after the finish still score. Misses are only checked while the rider moves, plus once at the end of a finished course for the targets left over.
+
+### Special targets
+
+SS-11 adds four kinds, all in `targets.kinds` (radius, dead center, `value`) with their motion under `targets.swing`, `targets.cart` and `targets.carried`. Each ring scores its number times the kind's `value`; the dead-center bonus isn't multiplied.
+
+- **Pennant** (`P`, from Day 2): still, 8 px radius, `value` 2, so ring 10 is 20 before pace and crowd.
+- **Swinging** (`S`, from Day 3): swings toward and away from the rider around its tile center, up to `amplitudePx` (8), once every `periodTicks` (96), from a fixed integer sine table (no `Math.sin`). It runs on the tick, so it keeps swinging during a crash.
+- **Cart** (`C`, from Day 4): two rows long, rolls up and down its verge column `travelRows` (2) either way at a steady `speed` (30 px/s), turning at each end. Also on the tick.
+- **Carried** (`R`, from Day 5): a rival on the verge carrying a 12 px target. It waits until the rider is `rideRows` (8) short of its row, then rides up the verge at `num/den` (1/2) of the rider's speed, so the rider meets it at its written row and passes it. It runs on the rider's distance, like the rival obstacle, and never crashes the rider.
+
+A moving target is scored where it is **on the landing tick** (`targetCenter(object, {tick, distance})`), so the player has to lead it; `targetHit.dx`/`dy` are from that center, and the hit mark rides with the target. The course builder gives swinging and cart targets a seeded `phase`, drawn after every direction so courses without special targets are unchanged. Each kind's miss line is `missRows` past the farthest its center reaches (for a carrier, where its center is `missRows` behind the rider), and the same out-of-reach check covers them.
 
 ## Crowd
 

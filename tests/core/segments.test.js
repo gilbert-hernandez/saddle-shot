@@ -64,3 +64,23 @@ describe('day table', () => {
     expect(wrong).toEqual([]);
   });
 });
+
+describe('special targets in the day table (SS-11)', () => {
+  const SPECIAL = ['pennant', 'targetSwing', 'targetCart', 'targetCarried'];
+  const FIRST_DAY = { pennant: 2, targetSwing: 3, targetCart: 4, targetCarried: 5 };
+  /** @param {{pool: [string, number][]}} day */
+  const kindsInPool = (day) =>
+    new Set(day.pool.flatMap(([id]) => parseSegment(/** @type {any} */ (byId.get(id))).objects.map((o) => o.kind)));
+
+  it.each(DAYS.map((day, i) => [i + 1, day]))(
+    'Day %i allows each special target from its day on, and uses it',
+    (n, day) => {
+      const used = kindsInPool(day);
+      for (const kind of SPECIAL) {
+        const allowed = n >= FIRST_DAY[kind];
+        expect(day.kinds.includes(kind), `${kind} on Day ${n}`).toBe(allowed);
+        if (allowed) expect(used.has(kind), `a ${kind} segment in Day ${n}'s pool`).toBe(true);
+      }
+    },
+  );
+});

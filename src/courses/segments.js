@@ -6,6 +6,8 @@
 //
 // tier: 0 = calm (no obstacles), 1 = one easy obstacle ... 4 = dense, with lane changes and jumps.
 // The first and last 2 rows keep the trail clear so any two segments join.
+// Special targets (SS-11): a cart target (C) needs its verge column clear for 2 rows beyond each end;
+// a carried target (R) needs its column clear from 4 rows below it to 7 above, inside the segment.
 
 /** @type {import('../core/courseCheck.js').Segment[]} */
 export const SEGMENTS = [
@@ -54,6 +56,23 @@ export const SEGMENTS = [
       '....a......',
       '...........',
       '.T.........',
+      '...........',
+      '...........',
+    ],
+  },
+
+  {
+    id: 'pennant-lists',
+    tier: 0,
+    rows: [
+      '...........',
+      '..P........',
+      '...........',
+      '.........T.',
+      '...........',
+      '.P.........',
+      '...........',
+      '........P..',
       '...........',
       '...........',
     ],
@@ -218,6 +237,44 @@ export const SEGMENTS = [
     ],
   },
 
+  {
+    id: 'swing-posts',
+    tier: 1,
+    rows: [
+      '...........',
+      '...........',
+      '.S.........',
+      '...........',
+      '.........t.',
+      '.....h.....',
+      '...........',
+      '...........',
+      '........S..',
+      '...........',
+      '...........',
+    ],
+  },
+  {
+    id: 'cart-verge',
+    tier: 2,
+    rows: [
+      '...........',
+      '...........',
+      '.T.........',
+      '...........',
+      '......b....',
+      '...........',
+      '...........',
+      '...........',
+      '.........C.',
+      '...t.......',
+      '....b......',
+      '...........',
+      '...........',
+      '...........',
+    ],
+  },
+
   // Tier 3-4: carts, heralds, banners, tight lane changes, jump runs
   {
     id: 'cart-cross',
@@ -367,6 +424,28 @@ export const SEGMENTS = [
       '...........',
       '...........',
       '.....b.....',
+      '...........',
+      '...........',
+    ],
+  },
+  {
+    id: 'carrier-ride',
+    tier: 3,
+    rows: [
+      '...........',
+      '...........',
+      '.T.........',
+      '...........',
+      '.........T.',
+      '...........',
+      '....fff....',
+      '...........',
+      '...........',
+      '........t..',
+      '..R........',
+      '...........',
+      '.....b.....',
+      '...........',
       '...........',
       '...........',
     ],

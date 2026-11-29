@@ -82,6 +82,23 @@ describe('points', () => {
     expect(hitPoints(10, true, 'gallop').points).toBe(2 * (10 + bonus));
   });
 
+  it('multiplies the rings by the kind value, not the dead-center bonus (SS-11)', () => {
+    const bonus = RULES.scoring.deadCenterBonus;
+    const { value } = targetSize('pennant');
+    expect(value).toBe(2);
+    expect(targetSize('targetLarge').value).toBe(1);
+    expect(targetSize('targetSmall').value).toBe(1);
+    expect(hitPoints(7, false, 'trot', 1, targetSize('targetLarge').value)).toEqual({ base: 7, points: 7 });
+    expect(hitPoints(10, false, 'trot', 1, value)).toEqual({ base: 20, points: 20 });
+    expect(hitPoints(10, true, 'gallop', 1, value)).toEqual({ base: 20 + bonus, points: 2 * (20 + bonus) });
+  });
+
+  it('makes the pennant smaller than a small butt', () => {
+    expect(ringFor('pennant', 9 * PX, 0).ring).toBe(0);
+    expect(ringFor('pennant', 8 * PX, 0).ring).toBe(1);
+    expect(targetSize('pennant').radius).toBeLessThan(targetSize('targetSmall').radius);
+  });
+
   it('gives integers only', () => {
     for (let ring = 1; ring <= 10; ring += 1) {
       for (const pace of RULES.paces) {

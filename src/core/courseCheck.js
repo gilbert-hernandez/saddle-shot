@@ -13,6 +13,7 @@ import { BY_KIND, EMPTY, LEGEND } from '../courses/legend.js';
  * @property {number} row the row it starts on (its bottom end)
  * @property {number} rows how many rows it covers
  * @property {number} [dir] a moving object's direction: -1 moves left, 1 moves right (built courses only)
+ * @property {number} [phase] a swinging or cart target's phase, in ticks (built courses only)
  */
 
 /**
@@ -68,6 +69,26 @@ export function parseSegment(segment) {
     }
   });
   return { name: id, segment: true, height, objects: objects.sort(byRowThenCol) };
+}
+
+/**
+ * The rows a cart or carried target can pass through in its column (inclusive), or null for any other
+ * object: a cart rolls travelRows beyond each end of its two rows; a carrier waits rideRows × num/den
+ * rows short of its row and is missRows + 1 rows past it when it is missed.
+ * @param {Placed} object
+ * @returns {{low: number, high: number} | null}
+ */
+export function sweepRows(object) {
+  if (object.category !== 'target') return null;
+  const { moves } = BY_KIND[object.kind];
+  const { cart, carried, missRows } = RULES.targets;
+  if (moves === 'roll')
+    return { low: object.row - cart.travelRows, high: object.row + object.rows - 1 + cart.travelRows };
+  if (moves === 'carried') {
+    const wait = Math.floor((carried.rideRows * carried.num + carried.den - 1) / carried.den);
+    return { low: object.row - wait, high: object.row + missRows + 1 };
+  }
+  return null;
 }
 
 /** How bad a tile is to ride into, worst last. */
@@ -130,6 +151,25 @@ export function validateGrid(grid) {
         );
       } else {
         cells[r][col] = object;
+      }
+    }
+  }
+
+  // Cart and carried targets (SS-11): the tiles they roll or ride through in their column must be
+  // inside the grid and hold nothing else, so stitched segments never put one through another object.
+  for (const object of objects) {
+    const sweep = sweepRows(object);
+    if (!sweep) continue;
+    const { kind, col, row } = object;
+    if (sweep.low < 0 || sweep.high >= height) {
+      problems.push(
+        `${name}: ${kind} at ${at(row)}, column ${col + 1} moves past the ${sweep.low < 0 ? 'bottom' : 'top'}`,
+      );
+    }
+    for (let r = Math.max(0, sweep.low); r <= Math.min(height - 1, sweep.high); r += 1) {
+      const other = cells[r][col];
+      if (other && other !== object) {
+        problems.push(`${name}: ${kind} at ${at(row)} crosses ${other.kind} at ${at(other.row)} in column ${col + 1}`);
       }
     }
   }

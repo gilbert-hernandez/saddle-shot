@@ -9,9 +9,12 @@
 // Starting values; balanced in SS-18.
 
 const DAY_1_KINDS = ['hay', 'fence', 'mud', 'chicken', 'arrowBundle', 'targetLarge', 'targetSmall', 'spectator'];
-const DAY_2_KINDS = [...DAY_1_KINDS, 'barrel', 'cart', 'squire', 'pig'];
-const DAY_3_KINDS = [...DAY_2_KINDS, 'herald', 'banner'];
-const DAY_4_KINDS = [...DAY_3_KINDS, 'rival'];
+// Special targets (SS-11) come in one a day: pennants on Day 2, swinging targets on Day 3, cart
+// targets on Day 4 and rider-carried targets from Day 5.
+const DAY_2_KINDS = [...DAY_1_KINDS, 'barrel', 'cart', 'squire', 'pig', 'pennant'];
+const DAY_3_KINDS = [...DAY_2_KINDS, 'herald', 'banner', 'targetSwing'];
+const DAY_4_KINDS = [...DAY_3_KINDS, 'rival', 'targetCart'];
+const DAY_5_KINDS = [...DAY_4_KINDS, 'targetCarried'];
 
 /** @typedef {{length: number, pool: [string, number][], maxBusyRun: number, kinds: string[]}} Day */
 
@@ -45,6 +48,7 @@ export const DAYS = [
       ['chicken-run', 2],
       ['squire-post', 2],
       ['pig-crossing', 2],
+      ['pennant-lists', 1],
     ],
     maxBusyRun: 3,
     kinds: DAY_2_KINDS,
@@ -63,6 +67,8 @@ export const DAYS = [
       ['herald-row', 2],
       ['squire-post', 1],
       ['pig-crossing', 2],
+      ['pennant-lists', 1],
+      ['swing-posts', 2],
     ],
     maxBusyRun: 3,
     kinds: DAY_3_KINDS,
@@ -81,6 +87,9 @@ export const DAYS = [
       ['double-jump', 1],
       ['pig-crossing', 1],
       ['rival-cut', 2],
+      ['swing-posts', 1],
+      ['cart-verge', 2],
+      ['pennant-lists', 1],
     ],
     maxBusyRun: 4,
     kinds: DAY_4_KINDS,
@@ -99,9 +108,13 @@ export const DAYS = [
       ['gauntlet', 1],
       ['squire-post', 1],
       ['rival-cut', 2],
+      ['swing-posts', 1],
+      ['cart-verge', 1],
+      ['carrier-ride', 2],
+      ['pennant-lists', 1],
     ],
     maxBusyRun: 4,
-    kinds: DAY_4_KINDS,
+    kinds: DAY_5_KINDS,
   },
   {
     length: 380,
@@ -117,9 +130,13 @@ export const DAYS = [
       ['banner-alley', 2],
       ['rival-cut', 1],
       ['rival-gauntlet', 2],
+      ['cart-verge', 1],
+      ['carrier-ride', 2],
+      ['pennant-lists', 1],
+      ['swing-posts', 1],
     ],
     maxBusyRun: 5,
-    kinds: DAY_4_KINDS,
+    kinds: DAY_5_KINDS,
   },
   {
     length: 420,
@@ -134,8 +151,12 @@ export const DAYS = [
       ['banner-alley', 3],
       ['pig-crossing', 1],
       ['rival-gauntlet', 2],
+      ['swing-posts', 1],
+      ['cart-verge', 1],
+      ['carrier-ride', 2],
+      ['pennant-lists', 1],
     ],
     maxBusyRun: 5,
-    kinds: DAY_4_KINDS,
+    kinds: DAY_5_KINDS,
   },
 ];

@@ -3,9 +3,9 @@ import { tileKey } from '../core/obstacles.js';
 import { targetCenter } from '../core/targets.js';
 import { toWorld } from './camera.js';
 
-// Popups float up and fade, in world space: a hit's points (and DEAD CENTER) above its target, a
-// penalty object hit's lost points (-N, in the warning color) above the object, and ROYAL VOLLEY!
-// above the rider when one is called (SS-10).
+// Popups float up and fade, in world space: a hit's points (and DEAD CENTER) above its target (where
+// it was on the landing tick, for a moving one), a penalty object hit's lost points (-N, in the
+// warning color) above the object, and ROYAL VOLLEY! above the rider when one is called (SS-10).
 export default class PopupsView {
   /**
    * @param {Phaser.Scene} scene
@@ -37,7 +37,9 @@ export default class PopupsView {
     const objects = event.type === 'targetHit' ? this.targets : this.penalties;
     const object = objects.find((o) => tileKey(o) === event.key);
     if (!object) return;
-    const center = targetCenter(object);
+    // A hit's target center is where it was on the landing tick: the landing spot less its offset,
+    // which also holds for moving targets (SS-11).
+    const center = event.type === 'targetHit' ? { x: event.x - event.dx, y: event.y - event.dy } : targetCenter(object);
     const at = toWorld(this.x0, center.x, center.y + (COURSE.tile / 2) * SUB);
     if (event.type === 'penaltyHit') {
       this.spawn(at, `-${event.points}`, VIEW.popup.penaltyColor, now);

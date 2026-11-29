@@ -2,6 +2,7 @@ import { RULES, SUB } from '../config/rules.js';
 import { BY_KIND, DAYS, EMPTY, SEGMENTS, SYMBOL_OF } from '../courses/index.js';
 import { byRowThenCol, parseSegment, trailColumns } from './courseCheck.js';
 import { nextInt, nextUint32, seedRng } from './rng.js';
+import { phaseCycle } from './targets.js';
 
 // Building a day's course: hand-made segments stitched in an order picked by a seeded RNG. The
 // RNG is seeded from the run seed and the day, so a course never uses the run's own random numbers.
@@ -12,7 +13,8 @@ import { nextInt, nextUint32, seedRng } from './rng.js';
  * @property {number} seed the run seed it was built from
  * @property {number} length rows
  * @property {{id: string, start: number}[]} segments in order, with the row each starts on
- * @property {import('./courseCheck.js').Placed[]} objects sorted by row, then column; moving ones have a dir
+ * @property {import('./courseCheck.js').Placed[]} objects sorted by row, then column; moving obstacles have a
+ *   dir, swinging and cart targets a phase
  */
 
 /** Every segment, parsed once. */
@@ -91,13 +93,13 @@ export function buildCourse(day, seed) {
   }
   objects.sort(byRowThenCol);
 
-  // Moving objects get a direction, drawn after the order so the draws never change it. A rival on
+  // Moving obstacles get a direction, drawn after the order so the draws never change it. A rival on
   // an edge column must start on the trail, so its direction is forced and draws nothing.
   const { first, last } = trailColumns();
   for (let i = 0; i < objects.length; i += 1) {
     const { kind, col } = objects[i];
     const { moves } = BY_KIND[kind];
-    if (!moves) continue;
+    if (moves !== 'cross' && moves !== 'rival') continue;
     let dir;
     if (moves === 'rival' && col === first) dir = -1;
     else if (moves === 'rival' && col === last) dir = 1;
@@ -107,6 +109,15 @@ export function buildCourse(day, seed) {
       dir = draw.value === 0 ? -1 : 1;
     }
     objects[i] = { ...objects[i], dir };
+  }
+  // Swinging and cart targets get a phase, drawn after every direction so a course without special
+  // targets draws exactly what it did before they existed (SS-11).
+  for (let i = 0; i < objects.length; i += 1) {
+    const cycle = phaseCycle(objects[i].kind);
+    if (cycle === 0) continue;
+    const draw = nextInt(rng, cycle);
+    rng = draw.rng;
+    objects[i] = { ...objects[i], phase: draw.value };
   }
   return { day, seed, length: start, segments, objects };
 }

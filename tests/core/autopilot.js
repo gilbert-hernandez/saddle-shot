@@ -7,8 +7,11 @@ import { targetAt, targetCenter } from '../../src/core/targets.js';
 
 // A deliberately simple test rider for whole-course tests (SS-9). It reads the course ahead: it
 // keeps to a free trail column, steers around blocking obstacles, jumps the jumpable ones, and
-// draws toward the next verge target, letting go when the aim lands on it. It treats moving
-// obstacles as if they stood where they are now, and reacts late, so it crashes now and then.
+// starts a draw toward a verge target on the tick that will put the shot on it, and lets go when the
+// aim lands on it. It treats moving
+// obstacles as if they stood where they are now, and reacts late, so it crashes now and then. It
+// leads moving targets (SS-11): it lets go when the aim lands where the target will be on the
+// landing tick.
 // Not a balancing bot: that's `npm run sim` (SS-12).
 
 const TILE = RULES.tile * SUB;
@@ -63,30 +66,59 @@ export function autopilot(state, course) {
   if (bow.side !== 0) {
     const side = /** @type {-1 | 1} */ (bow.side);
     const aim = aimFor({ side, x: rider.x, y: distance, speed: rider.speed, draw: bow.draw });
-    const onTarget = targetAt(course.objects, aim.x, aim.y) !== null;
+    const landing = { tick: state.tick + aim.flight, distance: distance + rider.speed * aim.flight };
+    const onTarget = targetAt(course.objects, aim.x, aim.y, landing) !== null;
     const keepDrawing = bow.draw < RULES.bow.minDrawTicks || (!onTarget && bow.draw < GIVE_UP);
     if (keepDrawing) mask |= side < 0 ? INPUT.DRAW_LEFT : INPUT.DRAW_RIGHT;
   } else if (bow.reload === 0 && state.quiver > 0 && (held & (INPUT.DRAW_LEFT | INPUT.DRAW_RIGHT)) === 0) {
-    const next = nextTarget(state, course);
-    if (next) mask |= targetCenter(next).x < rider.x ? INPUT.DRAW_LEFT : INPUT.DRAW_RIGHT;
+    const shot = shotNow(state, course);
+    if (shot) mask |= shot < 0 ? INPUT.DRAW_LEFT : INPUT.DRAW_RIGHT;
   }
   return mask;
 }
 
 /**
- * The nearest target ahead that hasn't been hit or missed, within reach.
+ * The clock moving targets are placed by, now.
+ * @param {import('../../src/core/engine.js').State} state
+ */
+function clockOf(state) {
+  return { tick: state.tick, distance: state.world.distance };
+}
+
+/**
+ * The side to start drawing on now, if a draw started this tick and let go when its range reaches
+ * an unsettled target would land on it (where a moving target will be by then), or 0.
  * @param {import('../../src/core/engine.js').State} state
  * @param {{objects: readonly import('../../src/core/courseCheck.js').Placed[]}} course
+ * @returns {number}
  */
-function nextTarget(state, course) {
-  const distance = state.world.distance;
-  return (
-    course.objects.find((o) => {
-      if (o.category !== 'target') return false;
-      const key = tileKey(o);
-      if (state.targetsHit.includes(key) || state.targetsMissed.includes(key)) return false;
-      const ahead = targetCenter(o).y - distance;
-      return ahead > 2 * TILE && ahead < TARGET_ROWS * TILE;
-    }) ?? null
-  );
+function shotNow(state, course) {
+  const { rider, world } = state;
+  const distance = world.distance;
+  const { minDrawTicks, fullDrawTicks } = RULES.bow;
+  // Objects are sorted by row; a carrier can be a few rows short of its row, or well past it.
+  const { objects } = course;
+  const fromRow = Math.floor(distance / TILE) - 2 * TARGET_ROWS;
+  let i = 0;
+  for (let step = 1 << 16; step > 0; step >>= 1) {
+    if (i + step <= objects.length && objects[i + step - 1].row < fromRow) i += step;
+  }
+  for (; i < objects.length; i += 1) {
+    const o = objects[i];
+    if (o.row * TILE > distance + 2 * TARGET_ROWS * TILE) break;
+    if (o.category !== 'target') continue;
+    const key = tileKey(o);
+    if (state.targetsHit.includes(key) || state.targetsMissed.includes(key)) continue;
+    const now = targetCenter(o, clockOf(state));
+    const ahead = now.y - distance;
+    if (ahead < 0 || ahead > TARGET_ROWS * TILE) continue;
+    const side = now.x < rider.x ? -1 : 1;
+    for (let draw = minDrawTicks; draw <= fullDrawTicks; draw += 1) {
+      const y = distance + rider.speed * draw;
+      const aim = aimFor({ side, x: rider.x, y, speed: rider.speed, draw });
+      const landing = { tick: state.tick + draw + aim.flight, distance: y + rider.speed * aim.flight };
+      if (targetAt(course.objects, aim.x, aim.y, landing)?.target === o) return side;
+    }
+  }
+  return 0;
 }

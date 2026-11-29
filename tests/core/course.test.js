@@ -3,6 +3,7 @@ import { buildCourse, cachedCourses, courseFor, courseGrid, courseToAscii } from
 import { parseSegment, validateGrid } from '../../src/core/courseCheck.js';
 import { createState } from '../../src/core/engine.js';
 import { hashJson } from '../../src/core/hash.js';
+import { phaseCycle } from '../../src/core/targets.js';
 import { DAYS, SEGMENTS } from '../../src/courses/index.js';
 import { deepFreeze, numbersIn, run } from './helpers.js';
 
@@ -14,8 +15,9 @@ const SEEDS = Array.from({ length: 200 }, (_, i) => Math.imul(i + 1, 2654435761)
 
 // Recorded with seed 12345. A change here means course content or the building rules changed:
 // update on purpose, and once scores exist, bump rulesVersion.
+// SS-11: special-target segments joined the Day 2-7 pools; Day 1 is unchanged.
 const COURSE_SEED = 12345;
-const COURSE_FINGERPRINTS = [2035234814, 20508778, 520040876, 1710611681, 2325496702, 2957836399, 1447231686];
+const COURSE_FINGERPRINTS = [2035234814, 3702490127, 3204683987, 1279385028, 3810137040, 3422985675, 2954605238];
 
 describe('courseFor', () => {
   it('returns the same frozen course for the same day and seed', () => {
@@ -92,6 +94,25 @@ describe('buildCourse', () => {
     }
     expect(dirs).toEqual(new Set([-1, 1]));
     expect(rivals).toBeGreaterThan(0);
+  });
+
+  it('gives swinging and cart targets a seeded phase within their cycle, drawn after directions (SS-11)', () => {
+    const phases = new Set();
+    let carriers = 0;
+    for (const seed of SEEDS.slice(0, 50)) {
+      for (const object of buildCourse(7, seed).objects) {
+        const cycle = phaseCycle(object.kind);
+        expect('phase' in object, `${object.kind} at row ${object.row}`).toBe(cycle > 0);
+        if (object.kind === 'targetCarried') carriers += 1;
+        if (cycle === 0) continue;
+        expect(Number.isInteger(object.phase)).toBe(true);
+        expect(object.phase).toBeGreaterThanOrEqual(0);
+        expect(object.phase).toBeLessThan(cycle);
+        phases.add(`${object.kind}:${object.phase}`);
+      }
+    }
+    expect(phases.size).toBeGreaterThan(1);
+    expect(carriers).toBeGreaterThan(0);
   });
 
   it('gives integer-only plain data', () => {

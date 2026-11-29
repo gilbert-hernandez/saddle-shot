@@ -8,7 +8,7 @@ import { INPUT, pressed, steerDirection } from './input.js';
 import { laneCenters, tileKey, touching, touchingPickups } from './obstacles.js';
 import { changePace, createRider, easeSpeed, respawnRider, steer, updateJump } from './rider.js';
 import { seedRng } from './rng.js';
-import { hitPoints, targetAt, targetsPassed, unresolvedTargets } from './targets.js';
+import { hitPoints, targetAt, targetSize, targetsPassed, unresolvedTargets } from './targets.js';
 import { createWorld, scrollWorld } from './world.js';
 
 // The rules engine: createState(seed, day) starts a run, step(state, input) advances it one 60 Hz
@@ -64,7 +64,7 @@ export { RULES_VERSION } from '../config/rules.js';
  */
 
 /**
- * An arrow landing on a target. `base` is ring points plus any dead-center bonus; `points` is that
+ * An arrow landing on a target. `base` is ring points (ring × the kind's value) plus any dead-center bonus; `points` is that
  * times the pace multiplier (rounded down) times `crowd`, the crowd multiplier the arrow was fired
  * with. x, y is the landing spot and dx, dy its offset from the target's center (sub-px), for the
  * hit mark.
@@ -153,18 +153,19 @@ function insertSorted(list, key) {
  * Score arrows that just landed, in landing order. Each hit's targetHit or penaltyHit follows its
  * arrowLanded, and any crowd change it causes follows that.
  * @param {CourseLike} course
- * @param {{score: number, targetsHit: number[], crowd: import('./crowd.js').Crowd}} scored
+ * @param {{score: number, targetsHit: number[], crowd: import('./crowd.js').Crowd, world: import('./world.js').World}} scored
  * @param {import('./bow.js').Arrow[]} landed
  * @param {import('./bow.js').BowEvent[]} landings the arrowLanded events, one per landed arrow
  * @param {Event[]} events
  */
-function scoreLandings(course, { score, targetsHit, crowd }, landed, landings, events) {
+function scoreLandings(course, { score, targetsHit, crowd, world }, landed, landings, events) {
   for (let i = 0; i < landed.length; i += 1) {
     const arrow = landed[i];
     const landing = landings[i];
     const { tick } = landing;
     events.push(landing);
-    const hit = targetAt(course.objects, arrow.toX, arrow.toY);
+    // Moving targets are where they are on the landing tick, with the rider where it started it.
+    const hit = targetAt(course.objects, arrow.toX, arrow.toY, { tick, distance: world.distance });
     if (!hit) {
       const struck = penaltyAt(course.objects, arrow.toX, arrow.toY);
       if (!struck) continue;
@@ -185,7 +186,7 @@ function scoreLandings(course, { score, targetsHit, crowd }, landed, landings, e
     }
     const { target, ring, deadCenter, dx, dy } = hit;
     const key = tileKey(target);
-    const { base, points } = hitPoints(ring, deadCenter, arrow.pace, arrow.crowd);
+    const { base, points } = hitPoints(ring, deadCenter, arrow.pace, arrow.crowd, targetSize(target.kind).value);
     score += points;
     if (!targetsHit.includes(key)) targetsHit = insertSorted(targetsHit, key);
     events.push({

@@ -6,16 +6,19 @@ import { tileKey } from '../../src/core/obstacles.js';
 import { autopilot } from './autopilot.js';
 
 // SS-9: whole Day 1 courses, with obstacles, targets, the bow, the quiver, pickups and horseshoes
-// all in play at once, and the crowd (SS-10). The seeds are fixed, so the results are too.
+// all in play at once, and the crowd (SS-10). SS-11: Days 2-7 too, for the special targets. The
+// seeds are fixed, so the results are too.
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
-/** Ten minutes of ticks: far more than any Day 1 run needs. */
+/** Seeds for each later day. */
+const LATER_SEEDS = [1, 2, 3];
+/** Ten minutes of ticks: far more than any run needs. */
 const CAP = 36_000;
 
-/** @param {number} seed */
-function playDay1(seed) {
-  const course = courseFor(1, seed);
-  let state = createState(seed, 1);
+/** @param {number} day @param {number} seed */
+function playDay(day, seed) {
+  const course = courseFor(day, seed);
+  let state = createState(seed, day);
   /** @type {import('../../src/core/engine.js').Event[]} */
   const events = [];
   /** Ticks where the meter left 0..full, or the score moved by other than its hits and penalties. */
@@ -37,10 +40,12 @@ function playDay1(seed) {
   return { course, state, events, broken };
 }
 
-const runs = SEEDS.map((seed) => ({ seed, ...playDay1(seed) }));
-const count = (type) => runs.reduce((n, r) => n + r.events.filter((e) => e.type === type).length, 0);
+const day1 = SEEDS.map((seed) => ({ day: 1, seed, ...playDay(1, seed) }));
+const later = [2, 3, 4, 5, 6, 7].flatMap((day) => LATER_SEEDS.map((seed) => ({ day, seed, ...playDay(day, seed) })));
+const runs = [...day1, ...later];
+const count = (type) => day1.reduce((n, r) => n + r.events.filter((e) => e.type === type).length, 0);
 
-describe('Day 1 playthrough', () => {
+describe('whole-course playthroughs', () => {
   it('ends every run, finished or out of horseshoes', () => {
     for (const { state } of runs) {
       expect(state.finished || state.over).toBe(true);
@@ -81,7 +86,13 @@ describe('Day 1 playthrough', () => {
     for (const { broken } of runs) expect(broken).toEqual([]);
   });
 
-  it('takes 60-120 s at Trot with no crashes', () => {
+  it('hits every kind of special target across Days 2-7, leading the moving ones (SS-11)', () => {
+    const kinds = new Set(later.flatMap((r) => r.events.filter((e) => e.type === 'targetHit').map((e) => e.kind)));
+    for (const kind of ['pennant', 'targetSwing', 'targetCart', 'targetCarried'])
+      expect(kinds.has(kind), kind).toBe(true);
+  });
+
+  it('takes Day 1 60-120 s at Trot with no crashes', () => {
     for (const seed of SEEDS) {
       const course = courseFor(1, seed);
       let state = createState(seed, 1);

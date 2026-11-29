@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createState, fingerprint, step } from '../../src/core/engine.js';
+import { phaseCycle } from '../../src/core/targets.js';
+import { autopilot } from './autopilot.js';
+import { fixtureCourse } from './helpers.js';
 import { SCRIPT_FINGERPRINT, SCRIPT_SEED, inputScript } from './script.js';
 
 /** Every state and event list of a scripted run. */
@@ -57,5 +60,78 @@ describe('determinism', () => {
 
   it('fingerprints different states differently', () => {
     expect(fingerprint(createState(1))).not.toBe(fingerprint(createState(2)));
+  });
+});
+
+describe('determinism with special targets (SS-11)', () => {
+  // One of each special target on a test course, ridden by the autopilot, which leads moving ones.
+  const course = fixtureCourse(
+    [
+      '...........',
+      '...........',
+      '.T.........',
+      '...........',
+      '.........T.',
+      '...........',
+      '...........',
+      '...........',
+      '........t..',
+      '..R........',
+      '...........',
+      '...........',
+      '...........',
+      '...........',
+      '...........',
+      '...........',
+      '.........C.',
+      '...........',
+      '...........',
+      '...........',
+      '...........',
+      '.S.........',
+      '...........',
+      '...........',
+      '.......S...',
+      '...........',
+      '...........',
+      '..P........',
+      '...........',
+      '........P..',
+      '...........',
+      '...........',
+    ],
+    { offset: 6 },
+  );
+  // Phases as a built course would have them.
+  course.objects = course.objects.map((o, i) =>
+    phaseCycle(o.kind) > 0 ? { ...o, phase: (i * 37) % phaseCycle(o.kind) } : o,
+  );
+
+  /** @param {number} seed */
+  function ride(seed) {
+    let state = createState(seed);
+    const states = [];
+    const events = [];
+    for (let i = 0; i < 1500; i += 1) {
+      const out = step(state, autopilot(state, course), course);
+      state = out.state;
+      states.push(state);
+      events.push(...out.events);
+    }
+    return { state, states, events };
+  }
+
+  it('hits every kind of special target, the same way every time', () => {
+    const a = ride(7);
+    const b = ride(7);
+    const hits = a.events.filter((e) => e.type === 'targetHit');
+    const kinds = new Set(hits.map((e) => e.kind));
+    for (const kind of ['pennant', 'targetSwing', 'targetCart', 'targetCarried', 'targetLarge']) {
+      expect(kinds.has(kind), kind).toBe(true);
+    }
+    expect(b.events.filter((e) => e.type === 'targetHit')).toEqual(hits);
+    expect(b.state.score).toBe(a.state.score);
+    expect(fingerprint(b.state)).toBe(fingerprint(a.state));
+    expect(b.states).toEqual(a.states);
   });
 });

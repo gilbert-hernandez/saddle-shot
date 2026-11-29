@@ -179,10 +179,18 @@ describe('moving obstacles', () => {
     '...........',
   ];
 
-  it('marks only chicken, pig and rival as moving, each with a footprint', () => {
-    const moving = Object.values(LEGEND).filter((s) => s.moves);
+  it('marks chicken, pig and rival as moving obstacles with footprints, and the moving targets without', () => {
+    const moving = Object.values(LEGEND).filter((s) => s.moves && s.category === 'obstacle');
     expect(moving.map((s) => s.kind).sort()).toEqual(['chicken', 'pig', 'rival']);
-    for (const symbol of Object.values(LEGEND)) expect(Boolean(symbol.footprint)).toBe(Boolean(symbol.moves));
+    const targets = Object.values(LEGEND).filter((s) => s.moves && s.category === 'target');
+    expect(targets.map((s) => s.kind).sort()).toEqual(['targetCarried', 'targetCart', 'targetSwing']);
+    for (const symbol of Object.values(LEGEND)) {
+      expect(Boolean(symbol.footprint)).toBe(Boolean(symbol.moves) && symbol.category === 'obstacle');
+    }
+    expect(LEGEND.P).toMatchObject({ kind: 'pennant', category: 'target', moves: null });
+    expect(LEGEND.S).toMatchObject({ kind: 'targetSwing', moves: 'swing' });
+    expect(LEGEND.C).toMatchObject({ kind: 'targetCart', rows: 2, moves: 'roll' });
+    expect(LEGEND.R).toMatchObject({ kind: 'targetCarried', moves: 'carried', blocks: false, jump: false });
     expect(LEGEND.k).toMatchObject({ jump: true, blocks: false, moves: 'cross' });
     expect(LEGEND.p).toMatchObject({ blocks: true, moves: 'cross' });
     expect(LEGEND.r).toMatchObject({ blocks: true, moves: 'rival' });
@@ -239,5 +247,71 @@ describe('moving obstacles', () => {
     ];
     expect(problems(rows)).toEqual([expect.stringMatching(/rival at row 5, column 6 is in the first or last 2 rows/)]);
     expect(problems(rows.map((r) => r.replace('r', 'b')))).toEqual([]);
+  });
+});
+
+describe('validateGrid: cart and carried targets (SS-11)', () => {
+  // 14 rows; `line` is the written line (0 = top), so the row is 13 - line.
+  const blank = () => Array.from({ length: 14 }, () => '...........');
+  /** @param {[number, number, string][]} placed [line, col, symbol] */
+  const rowsWith = (placed) => {
+    const rows = blank();
+    for (const [line, col, char] of placed) rows[line] = rows[line].slice(0, col) + char + rows[line].slice(col + 1);
+    return rows;
+  };
+
+  it('accepts a cart and a carrier with clear columns', () => {
+    expect(
+      problems(
+        rowsWith([
+          [8, 9, 'C'],
+          [8, 2, 'R'],
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('rejects a cart rolling into a spectator, naming both', () => {
+    // The cart covers rows 5-6 and rolls over rows 3-8; the spectator is on row 8.
+    expect(
+      problems(
+        rowsWith([
+          [8, 9, 'C'],
+          [5, 9, 's'],
+        ]),
+      ),
+    ).toEqual(['test: targetCart at row 9 crosses spectator at row 6 in column 10']);
+  });
+
+  it('rejects a cart rolling past the segment', () => {
+    expect(problems(rowsWith([[12, 9, 'C']]))).toEqual(['test: targetCart at row 13, column 10 moves past the bottom']);
+  });
+
+  it('rejects a carrier riding past the top of its segment', () => {
+    // Written on row 7, a carrier is missed on row 14, past the top row 13.
+    expect(problems(rowsWith([[6, 2, 'R']]))).toEqual(['test: targetCarried at row 7, column 3 moves past the top']);
+  });
+
+  it('rejects a carrier riding through a target in its column', () => {
+    expect(
+      problems(
+        rowsWith([
+          [8, 2, 'R'],
+          [11, 2, 'T'],
+        ]),
+      ),
+    ).toEqual(['test: targetCarried at row 9 crosses targetLarge at row 12 in column 3']);
+  });
+
+  it('never blocks the trail with a carrier next to it', () => {
+    expect(
+      problems(
+        rowsWith([
+          [8, 3, 'R'],
+          [8, 4, 'b'],
+          [8, 5, 'b'],
+        ]),
+      ),
+    ).toEqual([]);
   });
 });

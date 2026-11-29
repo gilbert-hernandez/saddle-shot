@@ -6,17 +6,20 @@
 //   blocks     the rider can't pass through it, on the ground or in the air (a crash)
 //   jump       the rider must be in the air to pass it (a crash on the ground)
 //   moves      null for a still object; 'cross' runs sideways across the trail, 'rival' rides up
-//              the trail and cuts one lane across. A moving object is written at the tile where the
-//              rider meets it, and the course builder gives it a direction (SS-5).
+//              the trail and cuts one lane across. A moving obstacle is written at the tile where the
+//              rider meets it, and the course builder gives it a direction (SS-5). Moving targets
+//              (SS-11): 'swing' swings along the course on its post, 'roll' rolls up and down its
+//              verge column, 'carried' is a rival riding up the verge (written where the rider meets
+//              it). The builder gives swinging and rolling targets a phase.
 //   footprint  for a moving object, the tiles it can crash the rider on, as [rows, columns] from the
 //              tile it's written on, for one moving right; mirrored for one moving left. Checked
 //              against the real engine by tests/core/agreement.test.js.
 //
-// '.' is an empty tile. SS-11 adds pennants here.
+// '.' is an empty tile. Special targets (SS-11) use capital letters, like the target butt T.
 
 /** @typedef {'obstacle' | 'pickup' | 'target' | 'penalty'} Category */
 
-/** @typedef {'cross' | 'rival'} Motion */
+/** @typedef {'cross' | 'rival' | 'swing' | 'roll' | 'carried'} Motion */
 
 /**
  * @typedef {object} Symbol
@@ -78,6 +81,10 @@ export const LEGEND = {
   a: symbol('arrowBundle', 'pickup'),
   T: symbol('targetLarge', 'target'),
   t: symbol('targetSmall', 'target'),
+  P: symbol('pennant', 'target'),
+  S: symbol('targetSwing', 'target', { moves: 'swing' }),
+  C: symbol('targetCart', 'target', { rows: 2, moves: 'roll' }),
+  R: symbol('targetCarried', 'target', { moves: 'carried' }),
   s: symbol('spectator', 'penalty'),
   e: symbol('herald', 'penalty'),
   n: symbol('banner', 'penalty'),

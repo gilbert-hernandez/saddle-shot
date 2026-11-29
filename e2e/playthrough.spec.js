@@ -37,14 +37,16 @@ function nextTarget(page) {
     const s = scene.engine;
     if (!window.__GAME__.scene.isActive('Course') || s.finished || s.over) return null;
     const tile = 32 * 256;
+    // Moving targets (SS-11) are placed by the tick and the rider's distance.
+    const clock = { tick: s.tick, distance: s.world.distance };
     const found = scene.course.objects.find((o) => {
       if (o.category !== 'target') return false;
       const key = tileKey(o);
       if (s.targetsHit.includes(key) || s.targetsMissed.includes(key)) return false;
-      const ahead = targetCenter(o).y - s.world.distance;
+      const ahead = targetCenter(o, clock).y - s.world.distance;
       return ahead > 3 * tile && ahead < 8 * tile;
     });
-    return found ? { key: tileKey(found), side: targetCenter(found).x < s.rider.x ? -1 : 1 } : null;
+    return found ? { key: tileKey(found), side: targetCenter(found, clock).x < s.rider.x ? -1 : 1 } : null;
   });
 }
 
@@ -64,7 +66,9 @@ async function shootAt(page, side) {
     if (bow.side === 0) return false;
     if (bow.draw > 80) return true;
     const aim = aimFor({ side: bow.side, x: rider.x, y: world.distance, speed: rider.speed, draw: bow.draw });
-    return bow.draw >= 6 && targetAt(scene.course.objects, aim.x, aim.y) !== null;
+    // Where moving targets will be when the arrow lands (SS-11).
+    const landing = { tick: scene.engine.tick + aim.flight, distance: world.distance + rider.speed * aim.flight };
+    return bow.draw >= 6 && targetAt(scene.course.objects, aim.x, aim.y, landing) !== null;
   });
   await page.keyboard.up(key);
   await waitFrames(page, 2);

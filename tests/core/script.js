@@ -54,4 +54,5 @@ export const SCRIPT_SEED = 12345;
 // change moves it, bump RULES_VERSION if scores or bot behavior changed, then update this value.
 // SS-9: the run gained `finished` (rules version 2).
 // SS-10: the run gained `crowd`, and arrows carry the crowd multiplier (rules version 3).
-export const SCRIPT_FINGERPRINT = 564575197;
+// SS-11: special targets (rules version 4); only the recorded rules version moved it.
+export const SCRIPT_FINGERPRINT = 6969520;

@@ -122,3 +122,35 @@ export function setCrowd(page, { meter, volley = false, peak = 1 }) {
     { meter, volley, peak },
   );
 }
+
+/**
+ * From Title, go through Day `day`'s intro into its course, with the HUD up (SS-11). Until the
+ * tournament runs days in order (SS-12), later days are reached only this way, in dev builds.
+ * @param {import('@playwright/test').Page} page
+ * @param {number} day
+ */
+export async function startDay(page, day) {
+  await page.evaluate((d) => window.__GAME__.scene.getScene('Title').scene.start('CourseIntro', { day: d }), day);
+  // The intro moves on by itself after a moment, which a busy machine can take, so it may be gone.
+  await page.waitForFunction(() => ['CourseIntro', 'UI'].some((k) => window.__GAME__.scene.isActive(k)));
+  if (await page.evaluate(() => window.__GAME__.scene.isActive('CourseIntro'))) await page.keyboard.press('Enter');
+  await waitForScene(page, 'UI');
+  await waitFrames(page);
+}
+
+/**
+ * Move the Course scene's rider to `rows` rows short of `row`, keeping everything else.
+ * @param {import('@playwright/test').Page} page
+ * @param {number} row
+ * @param {number} rows
+ */
+export function rideTo(page, row, rows) {
+  return page.evaluate(
+    ([r, n]) => {
+      const scene = window.__GAME__.scene.getScene('Course');
+      const distance = (r - n) * 32 * 256;
+      scene.engine = { ...scene.engine, world: { ...scene.engine.world, distance } };
+    },
+    [row, rows],
+  );
+}

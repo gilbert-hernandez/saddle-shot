@@ -5,7 +5,7 @@
 // second. Times are in ticks.
 
 /** Rises with any change that affects scores or bot behavior. Scores compare only within one. */
-export const RULES_VERSION = 3;
+export const RULES_VERSION = 4;
 
 export const SUB = 256;
 
@@ -105,13 +105,25 @@ export const RULES = {
   // Targets (SS-7): circles centered on their tile, radius and dead-center radius in px, 10 rings of
   // equal width. A target with no hits is missed once the rider is missRows rows past its center;
   // tests/core/targets.test.js checks that's far enough that a missed target can't be hit after.
+  // Each ring scores its number times the kind's value (SS-11: pennants are worth 2 per ring).
+  // Special targets (SS-11): a swinging target moves along the course around its tile center by up
+  // to amplitudePx, once every periodTicks; a cart target rolls travelRows rows either way along its
+  // column at speed sub-px per tick; a carried target waits until the rider is rideRows rows short of
+  // it, then rides up its verge covering num/den of the rider's ground. Starting values; tuned in SS-18.
   targets: {
     kinds: {
-      targetLarge: { radius: 16, deadCenter: 1 },
-      targetSmall: { radius: 12, deadCenter: 1 },
+      targetLarge: { radius: 16, deadCenter: 1, value: 1 },
+      targetSmall: { radius: 12, deadCenter: 1, value: 1 },
+      pennant: { radius: 8, deadCenter: 1, value: 2 },
+      targetSwing: { radius: 12, deadCenter: 1, value: 1 },
+      targetCart: { radius: 14, deadCenter: 1, value: 1 },
+      targetCarried: { radius: 12, deadCenter: 1, value: 1 },
     },
     rings: 10,
     missRows: 6,
+    swing: { periodTicks: 96, amplitudePx: 8 },
+    cart: { travelRows: 2, speed: 128 },
+    carried: { num: 1, den: 2, rideRows: 8 },
   },
   // Points: ring points (10 inner .. 1 outer) plus the dead-center bonus, times the multiplier for
   // the pace the arrow was fired at (num/den, rounded down).
