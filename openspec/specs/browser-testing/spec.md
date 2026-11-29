@@ -17,7 +17,7 @@ The project SHALL provide a command that starts this project's own servers, runs
 - **THEN** the tests still run against Saddle Shot
 
 ### Requirement: Scene flow coverage
-Browser tests SHALL cover boot to Title, Title to the course intro and course, pause and resume, ending a course through the Bonus Range and Tally to the next day, game over back to Title, window scaling, the version label and the placeholder fallback. They SHALL also play a scripted run on a fixed seed from Title through a whole Day 1 course to the end screen, checking that the score shown matches the engine's and that PLAY AGAIN starts a new Day 1, and SHALL cover losing the last horseshoe leading to the GAME OVER end screen.
+Browser tests SHALL cover boot to Title, Title to the course intro and course, pause and resume, ending a course through the Bonus Range and Tally to the next day, game over back to Title, window scaling, the version label and the placeholder fallback. They SHALL also play a scripted run on a fixed seed from Title through a whole Day 1 course, through the Bonus Range and Tally, to the Day 2 course, checking that the score and horseshoes carried into Day 2 match the engine's and the tournament's; SHALL cover losing the last horseshoe on a later day leading to the GAME OVER end screen with the run score and PLAY AGAIN starting a new Day 1; and SHALL cover walking all 7 days to the TOURNAMENT WON end screen.
 
 #### Scenario: Flow breaks
 - **WHEN** a change stops Pause from resuming the course
@@ -29,6 +29,10 @@ Browser tests SHALL cover boot to Title, Title to the course intro and course, p
 
 #### Scenario: Course never ends
 - **WHEN** a change stops a course from reaching its finish line
+- **THEN** `npm run e2e` fails
+
+#### Scenario: Carry-over breaks
+- **WHEN** a change starts Day 2 with 3 horseshoes and a score of 0 after a clean, scoring Day 1
 - **THEN** `npm run e2e` fails
 
 ### Requirement: Focus-safe tests

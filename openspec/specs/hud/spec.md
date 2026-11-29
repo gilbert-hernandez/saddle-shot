@@ -6,7 +6,7 @@ What the overlay on top of a course shows while it is played, and that every val
 ## Requirements
 
 ### Requirement: Minimal HUD
-While a course runs, the HUD SHALL show the day, the score, the arrows left in the quiver, the horseshoes left, the current pace (Trot, Canter or Gallop), the crowd multiplier, a crowd meter filled in proportion to the meter, and `ROYAL VOLLEY` while one is ready, each read from the course's engine state every frame. After a dry draw the quiver SHALL briefly show EMPTY. The HUD SHALL NOT show values for features that don't exist yet.
+While a course runs, the HUD SHALL show the day, the run score (the score carried from earlier days plus the day's score so far), the arrows left in the quiver, the horseshoes left (one icon each, up to the configured cap), the current pace (Trot, Canter or Gallop), the crowd multiplier, a crowd meter filled in proportion to the meter, and `ROYAL VOLLEY` while one is ready, each read from the course's engine state and the tournament every frame. After a dry draw the quiver SHALL briefly show EMPTY. The HUD SHALL NOT show values for features that don't exist yet.
 
 #### Scenario: Values follow the engine
 - **WHEN** the rider spurs to Canter, fires an arrow that scores 7 and crashes once
@@ -14,7 +14,15 @@ While a course runs, the HUD SHALL show the day, the score, the arrows left in t
 
 #### Scenario: No stub values
 - **WHEN** a course is running
-- **THEN** every value on the HUD comes from the engine state, and nothing is shown for features that don't exist yet (special targets, tally lines)
+- **THEN** every value on the HUD comes from the engine state or the tournament, and nothing is shown for features that don't exist yet (tally lines, bonus range)
+
+#### Scenario: Run score on a later day
+- **WHEN** Day 2 starts after a Day 1 score of 140
+- **THEN** the HUD shows SCORE 140, and a hit worth 8 makes it SCORE 148
+
+#### Scenario: More than three horseshoes
+- **WHEN** a day starts with 5 horseshoes
+- **THEN** the HUD shows 5 horseshoe icons, and one fewer after a crash
 
 #### Scenario: Crowd follows the engine
 - **WHEN** the meter rises from 2 to 3

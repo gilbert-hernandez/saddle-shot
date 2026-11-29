@@ -145,7 +145,7 @@ The game SHALL run as many whole engine ticks per rendered frame as the elapsed 
 - **THEN** no more than the configured maximum of ticks run, and the excess time is dropped
 
 ### Requirement: Runs on a course
-A run SHALL be created for a seed and a day (1 to 7, Day 1 if none is given), and its state SHALL record both. The run SHALL use the course built for that day and seed, and SHALL NOT copy the course into its state. An invalid day SHALL be rejected with an error naming it.
+A run SHALL be created for a seed and a day (1 to 7, Day 1 if none is given), and its state SHALL record both. The run SHALL use the course built for that day and seed, and SHALL NOT copy the course into its state. An invalid day SHALL be rejected with an error naming it. A run MAY be created with a number of horseshoes, from 1 to the configured cap; without one it SHALL start with the configured starting number. An invalid number of horseshoes SHALL be rejected with an error naming it. The run's random draws SHALL start from the seed mixed with the day, so that Day 1 starts from the seed itself and every day of one seed draws differently.
 
 #### Scenario: Day recorded
 - **WHEN** a run is created for seed 12345 and Day 3
@@ -154,6 +154,18 @@ A run SHALL be created for a seed and a day (1 to 7, Day 1 if none is given), an
 #### Scenario: Invalid day
 - **WHEN** a run is created for day 0 or day 8
 - **THEN** creating it throws an error naming the day
+
+#### Scenario: Carried horseshoes
+- **WHEN** a run is created for Day 4 with 2 horseshoes
+- **THEN** it starts with 2 horseshoes, and its second crash ends it
+
+#### Scenario: Invalid horseshoes
+- **WHEN** a run is created with 0 horseshoes or more than the cap
+- **THEN** creating it throws an error naming the number
+
+#### Scenario: Day 1 unchanged
+- **WHEN** a run is created for a seed and Day 1, with or without horseshoes given at the starting number
+- **THEN** its state is identical to the one created for that seed and Day 1 before this change
 
 ### Requirement: Per-tick input mask
 Each tick's input SHALL be one integer whose bits mean steer left, steer right, spur, rein, draw left, draw right and jump. Steer bits act every tick they are set, and setting both cancels them. Spur, rein and jump act only on the tick their bit turns on. Draw bits act while held: holding one draws the bow on that side and letting go releases it.
