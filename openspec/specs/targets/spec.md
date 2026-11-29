@@ -50,19 +50,27 @@ A target SHALL accept any number of hits, and each SHALL score. Each hit SHALL r
 - **THEN** two hits are reported with offsets matching their landing spots and the score rises by 16
 
 ### Requirement: Pace multiplier
-A hit's points SHALL be its ring points plus any dead-center bonus, multiplied by the multiplier for the pace the rider was at when the arrow was released and rounded down. The multipliers SHALL come from the rules configuration and start at ×1 for Trot, ×1.5 for Canter and ×2 for Gallop. Changing pace while the arrow is in flight SHALL NOT change its points.
+A hit's points SHALL be its ring points plus any dead-center bonus, multiplied by the multiplier for the pace the rider was at when the arrow was released and rounded down, then multiplied by the crowd multiplier at the moment the arrow was released. The pace multipliers SHALL come from the rules configuration and start at ×1 for Trot, ×1.5 for Canter and ×2 for Gallop. Changing pace or crowd level while the arrow is in flight SHALL NOT change its points.
 
 #### Scenario: Gallop doubles
-- **WHEN** an arrow fired at Gallop lands in ring 8
+- **WHEN** an arrow fired at Gallop with the crowd at ×1 lands in ring 8
 - **THEN** it scores 16
 
 #### Scenario: Canter rounds down
-- **WHEN** an arrow fired at Canter lands in ring 5
+- **WHEN** an arrow fired at Canter with the crowd at ×1 lands in ring 5
 - **THEN** it scores 7
 
 #### Scenario: Pace changed in flight
 - **WHEN** an arrow is fired at Trot and the rider spurs to Canter before it lands in ring 6
 - **THEN** it scores 6
+
+#### Scenario: Crowd multiplies after pace
+- **WHEN** an arrow fired at Canter with the crowd at ×3 lands in ring 5
+- **THEN** it scores 21
+
+#### Scenario: Crowd changed in flight
+- **WHEN** an arrow is fired with the crowd at ×2 and another arrow's hit raises the crowd to ×3 before it lands in ring 9 at Trot
+- **THEN** it scores 18
 
 ### Requirement: Missed targets
 A target with no hits SHALL be reported as missed, exactly once, on the first tick the rider's distance passes the configured number of rows beyond the target's center. A target that has been hit SHALL never be reported as missed. The miss distance SHALL be large enough, given the configured ranges, speeds, wobble, radii and respawn distance, that no arrow can hit a target after it is reported missed, including arrows already in flight and shots taken after a crash puts the rider back. Misses SHALL be checked only while the rider moves: not during a crash and not after the run is over. Once a run is finished and no arrows are left in flight, every target on the course that is neither hit nor reported missed SHALL be reported missed on that tick, in course order, so that every target of a finished course ends up hit or missed.
@@ -92,7 +100,7 @@ A target with no hits SHALL be reported as missed, exactly once, on the first ti
 - **THEN** that target is hit, not missed, and the remaining unhit targets are reported missed on the tick the arrow lands
 
 ### Requirement: Running score
-The run state SHALL hold the run's score, starting at 0 and rising by each hit's points, and the targets hit and missed so far. Arrows that land during a crash or after the run is over SHALL still score. The same seed and inputs SHALL always give the same score.
+The run state SHALL hold the run's score, starting at 0, rising by each hit's points and falling by each penalty object hit's cost, never below 0, and the targets hit and missed so far. Arrows that land during a crash or after the run is over SHALL still score and still cost. The same seed and inputs SHALL always give the same score.
 
 #### Scenario: Score starts at zero
 - **WHEN** a run is created
@@ -105,3 +113,7 @@ The run state SHALL hold the run's score, starting at 0 and rising by each hit's
 #### Scenario: Replay gives the same score
 - **WHEN** the same seed and inputs are run twice
 - **THEN** both runs end with the same score and the same targets hit and missed
+
+#### Scenario: Score never negative
+- **WHEN** the score is 0 and an arrow lands on a penalty object
+- **THEN** the score stays 0
