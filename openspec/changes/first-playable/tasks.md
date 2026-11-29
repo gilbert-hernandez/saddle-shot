@@ -36,5 +36,5 @@
   - Losing all three horseshoes ends on GAME OVER with the score.
   - `?seed=123` gives the same course twice in a row. The production build (`npm run build && npm run preview`) ignores it.
   - The console shows only the placeholder warning.
-- [ ] 6.2 Attach the `npm run record` video (.mp4, or .webm) to SS-9 in Vikunja and note the change name and attachment in a comment. Verify that the attachment shows on the ticket.
+- [x] 6.2 Attach the `npm run record` video (.mp4, or .webm) to SS-9 in Vikunja and note the change name and attachment in a comment. Verify that the attachment shows on the ticket.
 - [x] 6.3 Bump `package.json` to 0.1.0 and add the dated CHANGELOG.md section naming SS-9 (finish line, `rulesVersion` 2, end screen with score and PLAY AGAIN, HUD pace, `?seed=` in dev, playthrough tests, recording). Verify that `npm run check` passes, changelog test included.
