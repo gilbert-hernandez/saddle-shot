@@ -43,13 +43,19 @@ export async function openGame(page, path = '/') {
   return problems;
 }
 
-/** Click a Button stored on a scene, through real mouse input. */
+/**
+ * Click a Button stored on a scene, through real mouse input. The button's world position is turned
+ * into a screen position with the scene camera's scroll (a Bonus Range's intro card sits in a scrolled
+ * scene, SS-13).
+ */
 export async function clickButton(page, sceneKey, name) {
   const box = await page.locator('#game canvas').boundingBox();
   const at = await page.evaluate(
     ([k, n]) => {
-      const button = window.__GAME__.scene.getScene(k)[n];
-      return { x: button.x, y: button.y, width: window.__GAME__.scale.gameSize.width };
+      const scene = window.__GAME__.scene.getScene(k);
+      const button = scene[n];
+      const { scrollX, scrollY } = scene.cameras.main;
+      return { x: button.x - scrollX, y: button.y - scrollY, width: window.__GAME__.scale.gameSize.width };
     },
     [sceneKey, name],
   );
@@ -81,29 +87,29 @@ export async function openPause(page) {
 }
 
 /**
- * Make the Course scene's rider invulnerable for the rest of the test, so tests about steering and
- * pace aren't interrupted by a crash on the random course.
+ * Make a ride scene's rider (the Course's by default, or 'BonusRange') invulnerable for the rest of
+ * the test, so tests about steering and pace aren't interrupted by a crash on the random course.
  */
-export function makeInvulnerable(page) {
-  return page.evaluate(() => {
-    const scene = window.__GAME__.scene.getScene('Course');
+export function makeInvulnerable(page, ride = 'Course') {
+  return page.evaluate((k) => {
+    const scene = window.__GAME__.scene.getScene(k);
     scene.engine = { ...scene.engine, rider: { ...scene.engine.rider, safe: 1_000_000 } };
-  });
+  }, ride);
 }
 
 /**
- * Steer the Course scene's rider until it is within 8 px of `x` (sub-px), then let go. Letting go
- * that close coasts to a stop well inside a 32 px lane.
+ * Steer a ride scene's rider (the Course's by default) until it is within 8 px of `x` (sub-px), then
+ * let go. Letting go that close coasts to a stop well inside a 32 px lane.
  */
-export async function steerTo(page, x) {
-  const riderX = () => page.evaluate(() => window.__GAME__.scene.getScene('Course').engine.rider.x);
+export async function steerTo(page, x, ride = 'Course') {
+  const riderX = () => page.evaluate((k) => window.__GAME__.scene.getScene(k).engine.rider.x, ride);
   const start = await riderX();
   if (Math.abs(start - x) <= 8 * 256) return;
   const key = x < start ? 'a' : 'd';
   await page.keyboard.down(key);
   await page.waitForFunction(
-    (to) => Math.abs(window.__GAME__.scene.getScene('Course').engine.rider.x - to) <= 8 * 256,
-    x,
+    ([to, k]) => Math.abs(window.__GAME__.scene.getScene(k).engine.rider.x - to) <= 8 * 256,
+    /** @type {[number, string]} */ ([x, ride]),
   );
   await page.keyboard.up(key);
 }
@@ -138,6 +144,25 @@ export async function startDay(page, day, carried = {}) {
   // The intro moves on by itself after a moment, which a busy machine can take, so it may be gone.
   await page.waitForFunction(() => ['CourseIntro', 'UI'].some((k) => window.__GAME__.scene.isActive(k)));
   if (await page.evaluate(() => window.__GAME__.scene.isActive('CourseIntro'))) await page.keyboard.press('Enter');
+  await waitForScene(page, 'UI');
+  await waitFrames(page);
+}
+
+/**
+ * Open Day `day`'s Bonus Range straight from Title (SS-13), optionally with carried horseshoes and run
+ * score, and press START (Enter) so it runs with the HUD up.
+ * @param {import('@playwright/test').Page} page
+ * @param {number} day
+ * @param {{horseshoes?: number, score?: number}} [carried]
+ */
+export async function startRange(page, day, carried = {}) {
+  await page.evaluate(
+    ([d, c]) => window.__GAME__.scene.getScene('Title').scene.start('BonusRange', { day: d, stage: 'range', ...c }),
+    /** @type {[number, {horseshoes?: number, score?: number}]} */ ([day, carried]),
+  );
+  await waitForScene(page, 'BonusRange');
+  await waitFrames(page);
+  await page.keyboard.press('Enter');
   await waitForScene(page, 'UI');
   await waitFrames(page);
 }

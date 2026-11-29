@@ -12,7 +12,7 @@ npm run dev        # dev server with hot reload
 npm test           # unit tests (Vitest)
 npm run build      # static production build into dist/
 npm run preview    # serve dist/ locally
-npm run course -- 3 12345  # print and check Day 3's course for seed 12345
+npm run course -- 3 12345  # print and check Day 3's course for seed 12345 (add --range for its Bonus Range)
 npm run sim                # the bot rides every day and whole tournaments for 100 seeds
 ```
 
@@ -91,22 +91,32 @@ Keys are matched by position (`KeyboardEvent.code`), from the table in `src/conf
 
 ## Playing a course
 
-Title → Day 1 intro → the course → Bonus Range → Tally → the next day's intro … → the end screen (SS-9, SS-12):
+Title → Day 1 intro → the course → Bonus Range → Tally → the next day's intro … → the end screen (SS-9, SS-12, SS-13):
 
-- **HUD:** the side panels show the day, the run score, horseshoes, arrows in the quiver (EMPTY after a dry draw), the pace and the crowd, read from the engine and the tournament every frame.
-- **The end of a course:** a course ends at its finish banner (`tile_finish`), where the rider stops, or when the last horseshoe is lost. Once the last arrows have landed (and the crash has played out), after `FLOW.endDelayMs`, the day is ended in the tournament: a finished day goes on to the Bonus Range stub (SS-13) and the Tally (day score, clean course, run score), then the next day's intro. `courseOutcome` and `afterCourse` in `src/util/runFlow.js` decide when and where.
-- **The end screen:** GAME OVER (last horseshoe lost) or TOURNAMENT WON (Day 7 finished), with the run score. PLAY AGAIN (or Enter) starts a new tournament; TITLE goes back.
+- **HUD:** the side panels show the day (RANGE in a Bonus Range, with its countdown), the run score, horseshoes, arrows in the quiver (EMPTY after a dry draw), the pace and the crowd, read from the engine and the tournament every frame.
+- **The end of a course:** a course ends at its finish banner (`tile_finish`), where the rider stops, or when the last horseshoe is lost. Once the last arrows have landed (and the crash has played out), after `FLOW.endDelayMs`, the day is ended in the tournament: a finished day goes on to its Bonus Range, then the Tally (day score, clean course, bonus range, range finish, run score), then the next day's intro. `courseOutcome`, `afterCourse` and `afterRange` in `src/util/runFlow.js` decide when and where. Course and Bonus Range share `src/scenes/RideScene.js`.
+- **The end screen:** GAME OVER (last horseshoe lost) or TOURNAMENT WON (Day 7's Bonus Range over), with the run score. PLAY AGAIN (or Enter) starts a new tournament; TITLE goes back.
 - **Seed:** each tournament gets a new run seed. In dev builds, `?seed=<n>` in the URL fixes it (for example http://localhost:5177/?seed=2026), so tests and recordings ride known courses; production ignores it.
-- **Dev keys:** `T` ends the day as finished with its score and horseshoes so far (clean-course horseshoe included), and `G` ends the run as lost. Scenes started straight from the console take `{day, horseshoes, score}` and make a tournament there, e.g. `__GAME__.scene.getScene('Title').scene.start('CourseIntro', {day: 5, horseshoes: 2})`.
+- **Dev keys:** in a course, `T` ends the day as finished with its score and horseshoes so far (clean-course horseshoe included), and `G` ends the run as lost. In a Bonus Range (after START), `T` ends it as finished with the finishing bonus; `G` does nothing. Scenes started straight from the console take `{day, horseshoes, score}` and make a tournament there, e.g. `__GAME__.scene.getScene('Title').scene.start('CourseIntro', {day: 5, horseshoes: 2})`; add `stage: 'range'` and start `BonusRange` to open that day's range.
 
 ### Tournament
 
-A run is 7 days on one **run seed** (SS-12), kept in `src/core/tournament.js` as plain data that the scenes pass along: `createTournament(seed)`, `startDay(tournament)` gives the day's engine state, `endDay(tournament, state)` records the day and moves on.
+A run is 7 days on one **run seed** (SS-12), kept in `src/core/tournament.js` as plain data that the scenes pass along. Each day is its course, then (once finished) its Bonus Range; `stage` says which comes next. `createTournament(seed)`; `startDay` / `endDay` give and record the day's course; `startRange` / `endRange` give and record its range, then move on to the next day.
 
-- **Carried between days:** horseshoes and the run score. Each day starts at Trot with a full quiver, an empty crowd meter and a day score of 0; the run score is the sum of the day scores, so a penalty can't take earlier days' points.
+- **Carried between days:** horseshoes and the run score. Each day starts at Trot with a full quiver, an empty crowd meter and a day score of 0; the run score is the day scores plus the ranges' points, so a penalty can't take earlier points.
 - **Clean course:** finishing a day with no crash adds a horseshoe, up to `RULES.horseshoes.max` (5).
-- **Won or lost:** finishing Day 7 wins; losing the last horseshoe on any day loses. No continues.
+- **Won or lost:** the end of Day 7's Bonus Range wins; losing the last horseshoe on any day's course loses. A range can't lose the run. No continues.
 - **Seed:** every day's course comes from the run seed and the day (`buildCourse`), and each day's engine RNG starts from the run seed mixed with the day (Day 1 starts from the seed itself), so a whole tournament replays from its seed and inputs.
+
+### Bonus Range
+
+After every finished course, Day 7 included, comes that day's **Bonus Range** (SS-13): a short gauntlet packed with targets and jumps.
+
+- **Course:** stitched like a day's course, but from the range table in `src/courses/range.js` and the `range-*` segments (targets one every 3 rows on each verge, pennants, hay and fences, arrow bundles; no moving or penalty objects). It comes from the run seed and the day with its own mix (`buildRange`), so it never changes the day's course. `npm run course -- <day> <seed> --range` prints one.
+- **Start:** an intro card (BONUS RANGE, the day, the time limit) holds the ride until START or Enter. The range starts at Trot with a full quiver, an empty crowd meter and a range score of 0.
+- **Clock:** `RULES.range.timeTicks` (18 s). A Trot can't reach the end in time and a Canter can, so speed up. When it runs out the range ends (`timeUp`).
+- **Crash:** ends the range at once and costs no horseshoe.
+- **Scoring:** exactly as on a course (rings, dead center, pace and crowd multipliers). Crossing the finish line in time adds `RULES.range.finishBonus` (200). The range's points (hits plus bonus) go on the day's record next to the day score and into the run score; the Tally shows them as BONUS RANGE and RANGE FINISH.
 
 ## Course view
 

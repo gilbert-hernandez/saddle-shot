@@ -23,7 +23,9 @@ for (const [i, { id, start }] of course.segments.entries()) {
   const end = (course.segments[i + 1]?.start ?? course.length) - 1;
   labels.set(course.length - 1 - end, `  ${id} (rows ${start}-${end})`);
 }
-console.log(`Day ${course.day}${range ? ' Bonus Range' : ''}, seed ${course.seed}: ${course.segments.length} segments, ${course.length} rows\n`);
+console.log(
+  `Day ${course.day}${range ? ' Bonus Range' : ''}, seed ${course.seed}: ${course.segments.length} segments, ${course.length} rows\n`,
+);
 ascii.forEach((line, i) => console.log(`${line}${labels.get(i) ?? ''}`));
 
 const problems = validateGrid(courseGrid(course));

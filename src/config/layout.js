@@ -37,13 +37,22 @@ export const LAYOUT = {
       crowd: { x: 808, y: 160, size: 18 },
       crowdMeter: { x: 808, y: 190 },
       volley: { x: 808, y: 220, size: 16 },
+      // The Bonus Range's countdown (SS-13), shown only during a range.
+      timer: { x: 152, y: 210, size: 22 },
     },
     pause: { heading: { x: 480, y: 160, size: 40 }, resume: { x: 480, y: 260 }, quit: { x: 480, y: 330 } },
-    bonusRange: { heading: { x: 480, y: 200, size: 40 }, note: { x: 480, y: 260, size: 16 }, next: { x: 480, y: 360 } },
+    // The Bonus Range's intro card (SS-13), drawn over the waiting range.
+    bonusRange: {
+      heading: { x: 480, y: 190, size: 40 },
+      note: { x: 480, y: 240, size: 16 },
+      time: { x: 480, y: 280, size: 20 },
+      next: { x: 480, y: 360 },
+    },
     tally: {
       panel: { x: 480, y: 270 },
       heading: { x: 480, y: 170, size: 36 },
-      lines: { x: 480, y: 230, size: 18, spacing: 26 },
+      // Five lines (SS-13): day score, clean course, bonus range, range finish, run score.
+      lines: { x: 480, y: 214, size: 18, spacing: 26 },
       next: { x: 480, y: 370 },
     },
     gameOver: {

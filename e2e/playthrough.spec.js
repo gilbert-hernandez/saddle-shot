@@ -10,8 +10,9 @@ import {
   waitFrames,
 } from './support.js';
 
-// SS-9: a whole Day 1 course on a fixed seed, from Title through the Bonus Range and Tally into Day 2
-// with the run carried over (SS-12), plus losing the last horseshoe on Day 2 and playing again. Waits
+// SS-9: a whole Day 1 course on a fixed seed, from Title through its Bonus Range (ridden, SS-13) and
+// the Tally into Day 2 with the run carried over (SS-12), plus losing the last horseshoe on Day 2 and
+// playing again. Waits
 // on game state, never on wall-clock time.
 
 // Day 1 on this seed: 210 rows, 42 targets, and a hay bale in the left lane at row 12.
@@ -37,15 +38,15 @@ function loadAimHelpers(page) {
 }
 
 /**
- * The next target 3 to 8 rows ahead that hasn't been hit or missed: its key and which side it's on.
- * Null when there is none, or once the course has ended.
+ * The next target 3 to 8 rows ahead on a ride (the Course, or 'BonusRange') that hasn't been hit or
+ * missed: its key and which side it's on. Null when there is none, or once the ride has ended.
  */
-function nextTarget(page) {
-  return page.evaluate(() => {
+function nextTarget(page, ride = 'Course') {
+  return page.evaluate((k) => {
     const { targetCenter, tileKey } = /** @type {any} */ (window).__aim;
-    const scene = window.__GAME__.scene.getScene('Course');
+    const scene = window.__GAME__.scene.getScene(k);
     const s = scene.engine;
-    if (!window.__GAME__.scene.isActive('Course') || s.finished || s.over) return null;
+    if (!window.__GAME__.scene.isActive(k) || s.finished || s.over) return null;
     const tile = 32 * 256;
     // Moving targets (SS-11) are placed by the tick and the rider's distance.
     const clock = { tick: s.tick, distance: s.world.distance };
@@ -57,20 +58,20 @@ function nextTarget(page) {
       return ahead > 3 * tile && ahead < 8 * tile;
     });
     return found ? { key: tileKey(found), side: targetCenter(found, clock).x < s.rider.x ? -1 : 1 } : null;
-  });
+  }, ride);
 }
 
 /**
- * Hold J or K until the aim lands on a target (or the draw runs long, or the course ends), then let
+ * Hold J or K until the aim lands on a target (or the draw runs long, or the ride ends), then let
  * go: the same release the aim marker shows a player.
  */
-async function shootAt(page, side) {
+async function shootAt(page, side, ride = 'Course') {
   const key = side < 0 ? 'j' : 'k';
   await page.keyboard.down(key);
-  await page.waitForFunction(() => {
+  await page.waitForFunction((k) => {
     const { aimFor, targetAt } = /** @type {any} */ (window).__aim;
-    if (!window.__GAME__.scene.isActive('Course')) return true;
-    const scene = window.__GAME__.scene.getScene('Course');
+    if (!window.__GAME__.scene.isActive(k)) return true;
+    const scene = window.__GAME__.scene.getScene(k);
     const { bow, rider, world, finished, over } = scene.engine;
     if (finished || over) return true;
     if (bow.side === 0) return false;
@@ -79,14 +80,17 @@ async function shootAt(page, side) {
     // Where moving targets will be when the arrow lands (SS-11).
     const landing = { tick: scene.engine.tick + aim.flight, distance: world.distance + rider.speed * aim.flight };
     return bow.draw >= 6 && targetAt(scene.course.objects, aim.x, aim.y, landing) !== null;
-  });
+  }, ride);
   await page.keyboard.up(key);
   await waitFrames(page, 2);
 }
 
-test('a scripted clean Day 1 run carries its score and a new horseshoe into Day 2', async ({ page }) => {
-  // About 40 s of game time at Gallop, which runs slower than real time when the suite is busy.
-  test.setTimeout(180_000);
+test('a scripted clean Day 1 run and its Bonus Range carry their points and a new horseshoe into Day 2', async ({
+  page,
+}) => {
+  // About 40 s of game time at Gallop plus an 18 s range, which run slower than real time when the
+  // suite is busy.
+  test.setTimeout(240_000);
   const problems = await openGame(page, `/?seed=${SEED}`);
   await loadAimHelpers(page);
   await startCourse(page);
@@ -107,11 +111,32 @@ test('a scripted clean Day 1 run carries its score and a new horseshoe into Day 
   expect(final.horseshoes).toBe(3);
   expect(final.score).toBeGreaterThan(0);
   expect(final.targetsHit.length + final.targetsMissed.length).toBe(42);
+  // Day 1's Bonus Range (SS-13): START, spur to Canter to beat the clock, shoot what comes.
   await waitFrames(page);
   await page.keyboard.press('Enter');
+  await waitForScene(page, 'UI');
+  await makeInvulnerable(page, 'BonusRange');
+  await page.keyboard.press('w');
+  while (await isActive(page, 'BonusRange')) {
+    const next = await nextTarget(page, 'BonusRange');
+    if (next) await shootAt(page, next.side, 'BonusRange');
+    else await waitFrames(page, 5);
+  }
   await waitForScene(page, 'Tally');
+  const range = await page.evaluate(() => window.__GAME__.scene.getScene('BonusRange').engine);
+  expect(range.finished).toBe(true);
+  expect(range.horseshoes).toBe(4);
+  expect(range.score).toBeGreaterThan(0);
+  const points = range.score + 200;
+  const run = final.score + points;
   const lines = await page.evaluate(() => window.__GAME__.scene.getScene('Tally').lineTexts.map((t) => t.text));
-  expect(lines).toEqual([`DAY SCORE ${final.score}`, 'CLEAN COURSE +1 HORSESHOE', `RUN SCORE ${final.score}`]);
+  expect(lines).toEqual([
+    `DAY SCORE ${final.score}`,
+    'CLEAN COURSE +1 HORSESHOE',
+    `BONUS RANGE ${points}`,
+    'RANGE FINISH +200',
+    `RUN SCORE ${run}`,
+  ]);
   await waitFrames(page);
   await page.keyboard.press('Enter');
   await waitForScene(page, 'CourseIntro');
@@ -140,9 +165,9 @@ test('a scripted clean Day 1 run carries its score and a new horseshoe into Day 
     score: 0,
     quiver: 12,
     horseshoes: 4,
-    runScore: final.score,
+    runScore: run,
     icons: 4,
-    scoreText: `SCORE ${final.score}`,
+    scoreText: `SCORE ${run}`,
   });
   expect(problems).toEqual([]);
 });

@@ -4,6 +4,30 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.1.4] - 2026-11-29
+
+The Bonus Range (SS-13): a short, timed gauntlet of targets and jumps after every course, where a crash is cheap and finishing in time pays.
+
+### Added
+
+- **Bonus Range** after every finished course, Day 7 included: a short course stitched from its own pool, the new `range-*` segments in the range table (`src/courses/range.js`): verge targets one every 3 rows on each side, pennants, hay and fences, arrow bundles, no moving or penalty objects. It's built from the run seed and the day with its own mix (`buildRange` / `rangeFor`), so it never changes the day's course. `npm run course -- <day> <seed> --range` prints one.
+- **Clock:** `RULES.range.timeTicks` (18 s). A Trot can't reach the end in time and a Canter can, checked over 200 seeds for every day. When it runs out the range ends with a `timeUp` event; arrows in flight still land and score.
+- **Crash ends the range** at once and costs no horseshoe; the rider doesn't respawn.
+- **Scoring** is the same as on a course (rings, dead center, pace and crowd multipliers). Crossing the finish line in time adds `RULES.range.finishBonus` (200). The range starts at Trot with a full quiver, an empty crowd meter and a range score of 0.
+- **Range points** (hits plus the finishing bonus) go into the run score and on the day's record (`range: {score, finished, timeUp, bonus, points}`), kept apart from the day score.
+- **Bonus Range scene:** an intro card (BONUS RANGE, the day, 18 SECONDS, START or Enter) over the waiting range, then the ride with the same controls, views and pause as a course. The HUD shows RANGE in place of the day and a TIME countdown. Dev key `T` ends a range as finished; `G` does nothing there.
+- **Tally lines:** BONUS RANGE (the range's points) and RANGE FINISH (`+200` or `NO`) between CLEAN COURSE and RUN SCORE.
+- **Sim:** `npm run sim` rides every day's Bonus Range at Canter and reports its finish rate, crash rate, accuracy and points spread; whole tournaments include the ranges. The bot takes a pace to spur up to (Trot by default, so course results are unchanged).
+- **Tests:** range building (determinism, checks and kinds over 200 seeds × 7 days, denser targets than any course, length against the clock, courses untouched, fingerprints), the engine's range rules (crash with no horseshoe lost, the clock at Trot and Canter, arrows after time up, the same points as a course, leftover targets, determinism), tournament stages, the sim's range lines, and browser tests for the intro card, the range Tally lines, pause, a crash in a range, G in a range, a ridden Day 1 range carried into Day 2, and all 7 days and ranges to TOURNAMENT WON.
+
+### Changed
+
+- **Tournament:** a finished course moves to its Bonus Range (`stage: 'range'`); `startRange` / `endRange` ride and record it, then move on to the next day. The run is won when Day 7's range ends, not when Day 7's course is finished. A range can never lose the run.
+- **`createState(seed, day, {horseshoes, range})`:** `range: true` starts the day's Bonus Range. Course states have no new field, so their fingerprints are what they were.
+- **Scenes:** `CourseScene` and `BonusRangeScene` share `RideScene` (fixed step, views, camera, keys, pause, HUD); the HUD and Pause are told which ride they belong to.
+- **`rulesVersion` is 6**, because run scores include the ranges and the Day 7 win moved. Day course fingerprints are unchanged; the recorded engine fingerprint changed only through the rules version.
+- `npm run record` now rides Day 1's Bonus Range at Canter before the Tally.
+
 ## [0.1.3] - 2026-11-29
 
 The tournament (SS-12): seven days on one run seed, with horseshoes and the run score carried from day to day, faster rivals later in the week, and `npm run sim`.

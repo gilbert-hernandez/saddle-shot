@@ -11,7 +11,16 @@ import { addText, isPlaceholder } from './text.js';
 // HUD overlay on top of a ride (Course, or BonusRange from SS-13): the side panels with the day, the run score, horseshoes (up to the
 // cap), quiver, pace and the crowd (multiplier, meter bar, ROYAL VOLLEY while one is ready), read from
 // the ride scene's engine and tournament every frame (SS-9, SS-10, SS-12). The real HUD art and
-// layout come in SS-15.
+// layout come in SS-15. Over a Bonus Range (SS-13) it shows RANGE in place of the day and the time
+// left, counting down in whole seconds.
+
+/**
+ * Whole seconds left on a Bonus Range's clock at `tick`, rounded up, never below 0.
+ * @param {number} tick
+ */
+export function timeLeft(tick) {
+  return Math.max(0, Math.ceil((RULES.range.timeTicks - tick) / RULES.ticksPerSecond));
+}
 
 /** How long the quiver shows EMPTY after a dry draw, ms. */
 const EMPTY_FLASH_MS = 600;
@@ -25,6 +34,7 @@ export default class UIScene extends Phaser.Scene {
     this.day = tournamentFrom(data, runSeed()).day;
     /** The ride scene this HUD is over. */
     this.ride = data?.ride ?? 'Course';
+    this.range = this.ride === 'BonusRange';
   }
 
   create() {
@@ -33,7 +43,8 @@ export default class UIScene extends Phaser.Scene {
       const image = this.add.image(panel.x, panel.y, 'ui_side_panel');
       if (isPlaceholder(this, 'ui_side_panel')) image.setTint(FLOW.panelTint);
     }
-    this.dayText = addText(this, ui.day, `DAY ${this.day}`, { color: FLOW.accentColor });
+    this.dayText = addText(this, ui.day, this.range ? 'RANGE' : `DAY ${this.day}`, { color: FLOW.accentColor });
+    this.timerText = addText(this, ui.timer, '', { color: FLOW.accentColor }).setVisible(this.range);
     this.scoreText = addText(this, ui.score, 'SCORE 0');
     const { x, y, spacing } = ui.horseshoes;
     // One icon per horseshoe the run can hold, centered on the row; only the ones left are shown.
@@ -70,5 +81,6 @@ export default class UIScene extends Phaser.Scene {
     fill.setCrop(0, 0, Math.round((fill.width * meter) / RULES.crowd.full), fill.height);
     this.volleyText.setText(volley ? 'ROYAL VOLLEY' : '');
     this.volleyText.setVisible(Math.floor(this.time.now / FLOW.volleyBlinkMs) % 2 === 0);
+    if (this.range) this.timerText.setText(`TIME ${timeLeft(engine.tick)}`);
   }
 }

@@ -1,8 +1,9 @@
 // Record a gameplay video: `npm run record [-- out.webm]`. Needs `npm run dev` running.
 // Writes videos/<timestamp>.webm (and .mp4 if ffmpeg is installed). The route (SS-9): Title, the
 // Day 1 intro, and the whole Day 1 course on a fixed seed at Trot (about 80 s), with a pause on the way, then
-// the Bonus Range and the Tally (SS-12), ending on the Day 2 intro. The rider is driven by the bot (src/sim/autopilot.js) through real
-// key presses: it steers around obstacles, jumps the jumpable ones and shoots at targets.
+// Day 1's Bonus Range ridden at Canter (SS-13, about 18 s) and the Tally (SS-12), ending on the Day 2
+// intro. The rider is driven by the bot (src/sim/autopilot.js) through real key presses: it steers
+// around obstacles, jumps the jumpable ones and shoots at targets.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, renameSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -40,7 +41,7 @@ try {
   const context = await browser.newContext({ baseURL: url, viewport: size, recordVideo: { dir: 'videos/.tmp', size } });
   const page = await context.newPage();
   const show = (ms = 1500) => page.waitForTimeout(ms);
-  const courseRunning = () => page.evaluate(() => window.__GAME__.scene.isActive('Course'));
+  const running = (sceneKey) => page.evaluate((k) => window.__GAME__.scene.isActive(k), sceneKey);
 
   await openGame(page, `/?seed=${SEED}`);
   await page.evaluate(async () => {
@@ -53,34 +54,48 @@ try {
   await waitForScene(page, 'UI');
   await show(1000);
 
-  // Ride: each round, ask the autopilot for a mask and press or release keys to match it.
-  let held = 0;
-  let paused = false;
-  while (await courseRunning()) {
-    const state = await page.evaluate(() => {
-      const scene = window.__GAME__.scene.getScene('Course');
-      return { mask: /** @type {any} */ (window).__autopilot(scene.engine, scene.course), tick: scene.engine.tick };
-    });
-    for (const [bit, key] of KEYS) {
-      if ((state.mask & bit) !== 0 && (held & bit) === 0) await page.keyboard.down(key);
-      else if ((state.mask & bit) === 0 && (held & bit) !== 0) await page.keyboard.up(key);
+  /**
+   * Ride a scene with the bot: each round, ask the autopilot for a mask and press or release keys to
+   * match it. `pauseAt` opens Pause once, between shots, after that tick.
+   * @param {string} sceneKey
+   * @param {{pace?: string, pauseAt?: number}} options
+   */
+  const ride = async (sceneKey, { pace = 'trot', pauseAt = Infinity } = {}) => {
+    let held = 0;
+    let paused = false;
+    while (await running(sceneKey)) {
+      const state = await page.evaluate(
+        ([k, p]) => {
+          const scene = window.__GAME__.scene.getScene(k);
+          const mask = /** @type {any} */ (window).__autopilot(scene.engine, scene.course, { pace: p });
+          return { mask, tick: scene.engine.tick };
+        },
+        [sceneKey, pace],
+      );
+      for (const [bit, key] of KEYS) {
+        if ((state.mask & bit) !== 0 && (held & bit) === 0) await page.keyboard.down(key);
+        else if ((state.mask & bit) === 0 && (held & bit) !== 0) await page.keyboard.up(key);
+      }
+      held = state.mask;
+      if (!paused && state.tick > pauseAt && held === 0) {
+        paused = true;
+        await openPause(page);
+        await show();
+        await clickButton(page, 'Pause', 'resumeButton');
+        await page.waitForFunction(() => !window.__GAME__.scene.isActive('Pause'));
+      }
+      await waitFrames(page, 1);
     }
-    held = state.mask;
-    // One pause on the way, between shots.
-    if (!paused && state.tick > 1200 && held === 0) {
-      paused = true;
-      await openPause(page);
-      await show();
-      await clickButton(page, 'Pause', 'resumeButton');
-      await page.waitForFunction(() => !window.__GAME__.scene.isActive('Pause'));
-    }
-    await waitFrames(page, 1);
-  }
-  for (const [bit, key] of KEYS) if ((held & bit) !== 0) await page.keyboard.up(key);
-  // The tournament goes on (SS-12): Bonus Range, Tally, then the Day 2 intro.
+    for (const [bit, key] of KEYS) if ((held & bit) !== 0) await page.keyboard.up(key);
+  };
+
+  await ride('Course', { pauseAt: 1200 });
+  // The tournament goes on (SS-12): Day 1's Bonus Range (SS-13), the Tally, then the Day 2 intro.
   await waitForScene(page, 'BonusRange');
   await show(2000);
   await page.keyboard.press('Enter');
+  await waitForScene(page, 'UI');
+  await ride('BonusRange', { pace: 'canter' });
   await waitForScene(page, 'Tally');
   await show(3000);
   await page.keyboard.press('Enter');

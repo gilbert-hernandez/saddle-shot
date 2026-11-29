@@ -7,8 +7,8 @@ import { runSeed } from './runSeed.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { addText, isPlaceholder } from './text.js';
 
-// Course tally: the day's score, the clean-course horseshoe and the run score, from the tournament
-// (SS-12). The full breakdown arrives in SS-14 and SS-15.
+// Course tally: the day's score, the clean-course horseshoe, the Bonus Range's points and finish
+// (SS-13) and the run score, from the tournament (SS-12). The full breakdown arrives in SS-14 and SS-15.
 
 export default class TallyScene extends Phaser.Scene {
   constructor() {
