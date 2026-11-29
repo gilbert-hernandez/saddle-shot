@@ -1,0 +1,54 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Leaving a finished course
+When the day's course is finished, the game SHALL wait until no arrows are in flight and a configured short delay has passed, then stop the course and its HUD, end the day's course in the tournament and open that day's Bonus Range, Day 7 included.
+
+#### Scenario: Ride to the finish
+- **WHEN** the rider crosses the finish line of Day 1
+- **THEN** shortly after, the course and its HUD stop and the Bonus Range opens for Day 1
+
+#### Scenario: Arrow in flight at the finish
+- **WHEN** the rider crosses the finish line while an arrow it fired is still in flight toward a target
+- **THEN** the course ends only after that arrow has landed, and the day score includes that arrow's points
+
+#### Scenario: Finishing Day 7
+- **WHEN** the rider crosses the finish line of Day 7
+- **THEN** Day 7's Bonus Range opens, not the end screen
+
+### Requirement: Between days
+The course intro SHALL show the day number for the tournament's current day. The Tally SHALL show, in order, the day's score, whether the course was clean (`+1 HORSESHOE`; `YES` when it was clean but the run already held the cap; `NO` after a crash), the Bonus Range's points (`BONUS RANGE <points>`), whether the range was finished (`RANGE FINISH +<bonus>` or `RANGE FINISH NO`) and the run score, all from the tournament.
+
+#### Scenario: Tally after a clean day
+- **WHEN** the rider finishes Day 1 with a score of 140 and no crash, then finishes its range with a range score of 85
+- **THEN** the Day 1 Tally shows DAY SCORE 140, CLEAN COURSE +1 HORSESHOE, BONUS RANGE 285, RANGE FINISH +200 and RUN SCORE 425
+
+#### Scenario: Tally after a crash
+- **WHEN** the rider finishes Day 2 with a score of 60 after a crash, with 225 from Day 1, then crashes in the range with a range score of 30
+- **THEN** the Day 2 Tally shows DAY SCORE 60, CLEAN COURSE NO, BONUS RANGE 30, RANGE FINISH NO and RUN SCORE 315
+
+## ADDED Requirements
+
+### Requirement: Playing the Bonus Range
+The Bonus Range SHALL open on an intro card showing BONUS RANGE, the day and the time limit, with a START button. START or the Enter key SHALL start the ride. The ride SHALL use the same controls, views and pause as a course, with the HUD on top. When the range ends (finish line, crash played out, or time up) the game SHALL wait until no arrows are in flight and a configured short delay has passed, then stop the range and its HUD and end the range in the tournament. If that was Day 7's range, the end screen SHALL open as a won tournament with the run score; otherwise the Tally SHALL open, then the next day's course intro, each for the same tournament.
+
+#### Scenario: Intro card
+- **WHEN** the Bonus Range opens after Day 2
+- **THEN** it shows BONUS RANGE, Day 2 and the time limit, and the ride starts only after START or Enter
+
+#### Scenario: Range to Tally
+- **WHEN** the rider crosses Day 1's range finish line
+- **THEN** shortly after, the Day 1 Tally opens, followed by the Day 2 course intro
+
+#### Scenario: Crash in a range
+- **WHEN** the rider crashes in Day 2's range holding 1 horseshoe
+- **THEN** after the crash plays out the Day 2 Tally opens and Day 3 starts with 1 horseshoe
+
+#### Scenario: Last range won
+- **WHEN** Day 7's Bonus Range ends
+- **THEN** the end screen opens with the heading TOURNAMENT WON and the run score, including Day 7's range points
+
+#### Scenario: Pause in a range
+- **WHEN** the player presses Esc during a range and then resumes
+- **THEN** the range and its timer stop while paused and continue afterwards
