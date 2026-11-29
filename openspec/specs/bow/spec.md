@@ -114,7 +114,7 @@ An arrow SHALL stay in flight for its flight time and then land, leaving the sta
 - **THEN** the arrow is still scored as fired at Gallop
 
 ### Requirement: Bow during crashes and after the run
-A crash SHALL cancel a draw in progress without using an arrow. Arrows already in flight SHALL keep flying and land during a crash and after the run is over. No draw SHALL start during a crash or once the run is over.
+A crash SHALL cancel a draw in progress without using an arrow. Reaching the finish line SHALL also cancel a draw in progress without using an arrow. Arrows already in flight SHALL keep flying and land during a crash, after the run is over and after the run is finished. No draw SHALL start during a crash, once the run is over or once the run is finished.
 
 #### Scenario: Crash while drawing
 - **WHEN** the rider crashes while drawing with 5 arrows
@@ -123,6 +123,14 @@ A crash SHALL cancel a draw in progress without using an arrow. Arrows already i
 #### Scenario: Arrow lands during a crash
 - **WHEN** the rider crashes one tick after firing
 - **THEN** the arrow still lands where it would have, during the crash
+
+#### Scenario: Drawing at the finish
+- **WHEN** the rider reaches the finish line while drawing with 5 arrows
+- **THEN** the draw ends, the quiver stays at 5 and nothing fires when the bit is released
+
+#### Scenario: No draw after the finish
+- **WHEN** a draw bit is pressed on a finished run
+- **THEN** no draw starts and no `dryDraw` is reported
 
 ### Requirement: Aim prediction
 For a draw in progress, the engine SHALL be able to report where a release with the rider's current position, forward speed and draw strength would land before any wobble, and the current wobble amount. The predicted spot SHALL equal the landing spot of an arrow released with those values and no wobble, in whole sub-pixels. Reporting it SHALL NOT change the run state or use any random numbers. With no draw in progress there SHALL be no prediction.
