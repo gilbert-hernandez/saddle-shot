@@ -30,7 +30,7 @@
 
 ## 6. Manual check and release
 
-- [ ] 6.1 Manual check: run `npm run dev`, open http://localhost:5177/?seed=123 and check that:
+- [x] 6.1 Manual check: run `npm run dev`, open http://localhost:5177/?seed=123 and check that:
   - Finishing Day 1 opens the BONUS RANGE card showing Day 1 and 18 SECONDS; nothing moves until START or Enter.
   - The range is busy with targets and jumps; the HUD shows RANGE, a countdown from 18, the run score, arrows, pace and crowd, and the quiver is full and the crowd ×1 at the start.
   - Riding at Trot the whole way runs out of time before the end; at Canter you reach the line, and the Tally shows BONUS RANGE with the +200 and RANGE FINISH +200.
