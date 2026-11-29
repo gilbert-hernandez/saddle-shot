@@ -229,7 +229,7 @@ describe('scoring in the engine', () => {
 
   it('scores a landing on a target, reporting the hit right after the landing', () => {
     const { state, events } = step(arrowOn(butt, 3 * PX, -2 * PX), 0, course);
-    // Ring 8 is an inner ring, so the crowd change follows the hit (SS-10).
+    // Ring 8 is an inner ring (5 or better), so the crowd change follows the hit (SS-10).
     expect(events.map((e) => e.type)).toEqual(['arrowLanded', 'targetHit', 'crowdChanged']);
     const c = targetCenter(butt);
     expect(events[1]).toEqual({

@@ -220,7 +220,7 @@ Scoring is engine rules too (`src/core/targets.js`); every number is in `src/con
 
 The Crowd is engine rules too (`src/core/crowd.js`); every number is in `src/config/rules.js` under `crowd`. The run state's `crowd` holds `meter`, `volley` and `peak`.
 
-- **Meter:** each target hit in ring `crowd.innerRing` (8) or better adds 1, up to `crowd.full` (12). Outer-ring hits leave it alone.
+- **Meter:** each target hit in ring `crowd.innerRing` (5) or better adds 1, up to `crowd.full` (12). Outer-ring hits leave it alone.
 - **Multiplier:** ×(1 + meter / `levelEvery`), rounded down, up to ×5: ×1 at 0–2, ×2 at 3–5, ×3 at 6–8, ×4 at 9–11, ×5 at 12. It is taken when the arrow is **released** (stored on the arrow, like the pace), so hits landing meanwhile don't change an arrow's points. `peak` keeps the highest multiplier reached, for the tally (SS-14).
 - **Drops:** a missed target (`drops.miss`, 3, also for targets left over at the finish), a crash (`drops.crash`, 6) and a penalty object hit each lower the meter, never below 0.
 - **Penalty objects:** spectators, heralds and royal banners on the verges are circles of `penalties.<kind>.radius` px around their tile center. An arrow landing in one, and on no target, costs `points` (the score never goes below 0; `penaltyHit.points` is what it actually took) and `drop` meter: 20/3 for a spectator, 30/6 for a herald, 50/12 (the whole meter) for a royal banner. A target under the same spot wins.

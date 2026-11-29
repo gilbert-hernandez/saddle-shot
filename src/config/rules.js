@@ -131,7 +131,7 @@ export const RULES = {
   // fires three arrows, spreadPx px apart along the course, then the meter falls to meterAfter.
   // Starting values; tuned in SS-18.
   crowd: {
-    innerRing: 8,
+    innerRing: 5,
     full: 12,
     levelEvery: 3,
     maxLevel: 5,

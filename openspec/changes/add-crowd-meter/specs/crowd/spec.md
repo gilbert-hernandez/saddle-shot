@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Crowd meter
-Each run SHALL hold a crowd meter, an integer that starts at 0 and stays between 0 and a configured full value (12 by default). Each target hit in an inner ring, ring 8 or better by default, SHALL add one to the meter. A hit in an outer ring SHALL leave the meter unchanged. Hits SHALL be counted in landing order, so several arrows landing in one tick each count.
+Each run SHALL hold a crowd meter, an integer that starts at 0 and stays between 0 and a configured full value (12 by default). Each target hit in an inner ring, ring 5 or better by default, SHALL add one to the meter. A hit in an outer ring SHALL leave the meter unchanged. Hits SHALL be counted in landing order, so several arrows landing in one tick each count.
 
 #### Scenario: Inner hits build the meter
 - **WHEN** three arrows land in rings 10, 8 and 9 in a row

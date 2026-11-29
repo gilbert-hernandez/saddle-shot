@@ -79,7 +79,7 @@ const ofType = (events, type) => events.filter((e) => e.type === type);
 const types = (events) => events.map((e) => e.type);
 
 /** Ring offsets on a large target: ring 10 at 0 px, 9 at 2 px, 8 at 4 px, 7 at 6 px. */
-const RING = { 10: 0, 9: 2 * PX, 8: 4 * PX, 7: 6 * PX };
+const RING = { 10: 0, 9: 2 * PX, 8: 4 * PX, 7: 6 * PX, 4: 12 * PX };
 
 describe('crowd in the engine', () => {
   const butt = placed('targetLarge', 'target', 9, 20);
@@ -106,7 +106,7 @@ describe('crowd in the engine', () => {
   });
 
   it('leaves the meter on an outer-ring hit', () => {
-    const state = arrowAt(withMeter(createState(1), 4), butt, RING[7], 0);
+    const state = arrowAt(withMeter(createState(1), 4), butt, RING[4], 0);
     const { state: end, events } = step(state, 0, course);
     expect(types(events)).toEqual(['arrowLanded', 'targetHit']);
     expect(end.crowd.meter).toBe(4);

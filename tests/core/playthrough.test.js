@@ -76,7 +76,7 @@ describe('Day 1 playthrough', () => {
   });
 
   it('keeps the crowd meter in range and every score change accounted for, every tick (SS-10)', () => {
-    // The autopilot rarely lands an inner ring, so the meter mostly sits at 0 here;
+    // The autopilot aims loosely, so the meter stays low here;
     // crowdEngine.test.js covers build-up and the volley.
     for (const { broken } of runs) expect(broken).toEqual([]);
   });
