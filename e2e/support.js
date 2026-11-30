@@ -1,4 +1,6 @@
 // Shared browser-test helpers. Wait on game state, never on wall-clock time.
+// SS-14: every helper that writes a ride's engine state marks the ride `edited`, so the run is not
+// recordable, exactly as a dev key does.
 
 /**
  * Keep the browser's own focus changes from reaching Phaser, since a headless page can lose focus
@@ -94,6 +96,7 @@ export function makeInvulnerable(page, ride = 'Course') {
   return page.evaluate((k) => {
     const scene = window.__GAME__.scene.getScene(k);
     scene.engine = { ...scene.engine, rider: { ...scene.engine.rider, safe: 1_000_000 } };
+    scene.edited = true; // the run is no longer recordable (SS-14)
   }, ride);
 }
 
@@ -124,6 +127,7 @@ export function setCrowd(page, { meter, volley = false, peak = 1 }) {
     (crowd) => {
       const scene = window.__GAME__.scene.getScene('Course');
       scene.engine = { ...scene.engine, crowd };
+      scene.edited = true; // the run is no longer recordable (SS-14)
     },
     { meter, volley, peak },
   );
@@ -179,6 +183,7 @@ export function rideTo(page, row, rows) {
       const scene = window.__GAME__.scene.getScene('Course');
       const distance = (r - n) * 32 * 256;
       scene.engine = { ...scene.engine, world: { ...scene.engine.world, distance } };
+      scene.edited = true; // the run is no longer recordable (SS-14)
     },
     [row, rows],
   );

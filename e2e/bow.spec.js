@@ -13,6 +13,7 @@ function quietCourse(page) {
       .map((o) => o.row * 11 + o.col)
       .sort((a, b) => a - b);
     scene.engine = { ...scene.engine, picked };
+    scene.edited = true;
   });
 }
 

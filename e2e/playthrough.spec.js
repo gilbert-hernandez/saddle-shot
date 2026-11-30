@@ -182,6 +182,7 @@ test('losing the last horseshoe on Day 2 ends on GAME OVER with the run score; P
   const obstacle = await page.evaluate(() => {
     const scene = window.__GAME__.scene.getScene('Course');
     scene.engine = { ...scene.engine, score: 25 };
+    scene.edited = true;
     // The first still obstacle that crashes a rider on the ground.
     const first = scene.course.objects.find(
       (o) => o.category === 'obstacle' && !['mud', 'chicken', 'pig', 'rival'].includes(o.kind),

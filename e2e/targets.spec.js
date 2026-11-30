@@ -37,6 +37,7 @@ function shootNextTarget(page) {
       crowd: 1,
     };
     scene.engine = { ...engine, arrows: [...engine.arrows, arrow] };
+    scene.edited = true;
     return target.row * 11 + target.col;
   });
 }

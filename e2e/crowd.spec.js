@@ -41,6 +41,7 @@ function shootNext(page, category, dx = 0) {
         crowd: 1,
       };
       scene.engine = { ...engine, arrows: [...engine.arrows, arrow] };
+      scene.edited = true;
       return object.row * 11 + object.col;
     },
     [category, dx],
@@ -111,6 +112,7 @@ test('an arrow in a spectator costs points and crowd and floats the loss', async
   await page.evaluate(() => {
     const scene = window.__GAME__.scene.getScene('Course');
     scene.engine = { ...scene.engine, score: 100, crowd: { meter: 6, volley: false, peak: 3 } };
+    scene.edited = true;
   });
   await shootNext(page, 'penalty');
   await page.waitForFunction(() => window.__GAME__.scene.getScene('Course').engine.score < 100);

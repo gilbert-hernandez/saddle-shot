@@ -35,6 +35,7 @@ function shootAhead(page, kind, dx = 0, flight = 8) {
         crowd: 1,
       };
       scene.engine = { ...engine, arrows: [...engine.arrows, arrow] };
+      scene.edited = true;
       return target.row * 11 + target.col;
     },
     [kind, dx, flight],

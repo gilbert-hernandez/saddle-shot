@@ -14,10 +14,19 @@ export const FLOW = {
   endDelayMs: 1000,
   // End screen headings by result.
   endHeadings: { lost: 'GAME OVER', won: 'TOURNAMENT WON' },
-  // The Tally's lines (SS-12): the day's score, the clean-course horseshoe, the Bonus Range's points
-  // and whether it was finished (SS-13), and the run score. The real breakdown comes in SS-14.
+  // High scores (SS-14): the best in the current score mode, on the title and the end screen.
+  best: 'BEST',
+  newBest: 'NEW BEST',
+  // The Tally's lines (SS-12): the day's score, the course's stats (SS-14), the clean-course horseshoe,
+  // the Bonus Range's points and whether it was finished (SS-13), and the run score.
   tally: {
     dayScore: 'DAY SCORE',
+    accuracy: 'ACCURACY',
+    noAccuracy: '-', // no arrow landed
+    bullseyes: 'BULLSEYES',
+    deadCenters: 'DEAD CENTERS',
+    crowdPeak: 'CROWD PEAK',
+    paceBonus: 'PACE BONUS',
     clean: 'CLEAN COURSE',
     range: 'BONUS RANGE',
     rangeFinish: 'RANGE FINISH',

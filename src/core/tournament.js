@@ -9,6 +9,16 @@ import { createState } from './engine.js';
 // SS-13: each finished course is followed by that day's Bonus Range (stage 'range'); its points join
 // the run score, kept apart on the day record. A range never changes horseshoes or loses the run, and
 // Day 7 is won when its range ends.
+// SS-14: each course and range is ended with the inputs it was played with and its stats, kept on its
+// record so the run can be replayed and verified. A ride ended without them (a dev key, an edited
+// state) makes the run not recordable for good.
+
+/**
+ * What a scene hands over when a ride ends: the inputs it was played with and the stats it counted.
+ * @typedef {object} Ride
+ * @property {import('./replay.js').Inputs} inputs
+ * @property {import('./stats.js').RideStats} stats
+ */
 
 /**
  * A day's Bonus Range, once ridden.
@@ -18,6 +28,8 @@ import { createState } from './engine.js';
  * @property {boolean} timeUp its clock ran out (false when it finished or ended on a crash)
  * @property {number} bonus the finishing bonus: RULES.range.finishBonus when finished, else 0
  * @property {number} points score + bonus, what the range added to the run score
+ * @property {import('./replay.js').Inputs} [inputs] the inputs it was played with (SS-14)
+ * @property {import('./stats.js').RideStats} [stats] its stats (SS-14)
  */
 
 /**
@@ -29,6 +41,8 @@ import { createState } from './engine.js';
  * @property {boolean} clean finished with no crash that day
  * @property {number} bonus horseshoes the clean course gave: 1, or 0 when it wasn't clean or the run held the most
  * @property {number} horseshoes the run's horseshoes after the day, clean-course horseshoe included
+ * @property {import('./replay.js').Inputs} [inputs] the course's inputs (SS-14)
+ * @property {import('./stats.js').RideStats} [stats] the course's stats (SS-14)
  * @property {RangeRecord} [range] the day's Bonus Range, once ridden (SS-13)
  */
 
@@ -40,6 +54,7 @@ import { createState } from './engine.js';
  * @property {'course' | 'range'} stage what of that day comes next: its course, or its Bonus Range
  * @property {number} horseshoes horseshoes to start the next day with
  * @property {number} score the run score: the days ridden plus their Bonus Ranges' points
+ * @property {boolean} recordable every ride so far was ended with its inputs, from a new run (SS-14)
  * @property {DayRecord[]} days the days ridden, in order
  * @property {'won' | 'lost' | null} result null while the run goes on
  */
@@ -58,6 +73,7 @@ export function createTournament(seed) {
     stage: /** @type {'course'} */ ('course'),
     horseshoes: RULES.horseshoes.start,
     score: 0,
+    recordable: true,
     days: [],
     result: null,
   };
@@ -100,9 +116,10 @@ function checkSettled(tournament, state) {
  * too); a lost one ends the run. Returns a new tournament; the one given is unchanged.
  * @param {Tournament} tournament
  * @param {Pick<import('./engine.js').State, 'day' | 'score' | 'horseshoes' | 'finished' | 'over' | 'arrows' | 'range'>} state
+ * @param {Ride} [ride] the course's inputs and stats; without them the run is no longer recordable
  * @returns {Tournament}
  */
-export function endDay(tournament, state) {
+export function endDay(tournament, state, ride) {
   checkStage(tournament, 'course');
   if (state.range) throw new Error('Expected a course state, got a range');
   checkSettled(tournament, state);
@@ -112,9 +129,12 @@ export function endDay(tournament, state) {
   const horseshoes = clean ? Math.min(RULES.horseshoes.max, state.horseshoes + 1) : state.horseshoes;
   const bonus = horseshoes - state.horseshoes;
   const score = tournament.score + state.score;
-  const days = [...tournament.days, { day: tournament.day, score: state.score, finished, clean, bonus, horseshoes }];
-  if (!finished) return { ...tournament, horseshoes, score, days, result: 'lost' };
-  return { ...tournament, stage: 'range', horseshoes, score, days };
+  /** @type {DayRecord} */
+  const record = { day: tournament.day, score: state.score, finished, clean, bonus, horseshoes, ...rideFields(ride) };
+  const days = [...tournament.days, record];
+  const recordable = tournament.recordable && ride !== undefined;
+  if (!finished) return { ...tournament, horseshoes, score, recordable, days, result: 'lost' };
+  return { ...tournament, stage: 'range', horseshoes, score, recordable, days };
 }
 
 /**
@@ -134,9 +154,10 @@ export function startRange(tournament) {
  * tournament; the one given is unchanged.
  * @param {Tournament} tournament
  * @param {Pick<import('./engine.js').State, 'day' | 'score' | 'horseshoes' | 'finished' | 'over' | 'arrows' | 'range' | 'timeUp'>} state
+ * @param {Ride} [ride] the range's inputs and stats; without them the run is no longer recordable
  * @returns {Tournament}
  */
-export function endRange(tournament, state) {
+export function endRange(tournament, state, ride) {
   checkStage(tournament, 'range');
   if (!state.range) throw new Error('Expected a range state, got a course');
   checkSettled(tournament, state);
@@ -149,11 +170,22 @@ export function endRange(tournament, state) {
   const bonus = finished ? RULES.range.finishBonus : 0;
   const points = state.score + bonus;
   /** @type {RangeRecord} */
-  const range = { score: state.score, finished, timeUp: state.timeUp === true, bonus, points };
+  const range = { score: state.score, finished, timeUp: state.timeUp === true, bonus, points, ...rideFields(ride) };
   const days = [...tournament.days.slice(0, -1), { ...last, range }];
   const score = tournament.score + points;
-  if (tournament.day === DAYS.length) return { ...tournament, score, days, result: 'won' };
-  return { ...tournament, day: tournament.day + 1, stage: 'course', score, days };
+  const recordable = tournament.recordable && ride !== undefined;
+  if (tournament.day === DAYS.length) return { ...tournament, score, recordable, days, result: 'won' };
+  return { ...tournament, day: tournament.day + 1, stage: 'course', score, recordable, days };
+}
+
+/**
+ * A ride's inputs and stats as record fields, copied so later changes to the scene's log can't reach
+ * the tournament; none when there is no ride.
+ * @param {Ride | undefined} ride
+ */
+function rideFields(ride) {
+  if (!ride) return {};
+  return { inputs: ride.inputs.map(([mask, ticks]) => [mask, ticks]), stats: { ...ride.stats } };
 }
 
 /**

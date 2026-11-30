@@ -42,3 +42,33 @@ test('production has no hook, no debug keys, and the plain version label', async
   await expect.poll(texts).toContain('PAUSED');
   expect(problems.filter((p) => !/GPU stall|GL Driver/.test(p))).toEqual([]);
 });
+
+// SS-14: the record key does nothing in production. The run seed comes from the clock in production,
+// so the clock is fixed to a time whose seed is 75, where riding with no input loses Day 1 quickly.
+test('production records the score but has no record download key', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.clock.setFixedTime(400 * 2 ** 32 + 75);
+  await page.addInitScript(() => {
+    const w = /** @type {any} */ (window);
+    w.__texts = [];
+    const draw = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) {
+      w.__texts.push(text);
+      return /** @type {any} */ (draw).call(this, text, ...rest);
+    };
+  });
+  const texts = () => page.evaluate(() => /** @type {any} */ (window).__texts.slice());
+  await page.goto('/');
+  await expect.poll(texts).toContain('START');
+  await page.keyboard.press('Enter');
+  await expect.poll(texts).toContain('DAY 1');
+  await page.keyboard.press('Enter');
+  await expect.poll(texts, { timeout: 60_000 }).toContain('GAME OVER');
+  await expect.poll(texts).toContain('NEW BEST');
+  let downloaded = false;
+  page.on('download', () => (downloaded = true));
+  await page.keyboard.press('r');
+  await page.waitForTimeout(1000);
+  expect(downloaded).toBe(false);
+  expect(await page.evaluate(() => localStorage.getItem('saddle-shot.lastRecord'))).not.toBeNull();
+});

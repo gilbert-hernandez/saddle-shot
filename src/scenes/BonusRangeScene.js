@@ -82,13 +82,14 @@ export default class BonusRangeScene extends RideScene {
   endRange(state) {
     if (this.left) return;
     this.left = true;
-    const { scene, data } = afterRange(endRange(this.tournament, state));
+    const { scene, data } = afterRange(endRange(this.tournament, state, this.handover()));
     this.leave(scene, data);
   }
 
   /** Dev key T: end the range now as finished, with its score so far and the finishing bonus. */
   devEnd() {
     if (!this.running) return;
+    this.edited = true;
     this.endRange({ ...this.engine, finished: true, over: false, arrows: [] });
   }
 

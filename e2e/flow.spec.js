@@ -29,6 +29,7 @@ const setScore = (page, ride, score) =>
   page.evaluate(([k, n]) => {
     const scene = window.__GAME__.scene.getScene(k);
     scene.engine = { ...scene.engine, score: n };
+    scene.edited = true;
   }, /** @type {[string, number]} */ ([ride, score]));
 
 test('boots through Preload to Title', async ({ page }) => {
@@ -206,11 +207,20 @@ test('the end screen shows the score; PLAY AGAIN and Enter start a new Day 1', a
   await page.evaluate(() => {
     const scene = window.__GAME__.scene.getScene('Course');
     scene.engine = { ...scene.engine, score: 42 };
+    scene.edited = true;
   });
   await page.keyboard.press('g');
   await waitForScene(page, 'GameOver');
   expect(await text(page, 'GameOver', 'headingText')).toBe('GAME OVER');
   expect(await text(page, 'GameOver', 'scoreText')).toBe('SCORE 42');
+  // A run ended with a dev key isn't recordable (SS-14): no score recorded, no record kept, no best line.
+  expect(
+    await page.evaluate(() => [
+      localStorage.getItem('arcade.scores.v1.saddle-shot'),
+      localStorage.getItem('saddle-shot.lastRecord'),
+    ]),
+  ).toEqual([null, null]);
+  expect(await page.evaluate(() => window.__GAME__.scene.getScene('GameOver').bestText)).toBeNull();
   await waitFrames(page);
 
   await clickButton(page, 'GameOver', 'againButton');
@@ -270,6 +280,7 @@ test('a crash in a Bonus Range ends it without costing a horseshoe; G does nothi
     const first = scene.course.objects.find((o) => o.category === 'obstacle');
     const distance = (first.row - 5) * 32 * 256;
     scene.engine = { ...scene.engine, world: { ...scene.engine.world, distance } };
+    scene.edited = true;
     return (first.col * 32 + 16) * 256;
   });
   await steerTo(page, x, 'BonusRange');

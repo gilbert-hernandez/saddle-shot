@@ -9,3 +9,5 @@ release/
 openspec/
 package-lock.json
 PLAN.md
+replays/
+src/score/arcadeScores.js

@@ -66,3 +66,21 @@ describe('HUD horseshoes (SS-12)', () => {
     expect(horseshoes.x + width / 2).toBeLessThanOrEqual(leftPanel.x + leftPanel.width / 2);
   });
 });
+
+describe('Tally (SS-14)', () => {
+  it('fits its heading, ten lines and the button inside the panel, without overlapping', () => {
+    const { panel, heading, lines, next } = LAYOUT.landscape.tally;
+    const { frameWidth: panelWidth, frameHeight: panelHeight } = asset('ui_tally_panel');
+    const button = asset('ui_button').frameHeight;
+    const top = panel.y - panelHeight / 2;
+    const bottom = panel.y + panelHeight / 2;
+    expect(lines.max).toBe(10);
+    expect(heading.y - heading.size / 2).toBeGreaterThanOrEqual(top);
+    expect(heading.y + heading.size / 2).toBeLessThanOrEqual(lines.y - lines.size / 2);
+    expect(lines.spacing).toBeGreaterThanOrEqual(lines.size);
+    const lastLine = lines.y + (lines.max - 1) * lines.spacing + lines.size / 2;
+    expect(lastLine).toBeLessThanOrEqual(next.y - button / 2);
+    expect(next.y + button / 2).toBeLessThanOrEqual(bottom);
+    expect(panelWidth).toBe(400);
+  });
+});

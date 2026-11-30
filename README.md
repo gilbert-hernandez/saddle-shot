@@ -14,9 +14,10 @@ npm run build      # static production build into dist/
 npm run preview    # serve dist/ locally
 npm run course -- 3 12345  # print and check Day 3's course for seed 12345 (add --range for its Bonus Range)
 npm run sim                # the bot rides every day and whole tournaments for 100 seeds
+npm run replays            # check the stored run records (add a file to verify one record)
 ```
 
-`dist/` runs from any static web server and any path. The dev server is at http://localhost:5177. In `npm run dev`, each scene shows its name, and in a course `T` ends the course (Bonus Range → Tally → next day) and `G` ends the run.
+`dist/` runs from any static web server and any path. The dev server is at http://localhost:5177. In `npm run dev`, each scene shows its name, and in a course `T` ends the course (Bonus Range → Tally → next day) and `G` ends the run (both make the run not recordable), and on the end screen `R` saves the last run record as a JSON file.
 
 ### Ports
 
@@ -274,6 +275,28 @@ The Crowd is engine rules too (`src/core/crowd.js`); every number is in `src/con
 - **Whole tournaments:** how many runs were lost on each day, the win rate and the run score spread.
 
 It exits with an error naming the day (and `range` for a Bonus Range) and seed if a ride throws or runs past 36 000 ticks. The bot is deliberately simple (it rarely gets past Day 2), so read the numbers as a comparison between days and between rule changes, not as how a person plays. 100 seeds take about two minutes.
+
+## Run records
+
+Every run that ends, won or lost, leaves a **run record** (SS-14): the record format and version, the game version, `rulesVersion`, the run seed, the result, the run score, the ticks played, and for each day its course's and Bonus Range's inputs (one input mask per tick, run-length encoded as `[mask, ticks]`), scores and stats, plus run totals. It holds nothing about the player. Only **recordable** runs get one: a run started from Day 1 whose rides were all ended with the inputs they were played with. The dev keys, the browser-test helpers that edit the engine, and runs started at a later day make a run not recordable.
+
+Stats are counted from the engine's events by `src/core/stats.js`, the same code in the browser and in Node: arrows landed, target hits, accuracy (hits out of arrows landed), bullseyes (ring 10), dead centers, the crowd peak and the pace bonus (the points the pace multiplier added). The Tally shows a day's course stats.
+
+- `npm run replays -- <file>` verifies a record (the game's dev download, or a file from `replays/`): it replays every course and range in Node with this build's engine, recomputes every score, stat, the clean-course horseshoes, the totals, the run score and the result, prints the per-day breakdown, and exits 0 only if everything matches. Otherwise it names the first difference with the claimed and recomputed values. A record for another `rulesVersion` is refused as unverifiable by this build.
+- `npm run replays` checks the bot's stored records in `replays/` (the first run lost on Day 2 or later, and the furthest run over seeds 1-500). This is the **rules-version guard**: if a change moves a stored result while `RULES_VERSION` is unchanged, it fails and asks for a bump, and `npm test` fails the same way.
+- **Raise `RULES_VERSION`** in `src/config/rules.js` for any change that affects scores, stats, outcomes or the bot, then run `npm run replays -- --generate` (about a minute) to remake the stored records, and add the new score mode to the Arcade catalog (see [High scores](#high-scores)). Scores only compare within one `rulesVersion`.
+
+The guard only sees what the bot does: its runs hit no bullseyes or dead centers, so a change to the dead-center bonus alone won't trip it. Raise the version by hand for those.
+
+## High scores
+
+High scores use **Arcade Scores v1**, the contract every Arcade game (arcade.hernandez.solutions) uses; it is described in the Arcade repo's `docs/high-scores.md`. `src/score/arcadeScores.js` is a copy of the Arcade reference client (`resources/js/scores/client/arcade-scores.js`) and is **never edited here**: to update it, copy it again from the Arcade repo. `npm test` checks the copy is identical when the Arcade repo is at `~/Arcade`. `src/score/scores.js` is the only module that uses it.
+
+- **Slug and mode:** the game is `saddle-shot`, and scores are kept in mode `tournament-r<RULES_VERSION>` (now `tournament-r6`), so scores made under different rules never meet. Bonus Range points are part of the run score; there is no separate mode.
+- **What each run records:** at the end of a recordable run, the run score, the game version, `timeMs` (ticks played × 1000 / 60, so pauses and intro cards don't count and a replay can recompute it) and eight whole-number `stats`: `accuracy` (left out when no arrow landed), `bullseyes`, `deadCenters`, `crowdPeak`, `paceBonus`, `days`, `seed` and `rulesVersion`. The full run record is too big for the protocol's `stats`; the last one is kept in `saddle-shot.lastRecord`, and `R` on the end screen saves it as a file in dev builds.
+- **Where it goes:** the client stores bests and a queue of runs in `arcade.scores.v1.saddle-shot` and, when the game is framed by its Arcade page, posts the run to that page, which sends it to the leaderboard. Standalone (dev server, tests), runs are only stored. The game makes no network calls and never knows the player.
+- **On screen:** the title shows `BEST <n>`, and the end screen shows `NEW BEST` or `BEST <n>`. If storage is blocked or full, there is no best line and nothing else changes.
+- **When `RULES_VERSION` rises:** add the new mode to the `modes` of the `saddle-shot` entry in the Arcade catalog (`config/games.php`) in the same release, or the site rejects the new runs. Measure `max_per_second` from these tick-based `timeMs` values.
 
 ## Adding art
 

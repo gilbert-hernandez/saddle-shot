@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
-import { DEBUG, FLOW } from '../config/index.js';
+import { DEBUG, FLOW, RULES_VERSION } from '../config/index.js';
 import { currentLayout } from '../layout/layout.js';
 import { createTournament } from '../core/tournament.js';
+import { showBest } from '../score/scores.js';
 import Button from '../ui/Button.js';
 import { versionLabel } from '../util/version.js';
 import { addSceneLabel } from './sceneLabel.js';
@@ -21,6 +22,10 @@ export default class TitleScene extends Phaser.Scene {
     if (isPlaceholder(this, 'ui_logo')) addText(this, title.logo, 'SADDLE SHOT', { color: FLOW.accentColor });
     else this.add.image(title.logo.x, title.logo.y, 'ui_logo');
     this.startButton = new Button(this, title.start.x, title.start.y, 'START', () => this.start());
+    // The best in this rules version's score mode (SS-14), when one can be read.
+    const best = showBest(RULES_VERSION);
+    this.bestText =
+      best === null ? null : addText(this, title.best, `${FLOW.best} ${best}`, { color: FLOW.accentColor });
     addText(this, title.hint, FLOW.hint, muted);
     if (DEBUG.enabled) addText(this, title.debugHint, `dev: ${DEBUG.hint}`, muted);
     this.versionText = this.add

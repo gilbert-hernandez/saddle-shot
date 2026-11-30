@@ -1,11 +1,14 @@
 import { RULES } from '../config/rules.js';
 import { rideFor, step } from '../core/engine.js';
+import { createInputLog, recordInput } from '../core/replay.js';
+import { addRideEvents, createRideStats } from '../core/stats.js';
 import { createTournament, endDay, endRange, startDay, startRange } from '../core/tournament.js';
 import { autopilot } from './autopilot.js';
 
 // The simulation (SS-12): the bot rides days and whole tournaments headlessly, so the difficulty of
 // each day can be compared with numbers. `npm run sim` (scripts/sim.js) prints the report.
 // SS-13: the bot rides each day's Bonus Range too, at Canter so it can beat the clock.
+// SS-14: asked to, it records each ride's inputs and stats, so its tournaments are recordable runs.
 
 /** The pace the bot rides Bonus Ranges at. @type {import('../core/rider.js').Pace} */
 export const RANGE_PACE = 'canter';
@@ -20,6 +23,7 @@ export const TICK_CAP = 36_000;
  * @property {number} crashes
  * @property {number} targets targets on the course
  * @property {number} hit targets hit at least once
+ * @property {import('../core/tournament.js').Ride} [ride] its inputs and stats, when asked to record them
  */
 
 /**
@@ -28,19 +32,28 @@ export const TICK_CAP = 36_000;
  * TICK_CAP ticks. A range is ridden at RANGE_PACE.
  * @param {import('../core/engine.js').State} start
  * @param {import('../core/engine.js').CourseLike} [course] the run's own unless a test supplies one
+ * @param {{record?: boolean}} [options] record: keep the ride's inputs and stats (SS-14)
  * @returns {DayRide}
  */
-export function rideState(start, course = rideFor(start)) {
+export function rideState(start, course = rideFor(start), { record = false } = {}) {
   const options = start.range ? { pace: RANGE_PACE } : {};
   let state = start;
   let crashes = 0;
+  const inputs = createInputLog();
+  let stats = createRideStats();
   for (let i = 0; i < TICK_CAP; i += 1) {
-    const out = step(state, autopilot(state, course, options), course);
+    const mask = autopilot(state, course, options);
+    const out = step(state, mask, course);
     state = out.state;
+    if (record) {
+      recordInput(inputs, mask);
+      stats = addRideEvents(stats, out.events);
+    }
     for (const event of out.events) if (event.type === 'crashed') crashes += 1;
     if ((state.finished || (state.over && state.rider.crash === 0)) && state.arrows.length === 0) {
       const targets = course.objects.filter((o) => o.category === 'target').length;
-      return { state, crashes, targets, hit: state.targetsHit.length };
+      const ride = record ? { ride: { inputs, stats } } : {};
+      return { state, crashes, targets, hit: state.targetsHit.length, ...ride };
     }
   }
   const what = start.range ? `Day ${start.day} range` : `Day ${start.day}`;
@@ -67,10 +80,12 @@ export function rideRange(day, seed) {
 
 /**
  * The bot rides a whole tournament on `seed`, each finished day's Bonus Range included. Returns the
- * final tournament, each day's course ride and each range ride.
+ * final tournament, each day's course ride and each range ride. With `record`, every ride is ended
+ * with its inputs and stats, so the tournament stays recordable (SS-14).
  * @param {number} seed
+ * @param {{record?: boolean}} [options]
  */
-export function rideTournament(seed) {
+export function rideTournament(seed, { record = false } = {}) {
   let tournament = createTournament(seed);
   /** @type {DayRide[]} */
   const rides = [];
@@ -78,13 +93,15 @@ export function rideTournament(seed) {
   const ranges = [];
   while (tournament.result === null) {
     if (tournament.stage === 'course') {
-      const ride = rideState(startDay(tournament));
+      const start = startDay(tournament);
+      const ride = rideState(start, rideFor(start), { record });
       rides.push(ride);
-      tournament = endDay(tournament, ride.state);
+      tournament = endDay(tournament, ride.state, ride.ride);
     } else {
-      const ride = rideState(startRange(tournament));
+      const start = startRange(tournament);
+      const ride = rideState(start, rideFor(start), { record });
       ranges.push(ride);
-      tournament = endRange(tournament, ride.state);
+      tournament = endRange(tournament, ride.state, ride.ride);
     }
   }
   return { tournament, rides, ranges };

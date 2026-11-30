@@ -3,7 +3,15 @@ import { COURSE } from '../src/config/index.js';
 import { RULES } from '../src/config/rules.js';
 import { createTournament, endDay, endRange, startDay, startRange } from '../src/core/tournament.js';
 import { FLOW } from '../src/config/flow.js';
-import { afterCourse, afterRange, courseOutcome, seedFrom, tallyLines, tournamentFrom } from '../src/util/runFlow.js';
+import {
+  afterCourse,
+  afterRange,
+  courseOutcome,
+  rideHandover,
+  seedFrom,
+  tallyLines,
+  tournamentFrom,
+} from '../src/util/runFlow.js';
 
 /** End the tournament's current range: finished with `score`, or ended on a crash. */
 const rangeOver = (t, score = 0, finished = false) => {
@@ -21,6 +29,7 @@ describe('tournament flow (SS-12)', () => {
     expect(tournamentFrom(undefined, 5)).toEqual(createTournament(5));
     expect(tournamentFrom({ day: 4, horseshoes: 2, score: 140 }, 5)).toEqual({
       ...createTournament(5),
+      recordable: false,
       day: 4,
       horseshoes: 2,
       score: 140,
@@ -33,6 +42,24 @@ describe('tournament flow (SS-12)', () => {
     expect(t.days).toEqual([{ day: 3, score: 0, finished: true, clean: false, bonus: 0, horseshoes: 2 }]);
     expect(startRange(t)).toMatchObject({ range: true, day: 3, horseshoes: 2 });
     expect(rangeOver(t, 10)).toMatchObject({ day: 4, stage: 'course', score: 60 });
+  });
+
+  it('hands a ride over with its inputs and stats, or without them once edited (SS-14)', () => {
+    const inputs = [[0, 3]];
+    const stats = { landed: 0, hits: 0, bullseyes: 0, deadCenters: 0, crowdPeak: 1, paceBonus: 0 };
+    expect(rideHandover(inputs, stats, false)).toEqual({ inputs, stats });
+    expect(rideHandover(inputs, stats, true)).toBeUndefined();
+    const t = createTournament(1);
+    expect(endDay(t, { ...startDay(t), finished: true }, rideHandover(inputs, stats, true)).recordable).toBe(false);
+  });
+
+  it('is recordable only when it starts as a new Day 1 run (SS-14)', () => {
+    expect(tournamentFrom(undefined, 5).recordable).toBe(true);
+    expect(tournamentFrom({ day: 1 }, 5).recordable).toBe(true);
+    expect(tournamentFrom({ day: 2 }, 5).recordable).toBe(false);
+    expect(tournamentFrom({ score: 10 }, 5).recordable).toBe(false);
+    expect(tournamentFrom({ horseshoes: 1 }, 5).recordable).toBe(false);
+    expect(tournamentFrom({ stage: 'range' }, 5).recordable).toBe(false);
   });
 
   it('ignores scene data out of range', () => {
@@ -136,5 +163,40 @@ describe('seed from the URL', () => {
 
   it('ignores the seed outside development', () => {
     expect(seedFrom('?seed=12345', false, 7)).toBe(7);
+  });
+});
+
+describe('tally course stats (SS-14)', () => {
+  /** Finish the tournament's day with `score` and these course stats. */
+  const finishWith = (t, score, stats) =>
+    endDay(t, { ...startDay(t), score, finished: true }, { inputs: [[0, 1]], stats });
+  const base = { landed: 0, hits: 0, bullseyes: 0, deadCenters: 0, crowdPeak: 1, paceBonus: 0 };
+
+  it('shows accuracy, bullseyes, dead centers, crowd peak and pace bonus between DAY SCORE and CLEAN COURSE', () => {
+    const stats = { landed: 20, hits: 15, bullseyes: 4, deadCenters: 1, crowdPeak: 3, paceBonus: 96 };
+    const day1 = rangeOver(finishWith(createTournament(1), 140, stats), 85, true);
+    expect(tallyLines(day1, FLOW.tally)).toEqual([
+      'DAY SCORE 140',
+      'ACCURACY 75%',
+      'BULLSEYES 4',
+      'DEAD CENTERS 1',
+      'CROWD PEAK x3',
+      'PACE BONUS 96',
+      'CLEAN COURSE +1 HORSESHOE',
+      'BONUS RANGE 285',
+      'RANGE FINISH +200',
+      'RUN SCORE 425',
+    ]);
+  });
+
+  it('shows ACCURACY - when no arrow landed', () => {
+    const lines = tallyLines(finishWith(createTournament(1), 0, base), FLOW.tally);
+    expect(lines.slice(1, 6)).toEqual(['ACCURACY -', 'BULLSEYES 0', 'DEAD CENTERS 0', 'CROWD PEAK x1', 'PACE BONUS 0']);
+  });
+
+  it('leaves the stats lines out for a day ended without them (a dev key)', () => {
+    const t = createTournament(1);
+    const lines = tallyLines(endDay(t, { ...startDay(t), score: 5, finished: true }), FLOW.tally);
+    expect(lines).toEqual(['DAY SCORE 5', 'CLEAN COURSE +1 HORSESHOE', 'RUN SCORE 5']);
   });
 });

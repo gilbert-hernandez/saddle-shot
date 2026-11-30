@@ -13,6 +13,7 @@ export const LAYOUT = {
     title: {
       logo: { x: 480, y: 170, size: 64 },
       start: { x: 480, y: 330 },
+      best: { x: 480, y: 400, size: 18 },
       hint: { x: 480, y: 460, size: 14 },
       debugHint: { x: 480, y: 484, size: 12 },
       version: { x: 8, bottom: 8, size: 14 },
@@ -50,15 +51,17 @@ export const LAYOUT = {
     },
     tally: {
       panel: { x: 480, y: 270 },
-      heading: { x: 480, y: 170, size: 36 },
-      // Five lines (SS-13): day score, clean course, bonus range, range finish, run score.
-      lines: { x: 480, y: 214, size: 18, spacing: 26 },
-      next: { x: 480, y: 370 },
+      heading: { x: 480, y: 148, size: 32 },
+      // Up to ten lines (SS-14): day score, five course stats, clean course, bonus range, range finish,
+      // run score. They fit inside the 400×300 panel above the button (checked in tests/layout.test.js).
+      lines: { x: 480, y: 180, size: 14, spacing: 18, max: 10 },
+      next: { x: 480, y: 390 },
     },
     gameOver: {
       panel: { x: 480, y: 270 },
       heading: { x: 480, y: 180, size: 40 },
       score: { x: 480, y: 240, size: 22 },
+      best: { x: 480, y: 272, size: 18 },
       again: { x: 480, y: 320 },
       title: { x: 480, y: 380 },
     },

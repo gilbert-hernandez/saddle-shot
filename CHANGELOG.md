@@ -4,6 +4,28 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.1.5] - 2026-11-29
+
+Run records and high scores (SS-14, with SS-29 folded in): every run leaves a record that Node can replay to recompute its score, the Tally breaks a day down, and bests go through Arcade Scores v1.
+
+### Added
+
+- **Tally course stats** between DAY SCORE and CLEAN COURSE: `ACCURACY n%` (`-` when no arrow landed), `BULLSEYES`, `DEAD CENTERS`, `CROWD PEAK xn` and `PACE BONUS`. The Tally layout fits ten lines in its panel.
+- **Ride stats** (`src/core/stats.js`) counted from the engine's events: arrows landed, target hits, bullseyes (ring 10), dead centers, crowd peak and pace bonus (a hit's points minus its points at Trot with the same crowd). The engine state, fingerprints and scoring are unchanged.
+- **Input recording:** the course and Bonus Range scenes record every tick's input mask, run-length encoded (`src/core/replay.js`), and hand the inputs and stats to the tournament, which keeps them on the day and range records.
+- **Run records** (`src/core/record.js`): format `saddle-shot-run` v1 with the game version, `rulesVersion`, seed, result, run score, ticks played, per-day inputs, scores and stats, and run totals. Only recordable runs get one: dev keys, test helpers that edit the engine, and tournaments placed at a later day make a run not recordable.
+- **`npm run replays`:** `-- <file>` replays a record in Node and recomputes every score, stat and the result, printing the per-day breakdown and naming the first difference when something doesn't match; records for another `rulesVersion` and malformed records are refused. With no file it checks the bot's stored records in `replays/` (the rules-version guard, also run by `npm test`); `--generate` remakes them after a bump.
+- **High scores through Arcade Scores v1:** the Arcade reference client copied unchanged into `src/score/arcadeScores.js` (a test checks it against `~/Arcade`), and `src/score/scores.js`. Bests live in `arcade.scores.v1.saddle-shot` in mode `tournament-r6` (one mode per `rulesVersion`). Each recordable run records its score, the game version, `timeMs` from ticks played and eight whole-number stats, and is posted as `arcade:score` when framed by its Arcade page. The title shows `BEST n`; the end screen shows `NEW BEST` or `BEST n`; blocked or full storage just means no best line.
+- **Last run record** kept in `saddle-shot.lastRecord`; in dev builds `R` on the end screen saves it as `saddle-shot-<seed>-<score>.json`.
+- **Tests:** stats, the input log and ride replay, recordable tournaments, record building, validation and verification (honest, edited score, edited inputs, cut-short inputs, impossible ranges and days, other rules versions), the stored-record guard, high scores (mode, entry, bests, ties, rules versions, framed and standalone, storage failures), Tally lines and layout, and browser tests for a recorded run that verifies in the page, the best on the title and end screen, a framed run posting to its parent, blocked storage, the Tally stats against the day record, a dev-key run recording nothing, and no record key in production.
+
+### Changed
+
+- `endDay` / `endRange` take an optional `{inputs, stats}`; the tournament has `recordable`. The sim's `rideTournament(seed, {record: true})` makes recordable runs, with its report unchanged.
+- `courseOutcome` moved to `src/core/replay.js` (still exported from `src/util/runFlow.js`).
+- The engine's lint rules allow `src/config/records.js`, which is import-free like `rules.js`.
+- **`rulesVersion` stays 6**: nothing here changes a score.
+
 ## [0.1.4] - 2026-11-29
 
 The Bonus Range (SS-13): a short, timed gauntlet of targets and jumps after every course, where a crash is cheap and finishing in time pays.

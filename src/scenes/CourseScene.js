@@ -34,17 +34,19 @@ export default class CourseScene extends RideScene {
    * @param {Parameters<typeof endDay>[1]} state
    */
   endDay(state) {
-    const { scene, data } = afterCourse(endDay(this.tournament, state));
+    const { scene, data } = afterCourse(endDay(this.tournament, state, this.handover()));
     this.leave(scene, data);
   }
 
   /** Dev key T: end the day now as finished, with its score and horseshoes so far. */
   devEnd() {
+    this.edited = true;
     this.endDay({ ...this.engine, finished: true, over: false, arrows: [] });
   }
 
   /** Dev key G: end the run now, as lost. */
   devGameOver() {
+    this.edited = true;
     this.endDay({ ...this.engine, finished: false, over: true, horseshoes: 0, arrows: [] });
   }
 }

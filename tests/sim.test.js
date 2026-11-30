@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { RULES_VERSION } from '../src/config/rules.js';
 import { createState } from '../src/core/engine.js';
-import { TICK_CAP, formatReport, percentile, rideState, simulate } from '../src/sim/sim.js';
+import { playRide } from '../src/core/replay.js';
+import { startDay } from '../src/core/tournament.js';
+import { TICK_CAP, formatReport, percentile, rideState, rideTournament, simulate } from '../src/sim/sim.js';
 
 // `npm run sim` (SS-12): the bot over many seeds. A few seeds here, to check the report's shape.
 
@@ -55,5 +57,27 @@ describe('simulation', () => {
     const stuck = { ...createState(77, 3, { range: true }), tick: -1_000_000 };
     expect(() => rideState(stuck, endless)).toThrow(`Day 3 range, seed 77`);
     expect(TICK_CAP).toBe(36_000);
+  });
+
+  it('records tournaments when asked, without changing them (SS-14)', () => {
+    const plain = rideTournament(4);
+    const recorded = rideTournament(4, { record: true });
+    expect(plain.tournament.recordable).toBe(false);
+    expect(recorded.tournament.recordable).toBe(true);
+    /** @param {any} d @returns {any} */
+    const strip = ({ inputs: _inputs, stats: _stats, range, ...day }) => ({
+      ...day,
+      ...(range ? { range: strip(range) } : {}),
+    });
+    expect(recorded.tournament.days.map(strip)).toEqual(plain.tournament.days);
+    expect(recorded.tournament.score).toBe(plain.tournament.score);
+    // Day 1's recorded inputs replay to the same final state and stats.
+    const day1 = recorded.tournament.days[0];
+    const replayed = playRide(
+      startDay({ ...recorded.tournament, day: 1, stage: 'course', horseshoes: 3, result: null }),
+      day1.inputs,
+    );
+    expect(replayed.state).toEqual(recorded.rides[0].state);
+    expect(replayed.stats).toEqual(day1.stats);
   });
 });

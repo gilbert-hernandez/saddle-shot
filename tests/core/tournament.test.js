@@ -50,6 +50,7 @@ describe('tournament', () => {
       stage: 'course',
       horseshoes: RULES.horseshoes.start,
       score: 0,
+      recordable: true,
       days: [],
       result: null,
     });
@@ -193,5 +194,54 @@ describe('tournament', () => {
     const next = endRange(atRange, deepFreeze(rangeEnd(atRange, { score: 7 })));
     expect(atRange).toEqual(rangeBefore);
     expect(JSON.parse(JSON.stringify(next))).toEqual(next);
+  });
+
+  it("keeps each ride's inputs and stats on its record, copied (SS-14)", () => {
+    const stats = { landed: 4, hits: 3, bullseyes: 1, deadCenters: 0, crowdPeak: 2, paceBonus: 6 };
+    const inputs = [
+      [0, 30],
+      [16, 12],
+    ];
+    const t = createTournament(5);
+    const atRange = endDay(t, dayEnd(t, { score: 12 }), { inputs, stats });
+    inputs.push([0, 1]);
+    stats.hits = 99;
+    expect(atRange.days[0]).toMatchObject({
+      inputs: [
+        [0, 30],
+        [16, 12],
+      ],
+      stats: { hits: 3 },
+    });
+    const rangeStats = { ...stats, hits: 1 };
+    const next = endRange(atRange, rangeEnd(atRange, { score: 7 }), { inputs: [[0, 5]], stats: rangeStats });
+    expect(next.days[0].range).toMatchObject({ inputs: [[0, 5]], stats: { hits: 1 } });
+    expect(next.recordable).toBe(true);
+  });
+
+  it('stops being recordable for good once a ride ends without its inputs (SS-14)', () => {
+    const rideOf = {
+      inputs: [[0, 1]],
+      stats: { landed: 0, hits: 0, bullseyes: 0, deadCenters: 0, crowdPeak: 1, paceBonus: 0 },
+    };
+    let t = createTournament(5);
+    t = endDay(t, dayEnd(t), rideOf);
+    t = endRange(t, rangeEnd(t), rideOf);
+    expect(t.recordable).toBe(true);
+    t = endDay(t, dayEnd(t));
+    expect(t.recordable).toBe(false);
+    expect(t.days[1]).not.toHaveProperty('inputs');
+    t = endRange(t, rangeEnd(t), rideOf);
+    t = endDay(t, dayEnd(t), rideOf);
+    expect(t.recordable).toBe(false);
+  });
+
+  it('never changes the ride it is given (SS-14)', () => {
+    const t = deepFreeze(createTournament(5));
+    const ride = deepFreeze({
+      inputs: [[0, 3]],
+      stats: { landed: 0, hits: 0, bullseyes: 0, deadCenters: 0, crowdPeak: 1, paceBonus: 0 },
+    });
+    expect(() => endDay(t, dayEnd(t), ride)).not.toThrow();
   });
 });

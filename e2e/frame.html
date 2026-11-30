@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Saddle Shot in a frame</title>
+    <style>
+      body {
+        margin: 0;
+        background: #000;
+      }
+      iframe {
+        border: 0;
+        width: 960px;
+        height: 540px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Browser tests only (SS-14): stands in for the Arcade game page, which frames the game on the
+         same origin and listens for arcade:score messages from it. -->
+    <iframe id="game" title="Saddle Shot"></iframe>
+    <script>
+      window.__messages = [];
+      const frame = document.getElementById('game');
+      window.addEventListener('message', (event) => {
+        if (event.source !== frame.contentWindow || event.origin !== location.origin) return;
+        if (event.data?.type === 'arcade:score') window.__messages.push(event.data);
+      });
+      frame.src = `/${location.search}`;
+    </script>
+  </body>
+</html>

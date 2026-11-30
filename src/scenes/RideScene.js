@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
 import { DEBUG, FLOW, SUB, VIEW } from '../config/index.js';
 import { step } from '../core/engine.js';
+import { createInputLog, recordInput } from '../core/replay.js';
+import { addRideEvents, createRideStats } from '../core/stats.js';
 import { bindKeyboard } from '../input/bindKeyboard.js';
 import KeyboardInput from '../input/keyboard.js';
 import { currentLayout } from '../layout/layout.js';
 import { createFixedStep } from '../util/fixedStep.js';
-import { courseOutcome, tournamentFrom } from '../util/runFlow.js';
+import { courseOutcome, rideHandover, tournamentFrom } from '../util/runFlow.js';
 import AimView from '../view/AimView.js';
 import ArrowsView from '../view/ArrowsView.js';
 import { anchorFor, cameraScrollY, easeToward } from '../view/camera.js';
@@ -22,6 +24,9 @@ import { runSeed } from './runSeed.js';
 // the engine state. The UI overlay and Pause are told which ride they belong to. Once the ride has
 // settled (crossed its finish, or ended and the crash has played out) and the last arrows have
 // landed, a short delay later the subclass's `settled` decides where the run goes.
+// SS-14: every tick's input mask and events are recorded, so the ride can be replayed and verified.
+// Anything that writes to the engine state from outside (dev keys, browser-test helpers) sets
+// `edited`, and the ride is then handed over without its inputs, so the run is not recordable.
 
 /** @typedef {import('../core/engine.js').State} State */
 /** @typedef {import('../core/course.js').Course} Course */
@@ -46,6 +51,11 @@ export default class RideScene extends Phaser.Scene {
     this.dryDrawAt = -Infinity;
     /** False while something (a range's intro card) holds the ride before it starts. */
     this.running = true;
+    /** Every tick's input mask, run-length encoded, and the stats counted from its events (SS-14). */
+    this.inputs = createInputLog();
+    this.stats = createRideStats();
+    /** Set by anything that changes the engine state from outside the ride (SS-14). */
+    this.edited = false;
   }
 
   /**
@@ -114,8 +124,11 @@ export default class RideScene extends Phaser.Scene {
     if (!this.running) return;
     const now = this.time.now;
     for (let ticks = this.fixedStep.advance(delta); ticks > 0; ticks -= 1) {
-      const out = step(this.engine, this.keyboard.mask(), this.course);
+      const mask = this.keyboard.mask();
+      recordInput(this.inputs, mask);
+      const out = step(this.engine, mask, this.course);
       this.engine = out.state;
+      this.stats = addRideEvents(this.stats, out.events);
       for (const event of out.events) {
         if (event.type === 'dryDraw') this.dryDrawAt = now;
         for (const piece of this.pieces) piece.onEvent?.(event, now);
@@ -141,6 +154,11 @@ export default class RideScene extends Phaser.Scene {
     this.cameras.main.scrollY = top;
     const frame = { now: this.time.now, scrolled, view: { top, bottom: top + this.scale.height } };
     for (const piece of this.pieces) piece.update(this.engine, frame);
+  }
+
+  /** The inputs and stats to end the ride with, or nothing once its state was edited (SS-14). */
+  handover() {
+    return rideHandover(this.inputs, this.stats, this.edited);
   }
 
   openPause() {
