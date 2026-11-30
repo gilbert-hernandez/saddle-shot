@@ -29,7 +29,7 @@
 
 ## 6. Manual check and release
 
-- [ ] 6.1 Manual check: run `npm run dev`, open http://localhost:5177/?seed=123 and check that:
+- [x] 6.1 Manual check: run `npm run dev`, open http://localhost:5177/?seed=123 and check that:
   - After Day 1's range, the Tally shows DAY SCORE, ACCURACY, BULLSEYES, DEAD CENTERS, CROWD PEAK, PACE BONUS, CLEAN COURSE, BONUS RANGE, RANGE FINISH and RUN SCORE, all readable inside the panel in landscape and in a 360×740 portrait window.
   - Missing every shot gives a low accuracy; riding at Trot gives PACE BONUS 0; a Gallop hit gives a pace bonus.
   - Losing the run shows NEW BEST the first time; the title then shows BEST with that score; a lower second run shows BEST with the first score.
