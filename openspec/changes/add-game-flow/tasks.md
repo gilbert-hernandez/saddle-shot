@@ -25,7 +25,7 @@
 ## 5. Docs, manual check and release
 
 - [x] 5.1 README: controls / flow notes (Esc pause menu with RESUME, RESTART, QUIT; the game pauses when the window loses focus; the end-screen breakdown). Verify by reading the rendered README section.
-- [ ] 5.2 Manual check: run `npm run dev`, open http://localhost:5177/?seed=123 and check that:
+- [x] 5.2 Manual check: run `npm run dev`, open http://localhost:5177/?seed=123 and check that:
   - Each course intro shows its day's hint, readable and centered, and different from the day before.
   - The HUD shows the arrow icon by the quiver, the pace icon changing with W/S, and the draw meter reading DRAW L / DRAW R and filling while J / K is held, empty after release. It matches the meter above the rider.
   - A hit shows `+n` with `RING r` under it, ` ×c` once the crowd is above ×1, and DEAD CENTER on a dead-center hit. The text stays readable and doesn't clutter the screen.
