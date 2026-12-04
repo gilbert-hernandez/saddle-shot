@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { COURSE, RULES, SUB, VIEW } from '../config/index.js';
+import { COURSE, SUB, VIEW } from '../config/index.js';
 import { aimOf, wobbleAmount } from '../core/bow.js';
+import { drawReadout } from './labels.js';
 
 // The draw meter above the rider (fills with draw strength, shakes with wobble) and the aim marker
 // where a release now would land, with a ring showing how far wobble may move it. Hidden unless a
@@ -44,7 +45,7 @@ export default class AimView {
     const x = this.x0 + rider.x / SUB + shake;
     const y = -scrolled - rider.height / SUB - 36;
     const width = this.fill.width;
-    const full = Math.min(bow.draw, RULES.bow.fullDrawTicks) / RULES.bow.fullDrawTicks;
+    const full = drawReadout(state).share;
     this.frame.setPosition(x, y);
     this.fill.setPosition(x - width / 2, y).setCrop(0, 0, Math.round(width * full), this.fill.height);
 

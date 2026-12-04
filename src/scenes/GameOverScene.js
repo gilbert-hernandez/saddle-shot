@@ -5,6 +5,7 @@ import { runRecord } from '../core/record.js';
 import { createTournament } from '../core/tournament.js';
 import { bestLine, readLastRecord, recordFileName, recordRun, showBest } from '../score/scores.js';
 import Button from '../ui/Button.js';
+import { endBreakdown } from '../util/runFlow.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { runSeed } from './runSeed.js';
 import { addText, isPlaceholder } from './text.js';
@@ -14,7 +15,8 @@ import { addText, isPlaceholder } from './text.js';
 // SS-14: a recordable run leaves a run record; its score is recorded through Arcade Scores v1 (stored,
 // and posted to the Arcade page when framed) and the end screen shows NEW BEST or BEST. A run that
 // isn't recordable records nothing and only shows the saved best. In dev builds, R saves the last
-// run record as a JSON file. The full breakdown arrives in SS-15.
+// run record as a JSON file. SS-15: the run breakdown, a row per day ridden on the left and the run
+// summary on the right, with PLAY AGAIN and TITLE side by side under it.
 
 /** @typedef {'lost' | 'won'} Result */
 
@@ -29,6 +31,7 @@ export default class GameOverScene extends Phaser.Scene {
     /** @type {Result} */
     this.result = tournament?.result === 'won' ? 'won' : 'lost';
     this.score = tournament?.score ?? 0;
+    this.breakdown = tournament ? endBreakdown(tournament, FLOW.end, FLOW.tally) : null;
     this.left = false;
     /** The run's record, or null when it isn't recordable (or there is no finished tournament). */
     this.record = tournament ? runRecord(tournament, __APP_VERSION__) : null;
@@ -44,6 +47,14 @@ export default class GameOverScene extends Phaser.Scene {
     this.scoreText = addText(this, gameOver.score, `SCORE ${this.score}`);
     const best = bestLine(this.recorded, FLOW);
     this.bestText = best === null ? null : addText(this, gameOver.best, best, { color: FLOW.accentColor });
+    const { days, summary } = gameOver;
+    /** @param {{x: number, y: number, size: number, spacing: number}} at @param {number} i */
+    const line = (at, i) => ({ ...at, y: at.y + i * at.spacing });
+    const rows = this.breakdown ? [this.breakdown.header, ...this.breakdown.days] : [];
+    this.dayTexts = rows.map((row, i) => addText(this, line(days, i), row, i === 0 ? { color: FLOW.mutedColor } : {}));
+    this.summaryTexts = (this.breakdown?.summary ?? []).map((text, i) =>
+      addText(this, line(summary, i), text).setOrigin(0, 0.5),
+    );
     this.againButton = new Button(this, gameOver.again.x, gameOver.again.y, 'PLAY AGAIN', () => this.playAgain());
     this.titleButton = new Button(this, gameOver.title.x, gameOver.title.y, 'TITLE', () => this.leave('Title'));
     addSceneLabel(this);

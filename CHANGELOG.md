@@ -4,6 +4,26 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.1.6] - 2026-12-03
+
+HUD and game flow (SS-15): the scene loop plays as a finished demo, with a rules hint before each day, a draw meter on the HUD, a full pause menu that also opens on focus loss, popups that show the ring and multiplier, and a breakdown on the end screen.
+
+### Added
+
+- **Course intro hints:** each day's intro shows a one-line rules hint under DAY n of 7 (`FLOW.introHints`, one per day: drawing and firing, pennants and the crowd, swinging targets and penalties, carts and rivals, carried targets, the Gallop multiplier, the final day).
+- **HUD draw meter:** `DRAW L` / `DRAW R` and a bar that fills to full draw, plain `DRAW` and empty otherwise. It reads the same `drawReadout` (`src/view/labels.js`) as the meter above the rider, which now uses it too. The quiver and pace rows carry their icons (`ui_icon_arrow`, `ui_icon_pace` by pace).
+- **Pause menu RESTART:** abandons the run for a new tournament at the Day 1 intro on a new run seed, recording nothing (like QUIT). Restarting only the current day isn't offered: no continues.
+- **Pause on focus loss:** losing window focus or hiding the page during a course or Bonus Range ride opens the pause menu; a ride that starts while the player is away opens paused before its first tick (`src/input/presence.js`, set up at boot). The range's intro card and menus don't pause.
+- **Popup ring and multiplier:** a hit floats `+points` with `RING r` under it, plus ` ×c` when the arrow was fired at a crowd multiplier above ×1, then DEAD CENTER when it applies (`popupLines`).
+- **End-screen breakdown** (`endBreakdown` in `src/util/runFlow.js`): a row per day ridden (course score, range points or `-`) and the run summary (clean courses, ranges finished, and, when every ride kept its stats, accuracy, bullseyes, dead centers, crowd peak and pace bonus, totalled like the run record). PLAY AGAIN and TITLE sit side by side.
+- **Tests:** draw readout, popup lines, the breakdown (loss, win, stats totals, missing stats, rows adding up on bot runs), hints, presence, layout fits (HUD rows, intro hints, end panel, pause menu), and browser tests for RESTART, pausing on blur in a course and a range but not its intro card, a course opening paused, popup lines, the breakdown on both end screens, and a new full-flow walk (`e2e/fullflow.spec.js`). `focusWindow` and the aiming helpers (`loadAimHelpers`, `nextTarget`, `shootAt`) moved into `e2e/support.js`.
+
+### Changed
+
+- **`ss_ui_gameover_panel.png` is now 600×420** (was 400×300) to fit the breakdown (ASSETS.md, SS-28).
+- Landscape layout: the intro hint row, RESUME / RESTART / QUIT stacked, HUD rows for the icons and the draw meter, and the larger end panel with its two columns and side-by-side buttons.
+- **`rulesVersion` stays 6**: nothing here changes a score.
+
 ## [0.1.5] - 2026-11-29
 
 Run records and high scores (SS-14, with SS-29 folded in): every run leaves a record that Node can replay to recompute its score, the Tally breaks a day down, and bests go through Arcade Scores v1.

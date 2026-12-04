@@ -1,6 +1,6 @@
 import { RULES } from '../config/rules.js';
 import { DAYS } from '../courses/days.js';
-import { accuracy } from '../core/stats.js';
+import { accuracy, addRunTotals, createRideStats } from '../core/stats.js';
 import { createTournament } from '../core/tournament.js';
 
 // How the scenes move through a run. Pure, so it is unit-tested. The tournament (SS-12) is passed
@@ -85,6 +85,48 @@ export function tallyLines(tournament, labels) {
   }
   lines.push(`${labels.runScore} ${tournament.score}`);
   return lines;
+}
+
+/**
+ * The end screen's breakdown (SS-15): a header and one row per day ridden (its course score and its
+ * Bonus Range's points, or `notRidden`), padded into columns for the monospace font; then the run
+ * summary: clean courses, ranges finished and, only when every course and ridden range kept its
+ * stats, the run's accuracy, bullseyes, dead centers, crowd peak and pace bonus, totalled the way
+ * the run record totals them.
+ * @param {Tournament} tournament
+ * @param {typeof import('../config/flow.js').FLOW.end} labels
+ * @param {typeof import('../config/flow.js').FLOW.tally} statLabels
+ * @returns {{header: string, days: string[], summary: string[]}}
+ */
+export function endBreakdown(tournament, labels, statLabels) {
+  /** @param {string | number} day @param {string | number} course @param {string | number} range */
+  const row = (day, course, range) =>
+    `${String(day).padEnd(4)}${String(course).padStart(7)}${String(range).padStart(7)}`;
+  const { days } = tournament;
+  const summary = [
+    `${labels.cleanCourses} ${days.filter((d) => d.clean).length}`,
+    `${labels.rangesFinished} ${days.filter((d) => d.range?.finished).length}`,
+  ];
+  const rides = days.flatMap((d) => (d.range ? [d.stats, d.range.stats] : [d.stats]));
+  if (rides.length > 0 && rides.every((stats) => stats !== undefined)) {
+    const totals = rides.reduce(
+      (sum, stats) => addRunTotals(sum, /** @type {import('../core/stats.js').RideStats} */ (stats)),
+      createRideStats(),
+    );
+    const acc = accuracy(totals);
+    summary.push(
+      `${statLabels.accuracy} ${acc === null ? statLabels.noAccuracy : `${acc}%`}`,
+      `${statLabels.bullseyes} ${totals.bullseyes}`,
+      `${statLabels.deadCenters} ${totals.deadCenters}`,
+      `${statLabels.crowdPeak} x${totals.crowdPeak}`,
+      `${statLabels.paceBonus} ${totals.paceBonus}`,
+    );
+  }
+  return {
+    header: row(labels.day, labels.course, labels.range),
+    days: days.map((d) => row(d.day, d.score, d.range ? d.range.points : labels.notRidden)),
+    summary,
+  };
 }
 
 export { courseOutcome } from '../core/replay.js';

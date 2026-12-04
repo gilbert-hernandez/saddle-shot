@@ -2,9 +2,11 @@ import { COURSE, SUB, VIEW } from '../config/index.js';
 import { tileKey } from '../core/obstacles.js';
 import { targetCenter } from '../core/targets.js';
 import { toWorld } from './camera.js';
+import { popupLines } from './labels.js';
 
-// Popups float up and fade, in world space: a hit's points (and DEAD CENTER) above its target (where
-// it was on the landing tick, for a moving one), a penalty object hit's lost points (-N, in the
+// Popups float up and fade, in world space: a hit's points, its ring with the crowd multiplier the
+// arrow was fired at (SS-15) and DEAD CENTER above its target (where it was on the landing tick, for a
+// moving one), a penalty object hit's lost points (-N, in the
 // warning color) above the object, and ROYAL VOLLEY! above the rider when one is called (SS-10).
 export default class PopupsView {
   /**
@@ -20,8 +22,10 @@ export default class PopupsView {
     this.rider = { x: 0, y: 0 };
     /** @type {{text: Phaser.GameObjects.Text, x: number, y: number, born: number}[]} */
     this.popups = [];
-    /** The last popup's label, for tests. */
+    /** The last popup's label, and the last few, newest last, for tests. */
     this.last = '';
+    /** @type {string[]} */
+    this.recent = [];
   }
 
   /**
@@ -45,7 +49,7 @@ export default class PopupsView {
       this.spawn(at, `-${event.points}`, VIEW.popup.penaltyColor, now);
       return;
     }
-    const label = event.deadCenter ? `+${event.points}\nDEAD CENTER` : `+${event.points}`;
+    const label = popupLines(event).join('\n');
     this.spawn(at, label, event.deadCenter ? VIEW.popup.deadCenterColor : VIEW.popup.color, now);
   }
 
@@ -57,6 +61,7 @@ export default class PopupsView {
    */
   spawn(at, label, color, now) {
     this.last = label;
+    this.recent = [...this.recent.slice(-7), label];
     const text = this.scene.add
       .text(at.x, at.y, label, {
         fontFamily: 'monospace',

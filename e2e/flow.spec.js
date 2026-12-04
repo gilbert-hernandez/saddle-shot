@@ -1,9 +1,12 @@
 import { expect, test } from '@playwright/test';
 import {
+  blurWindow,
   clickButton,
+  focusWindow,
   openGame,
   openPause,
   startCourse,
+  startDay,
   startRange,
   steerTo,
   waitForScene,
@@ -65,6 +68,11 @@ test('Esc pauses the course and its HUD; Esc and RESUME resume it; QUIT goes to 
   await startCourse(page);
 
   await openPause(page);
+  expect(
+    await page.evaluate(() =>
+      ['resumeButton', 'restartButton', 'quitButton'].map((n) => window.__GAME__.scene.getScene('Pause')[n].label.text),
+    ),
+  ).toEqual(['RESUME', 'RESTART', 'QUIT']);
   expect(await page.evaluate(() => ['Course', 'UI'].map((k) => window.__GAME__.scene.isPaused(k)))).toEqual([
     true,
     true,
@@ -181,6 +189,20 @@ test("Day 7's Bonus Range wins the tournament, with the days and ranges summed",
   expect(await text(page, 'GameOver', 'headingText')).toBe('TOURNAMENT WON');
   // Days 10 + 20 + ... + 70 = 280; ranges 1 + ... + 7 = 28, each with the 200 finishing bonus.
   expect(await text(page, 'GameOver', 'scoreText')).toBe(`SCORE ${280 + 28 + 7 * 200}`);
+  // SS-15: a header and seven day rows that add up to the run score; no stats lines (dev-key rides).
+  const end = await page.evaluate(() => {
+    const scene = window.__GAME__.scene.getScene('GameOver');
+    return { rows: scene.dayTexts.map((t) => t.text), summary: scene.summaryTexts.map((t) => t.text) };
+  });
+  expect(end.rows).toHaveLength(8);
+  expect(end.rows[0]).toBe('DAY  COURSE  RANGE');
+  const sum = end.rows
+    .slice(1)
+    .flatMap((r) => r.trim().split(/\s+/).slice(1))
+    .reduce((a, n) => a + Number(n), 0);
+  expect(sum).toBe(280 + 28 + 7 * 200);
+  expect(end.rows[7]).toBe('7        70    207');
+  expect(end.summary).toEqual(['CLEAN COURSES 7', 'RANGES FINISHED 7']);
   expect(problems).toEqual([]);
 });
 
@@ -296,5 +318,131 @@ test('a crash in a Bonus Range ends it without costing a horseshoe; G does nothi
   expect(lines[3]).toBe('RANGE FINISH NO');
   const tournament = await page.evaluate(() => window.__GAME__.scene.getScene('Tally').tournament);
   expect(tournament).toMatchObject({ day: 3, stage: 'course', horseshoes: 1, result: null });
+  expect(problems).toEqual([]);
+});
+
+/** Whether the pause menu is open and taking input. */
+const pauseReady = (page) =>
+  page.waitForFunction(() => window.__GAME__.scene.isActive('Pause') && window.__GAME__.scene.getScene('Pause').ready);
+
+test('RESTART on a later day starts a new Day 1 and records nothing', async ({ page }) => {
+  const problems = await openGame(page);
+  await startDay(page, 3, { horseshoes: 2, score: 600 });
+  await openPause(page);
+  await clickButton(page, 'Pause', 'restartButton');
+  await waitForScene(page, 'CourseIntro');
+  expect(await day(page, 'CourseIntro')).toBe(1);
+  for (const key of ['Pause', 'Course', 'UI']) expect(await isActive(page, key)).toBe(false);
+  await waitFrames(page);
+  await page.keyboard.press('Enter');
+  await waitForScene(page, 'UI');
+  await waitFrames(page);
+  const fresh = await page.evaluate(() => {
+    const { engine, tournament } = window.__GAME__.scene.getScene('Course');
+    return {
+      day: engine.day,
+      score: engine.score,
+      horseshoes: engine.horseshoes,
+      quiver: engine.quiver,
+      runScore: tournament.score,
+      days: tournament.days.length,
+      recordable: tournament.recordable,
+    };
+  });
+  expect(fresh).toEqual({ day: 1, score: 0, horseshoes: 3, quiver: 12, runScore: 0, days: 0, recordable: true });
+  expect(await text(page, 'UI', 'scoreText')).toBe('SCORE 0');
+  expect(
+    await page.evaluate(() => [
+      localStorage.getItem('arcade.scores.v1.saddle-shot'),
+      localStorage.getItem('saddle-shot.lastRecord'),
+    ]),
+  ).toEqual([null, null]);
+  expect(problems).toEqual([]);
+});
+
+test('losing focus pauses a course; RESUME carries on from the same tick', async ({ page }) => {
+  const problems = await openGame(page);
+  await startCourse(page);
+  await waitFrames(page, 5);
+
+  await blurWindow(page);
+  await pauseReady(page);
+  expect(await page.evaluate(() => ['Course', 'UI'].map((k) => window.__GAME__.scene.isPaused(k)))).toEqual([
+    true,
+    true,
+  ]);
+  const tick = () => page.evaluate(() => window.__GAME__.scene.getScene('Course').engine.tick);
+  const at = await tick();
+  // A second blur while paused changes nothing.
+  await blurWindow(page);
+  await waitFrames(page, 10);
+  expect(await tick()).toBe(at);
+  expect(await isActive(page, 'Pause')).toBe(true);
+
+  await focusWindow(page);
+  await clickButton(page, 'Pause', 'resumeButton');
+  await page.waitForFunction(() => !window.__GAME__.scene.isActive('Pause'));
+  await waitFrames(page, 10);
+  expect(await tick()).toBeGreaterThan(at);
+  expect(problems).toEqual([]);
+});
+
+test('losing focus pauses a Bonus Range ride and its clock, but not its intro card', async ({ page }) => {
+  test.slow();
+  const problems = await openGame(page);
+  await page.evaluate(() =>
+    window.__GAME__.scene.getScene('Title').scene.start('BonusRange', { day: 1, stage: 'range' }),
+  );
+  await waitForScene(page, 'BonusRange');
+  await waitFrames(page);
+
+  // On the intro card: nothing opens, and the card still waits for START.
+  await blurWindow(page);
+  await waitFrames(page, 10);
+  expect(await isActive(page, 'Pause')).toBe(false);
+  await focusWindow(page);
+  await page.keyboard.press('Enter');
+  await waitForScene(page, 'UI');
+  await waitFrames(page, 10);
+
+  // In the ride: the pause menu opens and the clock stops.
+  await blurWindow(page);
+  await pauseReady(page);
+  const tick = () => page.evaluate(() => window.__GAME__.scene.getScene('BonusRange').engine.tick);
+  const at = await tick();
+  const time = await text(page, 'UI', 'timerText');
+  await waitFrames(page, 30);
+  expect(await tick()).toBe(at);
+  expect(await text(page, 'UI', 'timerText')).toBe(time);
+  await focusWindow(page);
+  await clickButton(page, 'Pause', 'resumeButton');
+  await page.waitForFunction(() => !window.__GAME__.scene.isActive('Pause'));
+  await waitFrames(page, 10);
+  expect(await tick()).toBeGreaterThan(at);
+  expect(problems).toEqual([]);
+});
+
+test('a course that starts while the window is away opens paused, before any tick', async ({ page }) => {
+  const problems = await openGame(page);
+  // Away before the intro opens, so the blur can't arrive after the course has started on a busy
+  // machine (the intro moves on by itself). Title and the intro don't pause.
+  await blurWindow(page);
+  await waitFrames(page, 2);
+  await page.keyboard.press('Enter');
+  await waitForScene(page, 'CourseIntro');
+  expect(await isActive(page, 'Pause')).toBe(false);
+  // The intro moves on by itself, or on Enter, which still reaches the page in a test.
+  await page.keyboard.press('Enter');
+  // A paused scene isn't "active" to Phaser, so wait for the pause menu over the course.
+  await pauseReady(page);
+  expect(await page.evaluate(() => window.__GAME__.scene.isPaused('Course'))).toBe(true);
+  expect(await page.evaluate(() => window.__GAME__.scene.getScene('Course').engine.tick)).toBe(0);
+  await waitFrames(page, 10);
+  expect(await page.evaluate(() => window.__GAME__.scene.getScene('Course').engine.tick)).toBe(0);
+
+  await focusWindow(page);
+  await clickButton(page, 'Pause', 'resumeButton');
+  await page.waitForFunction(() => window.__GAME__.scene.getScene('Course').engine.tick > 0);
+  expect(await isActive(page, 'UI')).toBe(true);
   expect(problems).toEqual([]);
 });

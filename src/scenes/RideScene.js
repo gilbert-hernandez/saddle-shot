@@ -4,6 +4,7 @@ import { step } from '../core/engine.js';
 import { createInputLog, recordInput } from '../core/replay.js';
 import { addRideEvents, createRideStats } from '../core/stats.js';
 import { bindKeyboard } from '../input/bindKeyboard.js';
+import { isAway } from '../input/presence.js';
 import KeyboardInput from '../input/keyboard.js';
 import { currentLayout } from '../layout/layout.js';
 import { createFixedStep } from '../util/fixedStep.js';
@@ -27,6 +28,8 @@ import { runSeed } from './runSeed.js';
 // SS-14: every tick's input mask and events are recorded, so the ride can be replayed and verified.
 // Anything that writes to the engine state from outside (dev keys, browser-test helpers) sets
 // `edited`, and the ride is then handed over without its inputs, so the run is not recordable.
+// SS-15: losing window focus or hiding the page opens Pause, as Esc does; a ride that starts while
+// the player is away opens Pause on its first frame, before any tick runs.
 
 /** @typedef {import('../core/engine.js').State} State */
 /** @typedef {import('../core/course.js').Course} Course */
@@ -98,8 +101,23 @@ export default class RideScene extends Phaser.Scene {
     this.keyboard = new KeyboardInput();
     bindKeyboard(this, this.keyboard);
     this.input.keyboard.on('keydown-ESC', () => this.openPause());
+    this.pauseOnFocusLoss();
     this.draw(0);
     if (this.running) this.launchHud();
+    /** Open Pause on the first frame, before any tick: the ride started while the player was away. */
+    this.pauseFirst = this.running && isAway();
+  }
+
+  /** Focus loss and a hidden page open Pause while the ride runs (openPause ignores them otherwise). */
+  pauseOnFocusLoss() {
+    const away = () => this.openPause();
+    const { BLUR, HIDDEN } = Phaser.Core.Events;
+    this.game.events.on(BLUR, away);
+    this.game.events.on(HIDDEN, away);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(BLUR, away);
+      this.game.events.off(HIDDEN, away);
+    });
   }
 
   /** Put the HUD up over this ride. */
@@ -122,6 +140,11 @@ export default class RideScene extends Phaser.Scene {
 
   update(_time, delta) {
     if (!this.running) return;
+    if (this.pauseFirst) {
+      this.pauseFirst = false;
+      this.openPause();
+      return;
+    }
     const now = this.time.now;
     for (let ticks = this.fixedStep.advance(delta); ticks > 0; ticks -= 1) {
       const mask = this.keyboard.mask();

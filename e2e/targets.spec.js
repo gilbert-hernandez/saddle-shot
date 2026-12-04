@@ -62,7 +62,7 @@ test('an arrow landing on a target scores, leaves a hit mark and pops up its poi
     };
   });
   // 2 px from the center is ring 9 on either butt, at Trot.
-  expect(hit).toEqual({ score: 9, targetsHit: [key], hitMarks: 1, stuckMarks: 0, popup: '+9' });
+  expect(hit).toEqual({ score: 9, targetsHit: [key], hitMarks: 1, stuckMarks: 0, popup: '+9\nRING 9' });
 
   await waitFrames(page, 2);
   const shown = await page.evaluate(() => ({

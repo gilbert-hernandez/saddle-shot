@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { blurWindow, makeInvulnerable, openGame, startCourse, waitFrames } from './support.js';
+import {
+  blurWindow,
+  clickButton,
+  focusWindow,
+  makeInvulnerable,
+  openGame,
+  startCourse,
+  waitFrames,
+} from './support.js';
 
 // SS-8 in the browser: the course view, camera, aim marker and keyboard layer.
 
@@ -145,6 +153,12 @@ test('focus loss lets go of a held draw, and game keys do not scroll the page', 
   await page.keyboard.down('j');
   await waitDraw(page, 10);
   await blurWindow(page);
+  // Focus loss opens Pause (SS-15); the draw is let go once the course carries on.
+  await page.waitForFunction(
+    () => window.__GAME__.scene.isActive('Pause') && window.__GAME__.scene.getScene('Pause').ready,
+  );
+  await focusWindow(page);
+  await clickButton(page, 'Pause', 'resumeButton');
   await page.waitForFunction(() => window.__GAME__.scene.getScene('Course').engine.bow.side === 0);
   await waitFrames(page, 5);
   // Still released: the key is down, but it acts again only once pressed again.

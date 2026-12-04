@@ -41,7 +41,7 @@ See proposal.md (Why) for the gaps. The current state that shapes the approach:
 
 ### 3. One draw readout for the HUD and the aim view
 
-A new pure helper, `drawReadout(state)` in `src/core/bow.js` (pure, next to `aimOf`), returns `{side: 'L' | 'R' | null, share}`, where `share` is the draw strength from 0 to 1, full at `RULES.bow.fullDrawTicks`. It returns `null` side and share 0 whenever `aimOf(state)` is null (no draw, or crashing). `AimView` switches to it for its fill. `UIScene` reads the ride's engine as it already does and shows `DRAW L` / `DRAW R` / `DRAW` and the bar. The bar reuses `ui_draw_frame` / `ui_draw_fill`, drawn at a `scale` from layout (2 in landscape), with nearest-neighbor scaling, so no new asset is needed.
+A new pure helper, `drawReadout(state)` in `src/view/labels.js` (no Phaser; it isn't in `src/core/` because its 0 to 1 share isn't integer math), returns `{side: 'L' | 'R' | null, share}`, where `share` is the draw strength from 0 to 1, full at `RULES.bow.fullDrawTicks`. It returns `null` side and share 0 whenever `aimOf(state)` is null (no draw, or crashing). `AimView` switches to it for its fill. `UIScene` reads the ride's engine as it already does and shows `DRAW L` / `DRAW R` / `DRAW` and the bar. The bar reuses `ui_draw_frame` / `ui_draw_fill`, drawn at a `scale` from layout (2 in landscape), with nearest-neighbor scaling, so no new asset is needed.
 
 The quiver and pace rows each get their icon to the left of the text (`ui_icon_arrow`; `ui_icon_pace` frame `RULES.paces.indexOf(pace)`). Landscape `ui` rows are re-spaced so each value has its own row. Left panel: day, score, horseshoes, timer. Right panel: quiver, pace, crowd text, crowd meter, volley, draw label, draw meter. A layout test checks every row stays inside its side panel.
 
@@ -49,7 +49,7 @@ The quiver and pace rows each get their icon to the left of the text (`ui_icon_a
 
 ### 4. Popup labels as a pure helper
 
-`popupLines(event)` in a new `src/view/labels.js` (no Phaser imports) returns the lines for a `targetHit`: `+points`, then `RING r` with ` ×c` when `crowd > 1`, then `DEAD CENTER` when it applies. `PopupsView` joins them with `\n`, keeps its colors, and keeps `last` for tests. The pace multiplier isn't shown: it is fractional and the event doesn't carry the pace, and the `+points` line already includes it. "Multiplier" in the game's terms means the crowd's x1 to x5, which matches the ticket.
+`popupLines(event)` in the same `src/view/labels.js` returns the lines for a `targetHit`: `+points`, then `RING r` with ` ×c` when `crowd > 1`, then `DEAD CENTER` when it applies. `PopupsView` joins them with `\n`, keeps its colors, and keeps `last` for tests. The pace multiplier isn't shown: it is fractional and the event doesn't carry the pace, and the `+points` line already includes it. "Multiplier" in the game's terms means the crowd's x1 to x5, which matches the ticket.
 
 ### 5. End-screen breakdown
 

@@ -113,7 +113,7 @@ export const MANIFEST = [
   image('ss_ui_logo.png', 480, 160, 'SS-28'),
   image('ss_ui_title_bg.png', 960, 540, 'SS-28'),
   image('ss_ui_tally_panel.png', 400, 300, 'SS-28'),
-  image('ss_ui_gameover_panel.png', 400, 300, 'SS-28'),
+  image('ss_ui_gameover_panel.png', 600, 420, 'SS-28'),
 ];
 
 /** Look up an entry by key (throws on typos so they surface immediately). */

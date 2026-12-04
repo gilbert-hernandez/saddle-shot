@@ -18,6 +18,11 @@ export function blurWindow(page) {
   return page.evaluate(() => window.dispatchEvent(new FocusEvent('blur')));
 }
 
+/** The window gets focus back (SS-15: the game is no longer away, so new rides don't open paused). */
+export function focusWindow(page) {
+  return page.evaluate(() => window.dispatchEvent(new FocusEvent('focus')));
+}
+
 /** Wait until a scene is active. */
 export function waitForScene(page, key) {
   return page.waitForFunction((k) => window.__GAME__?.scene.isActive(k), key);
@@ -187,4 +192,69 @@ export function rideTo(page, row, rows) {
     },
     [row, rows],
   );
+}
+
+// Aiming with real keys (SS-9; shared with the full-flow test in SS-15).
+
+/** Put the engine helpers the shooting loop needs on window. */
+export function loadAimHelpers(page) {
+  return page.evaluate(async () => {
+    const bow = await import('/src/core/bow.js');
+    const targets = await import('/src/core/targets.js');
+    const obstacles = await import('/src/core/obstacles.js');
+    /** @type {any} */ (window).__aim = {
+      aimFor: bow.aimFor,
+      targetAt: targets.targetAt,
+      targetCenter: targets.targetCenter,
+      tileKey: obstacles.tileKey,
+    };
+  });
+}
+
+/**
+ * The next target 3 to 8 rows ahead on a ride (the Course, or 'BonusRange') that hasn't been hit or
+ * missed: its key and which side it's on. Null when there is none, or once the ride has ended.
+ */
+export function nextTarget(page, ride = 'Course') {
+  return page.evaluate((k) => {
+    const { targetCenter, tileKey } = /** @type {any} */ (window).__aim;
+    const scene = window.__GAME__.scene.getScene(k);
+    const s = scene.engine;
+    if (!window.__GAME__.scene.isActive(k) || s.finished || s.over) return null;
+    const tile = 32 * 256;
+    // Moving targets (SS-11) are placed by the tick and the rider's distance.
+    const clock = { tick: s.tick, distance: s.world.distance };
+    const found = scene.course.objects.find((o) => {
+      if (o.category !== 'target') return false;
+      const key = tileKey(o);
+      if (s.targetsHit.includes(key) || s.targetsMissed.includes(key)) return false;
+      const ahead = targetCenter(o, clock).y - s.world.distance;
+      return ahead > 3 * tile && ahead < 8 * tile;
+    });
+    return found ? { key: tileKey(found), side: targetCenter(found, clock).x < s.rider.x ? -1 : 1 } : null;
+  }, ride);
+}
+
+/**
+ * Hold J or K until the aim lands on a target (or the draw runs long, or the ride ends), then let
+ * go: the same release the aim marker shows a player.
+ */
+export async function shootAt(page, side, ride = 'Course') {
+  const key = side < 0 ? 'j' : 'k';
+  await page.keyboard.down(key);
+  await page.waitForFunction((k) => {
+    const { aimFor, targetAt } = /** @type {any} */ (window).__aim;
+    if (!window.__GAME__.scene.isActive(k)) return true;
+    const scene = window.__GAME__.scene.getScene(k);
+    const { bow, rider, world, finished, over } = scene.engine;
+    if (finished || over) return true;
+    if (bow.side === 0) return false;
+    if (bow.draw > 80) return true;
+    const aim = aimFor({ side: bow.side, x: rider.x, y: world.distance, speed: rider.speed, draw: bow.draw });
+    // Where moving targets will be when the arrow lands (SS-11).
+    const landing = { tick: scene.engine.tick + aim.flight, distance: world.distance + rider.speed * aim.flight };
+    return bow.draw >= 6 && targetAt(scene.course.objects, aim.x, aim.y, landing) !== null;
+  }, ride);
+  await page.keyboard.up(key);
+  await waitFrames(page, 2);
 }

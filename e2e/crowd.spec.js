@@ -16,12 +16,13 @@ const ahead = (category) => {
 
 /**
  * Put an arrow in flight that lands `dx` px right of the center of the next object of `category`
- * 2 to 6 rows ahead, a few ticks from now. The engine still lands and scores it.
+ * 2 to 6 rows ahead, a few ticks from now, as if fired at crowd multiplier `crowd`. The engine still
+ * lands and scores it.
  * @returns {Promise<number>} the object's tile key
  */
-function shootNext(page, category, dx = 0) {
+function shootNext(page, category, dx = 0, crowd = 1) {
   return page.evaluate(
-    ([cat, offset]) => {
+    ([cat, offset, fired]) => {
       const scene = window.__GAME__.scene.getScene('Course');
       const { engine, course } = scene;
       const tile = 32 * 256;
@@ -38,13 +39,13 @@ function shootNext(page, category, dx = 0) {
         age: 0,
         flight: 6,
         pace: 'trot',
-        crowd: 1,
+        crowd: fired,
       };
       scene.engine = { ...engine, arrows: [...engine.arrows, arrow] };
       scene.edited = true;
       return object.row * 11 + object.col;
     },
-    [category, dx],
+    [category, dx, crowd],
   );
 }
 
@@ -71,10 +72,17 @@ test('a hit that fills the meter calls a Royal Volley, and the next release fire
   await waitFrames(page, 2);
   const called = await page.evaluate(() => {
     const scene = window.__GAME__.scene.getScene('Course');
-    return { crowd: scene.engine.crowd, popup: scene.view.popups.last, flourish: scene.view.rider.flourish.visible };
+    return {
+      crowd: scene.engine.crowd,
+      popup: scene.view.popups.last,
+      recent: scene.view.popups.recent,
+      flourish: scene.view.rider.flourish.visible,
+    };
   });
   expect(called.crowd).toEqual({ meter: 12, volley: true, peak: 5 });
   expect(called.popup).toBe('ROYAL VOLLEY!');
+  // The hit's popup, just before (SS-15): ring 9 at Trot; the injected arrow was fired at ×1.
+  expect(called.recent.at(-2)).toBe('+9\nRING 9');
   const shown = await hud(page);
   expect(shown.crowd).toBe('CROWD ×5');
   expect(shown.volley).toBe('ROYAL VOLLEY');
@@ -97,6 +105,13 @@ test('a hit that fills the meter calls a Royal Volley, and the next release fire
   const spent = await hud(page);
   expect(spent.crowd).toBe('CROWD ×3');
   expect(spent.volley).toBe('');
+
+  // A hit fired at ×3 shows the multiplier under its points (SS-15): ring 9 at Trot, 27 points.
+  await page.waitForFunction(ahead, 'target');
+  await shootNext(page, 'target', 2, 3);
+  await page.waitForFunction(() =>
+    window.__GAME__.scene.getScene('Course').view.popups.recent.includes('+27\nRING 9 ×3'),
+  );
   expect(problems).toEqual([]);
 });
 

@@ -118,9 +118,9 @@ Sizes are per frame (W×H). The playfield is 352 px wide (11 tiles: a 3-tile tra
 
 ### SS-28: Title, tally and game over
 
-| Ticket | File                       | Size    | Frames | Notes                                                       |
-| ------ | -------------------------- | ------- | ------ | ----------------------------------------------------------- |
-| SS-28  | `ss_ui_logo.png`           | 480×160 | 1      | Saddle Shot logo (transparent)                              |
-| SS-28  | `ss_ui_title_bg.png`       | 960×540 | 1      | Title screen background (opaque)                            |
-| SS-28  | `ss_ui_tally_panel.png`    | 400×300 | 1      | Course tally panel. Text is added by the game               |
-| SS-28  | `ss_ui_gameover_panel.png` | 400×300 | 1      | Game over / tournament won panel. Text is added by the game |
+| Ticket | File                       | Size    | Frames | Notes                                                                                                                    |
+| ------ | -------------------------- | ------- | ------ | ------------------------------------------------------------------------------------------------------------------------ |
+| SS-28  | `ss_ui_logo.png`           | 480×160 | 1      | Saddle Shot logo (transparent)                                                                                           |
+| SS-28  | `ss_ui_title_bg.png`       | 960×540 | 1      | Title screen background (opaque)                                                                                         |
+| SS-28  | `ss_ui_tally_panel.png`    | 400×300 | 1      | Course tally panel. Text is added by the game                                                                            |
+| SS-28  | `ss_ui_gameover_panel.png` | 600×420 | 1      | Game over / tournament won panel, with room for the per-day breakdown and run summary (SS-15). Text is added by the game |

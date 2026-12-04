@@ -57,7 +57,7 @@ test('a pennant hit scores twice its ring', async ({ page }) => {
     const scene = window.__GAME__.scene.getScene('Course');
     return { score: scene.engine.score, popup: scene.view.popups.last };
   });
-  expect(hit).toEqual({ score: 16, popup: '+16' });
+  expect(hit).toEqual({ score: 16, popup: '+16\nRING 8' });
   expect(problems).toEqual([]);
 });
 

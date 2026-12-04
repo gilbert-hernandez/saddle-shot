@@ -36,6 +36,30 @@ export const FLOW = {
     full: 'YES', // clean, but the run already held the most horseshoes
     crashed: 'NO',
   },
+  // The end screen's breakdown (SS-15): one row per day ridden (course score, Bonus Range points or
+  // `notRidden`) under a header, and the run summary. The stats lines reuse the Tally's labels.
+  end: {
+    day: 'DAY',
+    course: 'COURSE',
+    range: 'RANGE',
+    notRidden: '-',
+    cleanCourses: 'CLEAN COURSES',
+    rangesFinished: 'RANGES FINISHED',
+  },
+  // The pause menu's buttons (SS-15).
+  pause: { resume: 'RESUME', restart: 'RESTART', quit: 'QUIT' },
+  // The HUD's draw meter label (SS-15): `DRAW`, or `DRAW L` / `DRAW R` while drawing.
+  draw: 'DRAW',
+  // One rules hint per day, shown on its course intro (SS-15). Index 0 is Day 1.
+  introHints: [
+    'Hold J or K to draw, release to fire. Lead your target.',
+    'Pennants score double. Inner rings build the crowd.',
+    'Swinging targets sway. Heralds and banners cost points.',
+    'Targets ride on carts. Rival riders share the trail.',
+    'Riders carry targets up the trail. Aim where they will be.',
+    'Gallop doubles your points, if you can keep up.',
+    'Final day. Finish the course and its range to win.',
+  ],
   // The HUD's ROYAL VOLLEY notice blinks: shown this long, hidden this long.
   volleyBlinkMs: 250,
   hint: 'A/D steer · W/S pace · J/K hold to draw · Space jump · Esc pause',

@@ -6,8 +6,8 @@ import { runSeed } from './runSeed.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { addText } from './text.js';
 
-// "Day n" card before each course. Moves on by itself, or on Enter, Space or a click. It passes the
-// tournament (SS-12) on to the course.
+// "Day n" card before each course, with that day's rules hint (SS-15). Moves on by itself, or on
+// Enter, Space or a click. It passes the tournament (SS-12) on to the course.
 export default class CourseIntroScene extends Phaser.Scene {
   constructor() {
     super('CourseIntro');
@@ -24,6 +24,7 @@ export default class CourseIntroScene extends Phaser.Scene {
     const { courseIntro } = currentLayout();
     addText(this, courseIntro.day, `DAY ${this.day}`, { color: FLOW.accentColor });
     addText(this, courseIntro.subtitle, `of ${COURSE.days}`, { color: FLOW.mutedColor });
+    this.hintText = addText(this, courseIntro.hint, FLOW.introHints[this.day - 1] ?? '');
     addSceneLabel(this);
     this.time.delayedCall(FLOW.introMs, () => this.next());
     this.input.keyboard.on('keydown-ENTER', () => this.next());

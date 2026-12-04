@@ -3,10 +3,12 @@ import { COURSE } from '../src/config/index.js';
 import { RULES } from '../src/config/rules.js';
 import { createTournament, endDay, endRange, startDay, startRange } from '../src/core/tournament.js';
 import { FLOW } from '../src/config/flow.js';
+import { rideTournament } from '../src/sim/sim.js';
 import {
   afterCourse,
   afterRange,
   courseOutcome,
+  endBreakdown,
   rideHandover,
   seedFrom,
   tallyLines,
@@ -198,5 +200,84 @@ describe('tally course stats (SS-14)', () => {
     const t = createTournament(1);
     const lines = tallyLines(endDay(t, { ...startDay(t), score: 5, finished: true }), FLOW.tally);
     expect(lines).toEqual(['DAY SCORE 5', 'CLEAN COURSE +1 HORSESHOE', 'RUN SCORE 5']);
+  });
+});
+
+describe('end-screen breakdown (SS-15)', () => {
+  const breakdown = (t) => endBreakdown(t, FLOW.end, FLOW.tally);
+  const ride = (stats) => ({ inputs: [[0, 1]], stats });
+  const base = { landed: 0, hits: 0, bullseyes: 0, deadCenters: 0, crowdPeak: 1, paceBonus: 0 };
+  /** Finish the day with `score` (and these stats when given), then its range with `points`. */
+  const day = (t, score, range, stats) => {
+    const done = endDay(t, { ...startDay(t), score, finished: true }, stats && ride(stats));
+    return endRange(done, { ...startRange(done), score: range, finished: true }, stats && ride(stats));
+  };
+  /** Lose the last horseshoe on the tournament's day after scoring `score`. */
+  const lose = (t, score, stats) =>
+    endDay(t, { ...startDay(t), score, horseshoes: 0, over: true, finished: false }, stats && ride(stats));
+
+  it('shows a row per day with its course and range, - for a range not ridden', () => {
+    const t = lose(day(createTournament(1), 140, 85), 30);
+    expect(t.score).toBe(455);
+    expect(breakdown(t)).toEqual({
+      header: 'DAY  COURSE  RANGE',
+      days: ['1       140    285', '2        30      -'],
+      summary: ['CLEAN COURSES 1', 'RANGES FINISHED 1'],
+    });
+  });
+
+  it("adds up to a bot-won or bot-lost run's score", () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const { tournament } = rideTournament(seed);
+      const rows = breakdown(tournament).days;
+      expect(rows).toHaveLength(tournament.days.length);
+      const sum = rows
+        .flatMap((r) => r.trim().split(/\s+/).slice(1))
+        .filter((n) => n !== '-')
+        .reduce((a, n) => a + Number(n), 0);
+      expect(sum).toBe(tournament.score);
+    }
+  });
+
+  it('shows seven rows for a won run', () => {
+    let t = createTournament(1);
+    while (t.result === null) t = day(t, 50, 20);
+    expect(t.result).toBe('won');
+    expect(breakdown(t).days).toHaveLength(7);
+    expect(breakdown(t).summary.slice(0, 2)).toEqual(['CLEAN COURSES 7', 'RANGES FINISHED 7']);
+  });
+
+  it('totals the stats over every course and range when all of them kept stats', () => {
+    const course = { landed: 30, hits: 22, bullseyes: 4, deadCenters: 1, crowdPeak: 4, paceBonus: 100 };
+    const range = { landed: 10, hits: 8, bullseyes: 2, deadCenters: 1, crowdPeak: 2, paceBonus: 50 };
+    const t0 = createTournament(1);
+    const t1 = endDay(t0, { ...startDay(t0), score: 140, finished: true }, ride(course));
+    const t2 = endRange(t1, { ...startRange(t1), score: 85, finished: true }, ride(range));
+    expect(breakdown(lose(t2, 0, base)).summary).toEqual([
+      'CLEAN COURSES 1',
+      'RANGES FINISHED 1',
+      'ACCURACY 75%',
+      'BULLSEYES 6',
+      'DEAD CENTERS 2',
+      'CROWD PEAK x4',
+      'PACE BONUS 150',
+    ]);
+  });
+
+  it('shows ACCURACY - when no arrow landed', () => {
+    expect(breakdown(lose(createTournament(1), 0, base)).summary[2]).toBe('ACCURACY -');
+  });
+
+  it('leaves the stats out when a ride has none (a dev key)', () => {
+    const t0 = day(createTournament(1), 140, 85, base);
+    const t1 = endDay(t0, { ...startDay(t0), score: 10, finished: true });
+    expect(breakdown(t1).summary).toEqual(['CLEAN COURSES 2', 'RANGES FINISHED 1']);
+  });
+});
+
+describe('intro hints (SS-15)', () => {
+  it('has one distinct hint per day', () => {
+    expect(FLOW.introHints).toHaveLength(COURSE.days);
+    expect(new Set(FLOW.introHints).size).toBe(COURSE.days);
   });
 });
