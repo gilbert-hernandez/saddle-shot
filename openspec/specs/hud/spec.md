@@ -6,7 +6,7 @@ What the overlay on top of a course shows while it is played, and that every val
 ## Requirements
 
 ### Requirement: Minimal HUD
-While a course or a Bonus Range runs, the HUD SHALL show the day (or RANGE during a Bonus Range), the run score (the score carried from earlier days and ranges plus the current course's or range's score so far), the arrows left in the quiver, the horseshoes left (one icon each, up to the configured cap), the current pace (Trot, Canter or Gallop), the crowd multiplier, a crowd meter filled in proportion to the meter, and `ROYAL VOLLEY` while one is ready, each read from the engine state and the tournament every frame. During a Bonus Range it SHALL also show the time left, in whole seconds, counting down from the time limit. After a dry draw the quiver SHALL briefly show EMPTY. The HUD SHALL NOT show values for features that don't exist yet.
+While a course or a Bonus Range runs, the HUD SHALL show the day (or RANGE during a Bonus Range), the run score (the score carried from earlier days and ranges plus the current course's or range's score so far), the arrows left in the quiver with the arrow icon, the horseshoes left (one icon each, up to the configured cap), the current pace (Trot, Canter or Gallop) with its pace icon frame, the crowd multiplier, a crowd meter filled in proportion to the meter, `ROYAL VOLLEY` while one is ready, and a draw meter, each read from the engine state and the tournament every frame and each on its own row in the side panels. The draw meter SHALL read `DRAW L` or `DRAW R` for the side being drawn while a draw is in progress, with a bar filled in proportion to the draw strength and full at full draw; with no draw in progress (and while the rider crashes) it SHALL read `DRAW` with an empty bar. During a Bonus Range it SHALL also show the time left, in whole seconds, counting down from the time limit. After a dry draw the quiver SHALL briefly show EMPTY. The HUD SHALL NOT show values for features that don't exist yet.
 
 #### Scenario: Values follow the engine
 - **WHEN** the rider spurs to Canter, fires an arrow that scores 7 and crashes once
@@ -39,3 +39,15 @@ While a course or a Bonus Range runs, the HUD SHALL show the day (or RANGE durin
 #### Scenario: Horseshoes steady in a range
 - **WHEN** the rider crashes in a Bonus Range holding 3 horseshoes
 - **THEN** the HUD still shows 3 horseshoe icons
+
+#### Scenario: Draw meter fills
+- **WHEN** the player holds J from the start of a draw to past full draw, then releases
+- **THEN** the HUD's draw meter reads DRAW L, its bar grows with the draw and is full at full draw, and after the release it reads DRAW with an empty bar
+
+#### Scenario: Right-side draw
+- **WHEN** the player holds K
+- **THEN** the HUD's draw meter reads DRAW R
+
+#### Scenario: Icons beside quiver and pace
+- **WHEN** the rider spurs from Trot to Canter
+- **THEN** the arrow icon shows beside the quiver count and the pace icon switches from the trot frame to the canter frame
