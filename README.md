@@ -15,6 +15,7 @@ npm run preview    # serve dist/ locally
 npm run course -- 3 12345  # print and check Day 3's course for seed 12345 (add --range for its Bonus Range)
 npm run sim                # the bot rides every day and whole tournaments for 100 seeds
 npm run replays            # check the stored run records (add a file to verify one record)
+npm run art                # which art files are delivered or missing, and anything wrong with them
 ```
 
 `dist/` runs from any static web server and any path. The dev server is at http://localhost:5177. In `npm run dev`, each scene shows its name, and in a course `T` ends the course (Bonus Range → Tally → next day) and `G` ends the run (both make the run not recordable), and on the end screen `R` saves the last run record as a JSON file.
@@ -131,11 +132,14 @@ After every finished course, Day 7 included, comes that day's **Bonus Range** (S
 
 The Course scene runs the engine and hands its state and each tick's events to the pieces in `src/view/`. The pieces only read; nothing they do changes a run.
 
-- **World space and camera:** everything on the course sits at `x = playfield left + x / SUB`, `y = −y / SUB` (riding forward moves up the screen). The main camera scrolls in whole pixels so the rider sits at its pace's height: `layout.course.rider.{trot,canter,gallop}.bottom`, all in the bottom third, lower at faster paces to show more ahead. It eases between them (`VIEW.camera.easeMs`) and ignores the jump height. The ground strips are fixed to the screen and scroll their texture with the camera, so tile rows line up with course rows.
-- **Rider:** shows the crash strip, else the draw strip (frame from draw strength), else the shoot strip for `VIEW.rider.shootMs` after a release, else the jump strip in the air, else its pace's strip at `VIEW.rider.frameRate[pace]`. It grows a little in the air and blinks while invulnerable.
+- **World space and camera:** everything on the course sits at `x = playfield left + x / SUB`, `y = −y / SUB` (riding forward moves up the screen). The main camera scrolls in whole pixels so the rider sits at its pace's height: `layout.course.rider.{trot,canter,gallop}.bottom`, all in the bottom third, lower at faster paces to show more ahead. It eases between them (`VIEW.camera.easeMs`) and ignores the jump height. The ground is a grid of tiles in world space, one row per course row, whose rows are reused as they scroll off.
+- **Ground (SS-17):** from the edge in: the day's scenery (`scenery` in the day table: lists, village or castle, `VIEW.ground.sceneryColumns` wide), grass, the verge edge, then the trail. Each tile shows a variant picked by its column and course row (`src/view/tileHash.js`), so the same spot always looks the same. A Bonus Range uses its day's scenery.
+- **Rider:** shows the crash strip, else the draw strip (frame from draw strength), else the shoot strip for `VIEW.rider.shootMs` after a release, else the jump strip in the air, else its pace's strip at `VIEW.rider.frameRate[pace]`. It grows a little in the air and blinks while invulnerable. Its shadow stays on the ground at its normal size.
+- **Objects (SS-17):** characters loop their strips at `VIEW.objects.frameRate[kind]`, each from its own start frame. A target cart's wheels turn while it rolls. A swinging target shows the frame for its point in the swing. Chickens and pigs running right-to-left are mirrored. Loops stop at the finish.
+- **Effects (SS-17):** a straw puff on a hit, a flash instead on a dead-center hit, and a mud splash on entering mud. They come from engine events only, so a replay shows the same effects.
 - **Aim:** while drawing, the meter above the rider fills and shakes with wobble. The `ui_aim_marker` sits where a release now would land (`aimOf`, the engine's own release math), kept on the playfield and dimmed when the shot would land off it, with a ring the size of the wobble.
 - **Arrows and marks:** arrows fly with a small drawn arc; each landing leaves a stuck arrow, or a hit mark on a target, kept up to `VIEW.marks`. Hits float their points; missed targets dim; collected bundles vanish.
-- **Order:** ground, objects, marks, rider, arrows, aim, popups (`VIEW.depth`). Objects outside the view (plus `VIEW.cullMargin`) are hidden.
+- **Order:** ground, objects, marks, effects, shadow, rider, arrows, aim, popups (`VIEW.depth`). Objects outside the view (plus `VIEW.cullMargin`) are hidden.
 - **Dev hooks:** `scene.view` holds the pieces (for example `view.aim.last` is the last aim drawn), read by the browser tests through `window.__GAME__`.
 
 ## Engine
@@ -309,6 +313,12 @@ High scores use **Arcade Scores v1**, the contract every Arcade game (arcade.her
 ## Adding art
 
 Name and size the PNG as listed in [ASSETS.md](ASSETS.md), copy it into `src/assets/img/`, and reload (restart `npm run dev` if it isn't picked up). New assets go in both `manifest.js` and `ASSETS.md`; `npm test` fails if they disagree.
+
+`npm run art` (SS-17) shows, for each Art ticket, how many files are in and which are missing. It also lists every problem: a file the manifest doesn't know (usually a misspelling), a file that isn't a PNG, or a size that isn't frame width × frame count by frame height. It exits with an error on any problem, and `npm test` fails the same way. Missing files alone are fine while art is still coming in.
+
+- **Taking an Art ticket's delivery:** download its PNGs to a scratch folder (sources zips aren't committed), look at each one, copy them into `src/assets/img/`, and run `npm run art`. If a file is wrong, ask david to fix it. If the art is right and the spec should change, change `manifest.js`, `ASSETS.md` and the ticket together. Check the files in the game at 1× in both orientations, list them in [ART-LICENSE.md](ART-LICENSE.md), and commit per ticket.
+- **Releases need all of it:** from 0.2.0 on, `npm run release:check` refuses to tag while any file is missing or wrong.
+- **Testing placeholders:** in `npm run dev`, `?placeholders=key1,key2` keeps those keys as placeholders even when their PNG is in.
 
 ## Version
 

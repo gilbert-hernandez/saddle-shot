@@ -50,5 +50,5 @@ Groups 1–5 don't need any delivered art and are built and tested with placehol
   - Start Day 3 and Day 5 (dev hook) and check the village and castle sceneries. Verge objects stay readable over them.
   - In Chrome device mode (iPhone 12 Pro, portrait and landscape), the top bar, touch strip, buttons, title, Tally and end screen show their art and fit.
   - On a real phone (`npm run dev -- --host`, same Wi-Fi), play a course in portrait, rotate mid-course, finish in landscape. Note the frame rate. If the ground grid stutters, switch to the baked texture from design decision 6 before release.
-- [ ] 7.3 README: `npm run art` and the art workflow (where files go, what the check reports, that release needs all art from 0.2.0). Verify by reading the rendered README section.
+- [x] 7.3 README: `npm run art` and the art workflow (where files go, what the check reports, that release needs all art from 0.2.0). Verify by reading the rendered README section.
 - [ ] 7.4 Bump `package.json` to 0.2.0 and add the dated CHANGELOG.md section naming SS-17 (david's art for SS-22 to SS-28, animated objects, impact FX, scenery and tile variants, rider shadow, `npm run art`, release gate; `rulesVersion` stays 6). Verify that `npm run check` passes, changelog test included.
