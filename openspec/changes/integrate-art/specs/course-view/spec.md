@@ -29,14 +29,14 @@ The rider SHALL be drawn from the engine's rider and bow state: the strip for it
 ## ADDED Requirements
 
 ### Requirement: Animated course objects
-Every course object whose manifest asset has more than one frame SHALL animate from its strip. Squires, chickens, pigs, rivals (including a rival carrying a target), spectators and heralds SHALL loop their strips at a configured frame rate per kind. A crossing cart's and a target cart's wheels SHALL turn only while the cart moves. A swinging target's frame SHALL follow its swing position for the state's tick, so the art and the scored position agree. Objects that move right-to-left across the trail SHALL be drawn mirrored. Once the run is finished every object strip SHALL stop on its current frame. Animation SHALL NOT change any object's position.
+Every course object whose manifest asset has more than one frame SHALL animate from its strip. Squires, chickens, pigs, rivals (including a rival carrying a target), spectators and heralds SHALL loop their strips at a configured frame rate per kind. A cart's wheels SHALL turn only while the cart moves (a target cart rolling along its verge; a cart obstacle stands still). A swinging target's frame SHALL follow its swing position for the state's tick, so the art and the scored position agree. Objects that run across the trail (chickens and pigs) SHALL be drawn mirrored when they run right-to-left. Once the run is finished every looping strip SHALL stop on its current frame; a swinging target, which the engine keeps swinging, keeps following its swing. Animation SHALL NOT change any object's position.
 
 #### Scenario: Characters animate
 - **WHEN** a squire, a chicken and a spectator are on screen for a second while the game runs
 - **THEN** each is drawn with more than one frame of its strip
 
 #### Scenario: Mirrored crossing
-- **WHEN** one squire crosses left-to-right and another right-to-left
+- **WHEN** one chicken crosses left-to-right and another right-to-left
 - **THEN** the first is drawn as the art is and the second mirrored
 
 #### Scenario: Swing frame follows the swing
@@ -45,7 +45,7 @@ Every course object whose manifest asset has more than one frame SHALL animate f
 
 #### Scenario: Stopped at the finish
 - **WHEN** the run is finished
-- **THEN** no object strip advances any more
+- **THEN** no looping object strip (characters, a target cart) advances any more
 
 ### Requirement: Impact effects
 The view SHALL play effects once from engine events: a straw puff where an arrow hits a target, a dead-center flash in place of the puff on a dead-center hit, and a mud splash at the rider when the rider enters mud. Effects SHALL sit in world space, scroll with the course, ride with a moving target they hit, and disappear when their strip ends. Effects SHALL come only from events, so a replay shows the same effects as the run.

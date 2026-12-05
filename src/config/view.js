@@ -26,6 +26,22 @@ export const VIEW = {
     penaltyColor: '#f87171', // a penalty object hit's -N (SS-10)
     volleyColor: '#fbbf24', // ROYAL VOLLEY!
   },
+  // Course object strips (SS-17): frames per second of each animated kind. A target cart's wheels turn
+  // only while it rolls; a swinging target's frame follows its swing instead of a rate.
+  objects: {
+    frameRate: {
+      squire: 8,
+      chicken: 12,
+      pig: 10,
+      rival: 12,
+      targetCarried: 12,
+      spectator: 6,
+      herald: 3,
+      targetCart: 8,
+    },
+  },
+  // Picks tile variants and animation start frames (SS-17): any odd constant; change it to reshuffle.
+  hashSeed: 0x9e3779b1,
   // The Royal Volley flourish over the rider (SS-10).
   volley: { frameRate: 12 },
   // Height of an arrow's drawn arc at mid-flight, px.
@@ -40,5 +56,5 @@ export const VIEW = {
   // Objects this far outside the camera's view are hidden, px.
   cullMargin: 32,
   // Draw order, back to front. The dev labels sit above all of these.
-  depth: { ground: 0, objects: 1, marks: 2, rider: 3, arrows: 4, aim: 5, flourish: 6, popups: 7, label: 100 },
+  depth: { ground: 0, objects: 1, marks: 2, fx: 2.5, rider: 3, arrows: 4, aim: 5, flourish: 6, popups: 7, label: 100 },
 };

@@ -49,10 +49,10 @@ The gate is in `release:check`, not in `npm run check` or CI. Day-to-day work an
 | Kind | Animation |
 |---|---|
 | squire, chicken, pig, rival, carried target's rival, spectator, herald | loop, started at creation with a start frame from the object's tile key, so a crowd doesn't move in step |
-| crossing cart, target cart | loop while its position changed since last frame, paused otherwise |
+| target cart (rolls along its verge) | loop while its position changed since last frame, paused otherwise. A cart obstacle stands still, so it shows frame 0 |
 | swinging target | no animation: `setFrame(floor(((tick + phase) mod period) × frames / period))`, the same phase the engine scores with |
 
-Mirroring is `setFlipX(object.dir < 0)` for kinds that cross the trail (squire, chicken, pig, cart). The legend's `moves` field says which kinds those are. When `state.finished` is true, every playing animation is paused (as `RiderView` already does). The start frame comes from a pure hash of the tile key (decision 6), never from `Math.random`, so screenshots stay the same between runs.
+Mirroring is `setFlipX(object.dir < 0)` for kinds whose legend `moves` is `'cross'` (chicken and pig; squires and cart obstacles stand still in the engine). When `state.finished` is true, every playing animation is paused (as `RiderView` already does). The start frame comes from a pure hash of the tile key (decision 6), never from `Math.random`, so screenshots stay the same between runs.
 
 ### 5. FX from events in a new `FxView`
 
