@@ -41,9 +41,34 @@ export const VIEW = {
       herald: 3,
       targetCart: 8,
     },
+    // Verge objects drawn facing left (towards the trail from the right-hand verge): mirrored on the
+    // left-hand verge so they face the trail too.
+    facesLeft: ['herald'],
   },
-  // The ground (SS-17): how many of the outermost columns on each side show the day's scenery.
-  ground: { sceneryColumns: 2 },
+  // The ground (SS-17): how many of the outermost columns on each side show the day's scenery, and
+  // what each of them shows, outermost first. `tile` is the texture, `frames` the variants it may pick
+  // from (all of them when left out) and `drawnFor` the side of the course an edge piece is drawn for:
+  // on the other side it is mirrored. A scenery with fewer columns than sceneryColumns repeats its
+  // innermost one.
+  ground: {
+    sceneryColumns: 2,
+    scenery: {
+      // Grass, then the barrier (the lists).
+      lists: [{ tile: 'tile_grass' }, { tile: 'tile_lists' }],
+      // Thatched eaves at the edge of the screen (drawn on the right of the tile), then the lane
+      // with its wattle fence against the grass (drawn for the left-hand verge).
+      village: [
+        { tile: 'tile_village', frames: [3], drawnFor: 'right' },
+        { tile: 'tile_village', frames: [2], drawnFor: 'left' },
+      ],
+      // The curtain wall at the edge of the screen (drawn for the left-hand verge), then flagstones and
+      // raked gravel.
+      castle: [
+        { tile: 'tile_castle', frames: [2], drawnFor: 'left' },
+        { tile: 'tile_castle', frames: [0, 1] },
+      ],
+    },
+  },
   // Impact effects (SS-17): frames per second of each, and how many of each can play at once.
   fx: { frameRate: { fx_hit: 20, fx_bullseye: 16, fx_splash: 14 }, pool: 6 },
   // Picks tile variants and animation start frames (SS-17): any odd constant; change it to reshuffle.

@@ -54,14 +54,25 @@ function animOf(scene, kind) {
 }
 
 /**
- * A swinging target's frame for this tick: the strip spread over one swing period from its phase.
+ * A swinging target's frame for this tick: the strip spread evenly over one swing period from its
+ * phase, each frame centered on its point of the swing. With 4 frames: 1 at the middle moving up the
+ * course, 2 at the far end up the course, 3 at the middle moving back, 4 at the near end.
  * @param {number} tick
  * @param {number} phase
  * @param {number} frames
  */
 export function swingFrame(tick, phase, frames) {
   const period = RULES.targets.swing.periodTicks;
-  return Math.floor((((tick + phase) % period) * frames) / period);
+  return Math.floor((((tick + phase) % period) * 2 * frames + period) / (2 * period)) % frames;
+}
+
+/**
+ * True for a verge object drawn facing left (VIEW.objects.facesLeft) standing left of the trail, so
+ * it is mirrored to face the trail.
+ * @param {{kind: string, col: number}} object
+ */
+export function facesTrailMirrored({ kind, col }) {
+  return VIEW.objects.facesLeft.includes(kind) && col < (COURSE.columns - 1) / 2;
 }
 
 /** How a kind's strip is driven (SS-17): a loop, a loop while it moves, or its swing. */
@@ -103,6 +114,7 @@ export default class ObjectsView {
       const { moves } = BY_KIND[object.kind];
       const image = scene.add.sprite(0, 0, ART[object.kind]).setDepth(VIEW.depth.objects);
       if (moves === 'cross') image.setFlipX((object.dir ?? 1) < 0);
+      else if (facesTrailMirrored(object)) image.setFlipX(true);
       const extra =
         object.kind === 'targetCarried' ? scene.add.image(0, 0, CARRIED_TARGET).setDepth(VIEW.depth.objects) : null;
       /** @type {Item} */

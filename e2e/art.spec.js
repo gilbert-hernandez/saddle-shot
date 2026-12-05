@@ -29,6 +29,7 @@ const objects = (page) =>
     window.__GAME__.scene.getScene('Course').view.objects.items.map(({ image, object }) => ({
       kind: object.kind,
       row: object.row,
+      col: object.col,
       dir: object.dir ?? 1,
       phase: object.phase ?? 0,
       frame: Number(image.frame.name),
@@ -100,6 +101,14 @@ test("a swinging target's frame follows its swing", async ({ page }) => {
     await waitFrames(page, 4);
   }
   expect(frames.size).toBeGreaterThan(1);
+  expect(problems).toEqual([]);
+});
+
+test('heralds face the trail from either verge', async ({ page }) => {
+  const problems = await day3(page);
+  const heralds = (await objects(page)).filter((o) => o.kind === 'herald');
+  expect(heralds.some((h) => h.col < 5)).toBe(true);
+  for (const h of heralds) expect(h.flipX, `herald at col ${h.col}, row ${h.row}`).toBe(h.col < 5);
   expect(problems).toEqual([]);
 });
 
@@ -258,6 +267,7 @@ const groundRows = (page, ride = 'Course') =>
           key: image.texture.key,
           frame: image.frame.name === '__BASE' ? 0 : Number(image.frame.name),
         })),
+        flips: r.images.map((image) => image.flipX),
         expected: r.images.map((_, col) => ground.tileAt(col, -r.top / 32 - 1)),
       }));
   }, ride);
@@ -270,7 +280,7 @@ test("the outer verges show the day's scenery, and every tile its own variant", 
   for (const { row, tiles, expected } of rows) {
     expect(tiles, `row ${row}`).toEqual(expected);
     expect(tiles.map((t) => t.key)).toEqual([
-      'tile_lists',
+      'tile_grass',
       'tile_lists',
       'tile_grass',
       'tile_verge_left',
@@ -280,7 +290,7 @@ test("the outer verges show the day's scenery, and every tile its own variant", 
       'tile_verge_right',
       'tile_grass',
       'tile_lists',
-      'tile_lists',
+      'tile_grass',
     ]);
   }
   // A screen of trail mixes its variants.
@@ -294,8 +304,17 @@ test("the outer verges show the day's scenery, and every tile its own variant", 
   for (const { row, tiles, expected } of rows) expect(tiles, `row ${row}`).toEqual(expected);
   expect(Math.max(...rows.map((r) => r.row))).toBeGreaterThan(40);
 
+  // The castle wall stands at the edge of the screen on both sides, mirrored on the right.
   await startDay(page, 5);
-  expect((await groundRows(page))[0].tiles[0].key).toBe('tile_castle');
+  rows = await groundRows(page);
+  for (const { row, tiles, flips } of rows) {
+    expect([tiles[0], tiles[10]], `row ${row}`).toEqual([
+      { key: 'tile_castle', frame: 2 },
+      { key: 'tile_castle', frame: 2 },
+    ]);
+    expect([0, 1].includes(tiles[1].frame) && [0, 1].includes(tiles[9].frame), `row ${row}`).toBe(true);
+    expect(flips.map((f, col) => (f ? col : -1)).filter((c) => c >= 0)).toEqual([10]);
+  }
   expect(problems).toEqual([]);
 });
 
