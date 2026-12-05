@@ -16,8 +16,12 @@ export default class TitleScene extends Phaser.Scene {
   }
 
   create() {
-    const muted = { color: FLOW.mutedColor };
     const at = { x: 0, y: 0 };
+    // Over david's title art (SS-17) the text gets an ink outline, and the hints turn white, so they
+    // read over grass and dirt.
+    const art = !isPlaceholder(this, 'ui_title_bg');
+    const outline = art ? { stroke: FLOW.outline.color, strokeThickness: FLOW.outline.thickness } : {};
+    const muted = { color: art ? FLOW.textColor : FLOW.mutedColor, ...outline };
 
     this.background = this.add.image(0, 0, 'ui_title_bg').setOrigin(0);
     this.logoText = addText(this, at, 'SADDLE SHOT', { color: FLOW.accentColor });
@@ -25,13 +29,14 @@ export default class TitleScene extends Phaser.Scene {
     this.startButton = new Button(this, 0, 0, 'START', () => this.start());
     // The best in this rules version's score mode (SS-14), when one can be read.
     const best = showBest(RULES_VERSION);
-    this.bestText = best === null ? null : addText(this, at, `${FLOW.best} ${best}`, { color: FLOW.accentColor });
+    this.bestText =
+      best === null ? null : addText(this, at, `${FLOW.best} ${best}`, { color: FLOW.accentColor, ...outline });
     this.hintText = addText(this, at, FLOW.hint, muted);
     this.debugText = DEBUG.enabled ? addText(this, at, `dev: ${DEBUG.hint}`, muted) : null;
     this.versionText = this.add
       .text(0, 0, versionLabel(__APP_VERSION__, __APP_COMMIT__, import.meta.env.DEV), {
         fontFamily: FLOW.fontFamily,
-        color: FLOW.mutedColor,
+        ...muted,
       })
       .setOrigin(0, 1);
     followLayout(this, (layout) => this.place(layout));

@@ -68,7 +68,8 @@ export const LAYOUT = {
     },
     tally: {
       panel: { x: 480, y: 270 },
-      heading: { x: 480, y: 148, size: 32 },
+      // On the panel art's ribbon (SS-17): its band is centered 21 px below the panel's top.
+      heading: { x: 480, y: 141, size: 22 },
       // Up to ten lines (SS-14): day score, five course stats, clean course, bonus range, range finish,
       // run score. They fit inside the 400×300 Tally panel above the button (checked in tests/layout.test.js).
       lines: { x: 480, y: 180, size: 14, spacing: 18, max: 10 },
@@ -80,7 +81,7 @@ export const LAYOUT = {
     // (checked in tests/layout.test.js).
     gameOver: {
       panel: { x: 480, y: 270 },
-      heading: { x: 480, y: 100, size: 36 },
+      heading: { x: 480, y: 81, size: 24 },
       score: { x: 480, y: 144, size: 22 },
       best: { x: 480, y: 172, size: 16 },
       days: { x: 344, y: 210, size: 14, spacing: 20, max: 8 },
@@ -152,13 +153,13 @@ export const LAYOUT = {
     },
     tally: {
       panel: { x: 180, y: 320 },
-      heading: { x: 180, y: 196, size: 24 },
+      heading: { x: 180, y: 191, size: 20 },
       lines: { x: 180, y: 224, size: 12, spacing: 17, max: 10 },
       next: { x: 180, y: 434 },
     },
     gameOver: {
       panel: { x: 180, y: 320 },
-      heading: { x: 180, y: 72, size: 28 },
+      heading: { x: 180, y: 61, size: 20 },
       score: { x: 180, y: 108, size: 20 },
       best: { x: 180, y: 134, size: 14 },
       days: { x: 180, y: 164, size: 12, spacing: 17, max: 8 },

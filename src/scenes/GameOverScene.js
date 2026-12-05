@@ -8,7 +8,7 @@ import Button from '../ui/Button.js';
 import { endBreakdown } from '../util/runFlow.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { runSeed } from './runSeed.js';
-import { addText, isPlaceholder, placeText } from './text.js';
+import { addText, colorsOn, isPlaceholder, placeText } from './text.js';
 
 // The end screen: how the run ended (GAME OVER or TOURNAMENT WON), the run score and the best line,
 // from the tournament (SS-12), then PLAY AGAIN (or Enter) for a new tournament, or TITLE.
@@ -44,13 +44,16 @@ export default class GameOverScene extends Phaser.Scene {
   create() {
     const at = { x: 0, y: 0 };
     this.panel = this.add.image(0, 0, 'ui_gameover_panel');
-    this.headingText = addText(this, at, FLOW.endHeadings[this.result], { color: FLOW.accentColor });
-    this.scoreText = addText(this, at, `SCORE ${this.score}`);
+    // Both panels are parchment once delivered (SS-17), so one set of colors fits both.
+    const colors = colorsOn(this, 'ui_gameover_panel');
+    const plain = { color: colors.text };
+    this.headingText = addText(this, at, FLOW.endHeadings[this.result], colors.heading);
+    this.scoreText = addText(this, at, `SCORE ${this.score}`, plain);
     const best = bestLine(this.recorded, FLOW);
-    this.bestText = best === null ? null : addText(this, at, best, { color: FLOW.accentColor });
+    this.bestText = best === null ? null : addText(this, at, best, { color: colors.accent });
     const rows = this.breakdown ? [this.breakdown.header, ...this.breakdown.days] : [];
-    this.dayTexts = rows.map((row, i) => addText(this, at, row, i === 0 ? { color: FLOW.mutedColor } : {}));
-    this.summaryTexts = (this.breakdown?.summary ?? []).map((text) => addText(this, at, text).setOrigin(0, 0.5));
+    this.dayTexts = rows.map((row, i) => addText(this, at, row, { color: i === 0 ? colors.muted : colors.text }));
+    this.summaryTexts = (this.breakdown?.summary ?? []).map((text) => addText(this, at, text, plain).setOrigin(0, 0.5));
     this.againButton = new Button(this, 0, 0, 'PLAY AGAIN', () => this.playAgain());
     this.titleButton = new Button(this, 0, 0, 'TITLE', () => this.leave('Title'));
     followLayout(this, (layout) => this.place(layout));

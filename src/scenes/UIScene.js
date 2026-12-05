@@ -8,7 +8,7 @@ import { drawReadout } from '../view/labels.js';
 import { runSeed } from './runSeed.js';
 import { addSceneLabel } from './sceneLabel.js';
 import TouchControls from '../ui/TouchControls.js';
-import { addText, isPlaceholder, placeText } from './text.js';
+import { addText, colorsOn, isPlaceholder, placeText } from './text.js';
 
 // HUD overlay on top of a ride (Course, or BonusRange from SS-13): the side panels with the day, the
 // run score, horseshoes (up to the cap), quiver and pace with their icons, the crowd (multiplier,
@@ -56,22 +56,26 @@ export default class UIScene extends Phaser.Scene {
     for (const image of Object.values(this.panels)) {
       if (isPlaceholder(this, image.texture.key)) image.setTint(FLOW.panelTint);
     }
-    this.dayText = addText(this, at, this.range ? 'RANGE' : `DAY ${this.day}`, { color: FLOW.accentColor });
-    this.timerText = addText(this, at, '', { color: FLOW.accentColor }).setVisible(this.range);
-    this.scoreText = addText(this, at, 'SCORE 0');
+    // Both arrangements' panels are parchment once delivered (SS-17), so one set of colors fits both.
+    const colors = colorsOn(this, 'ui_side_panel');
+    const plain = { color: colors.text };
+    const accent = { color: colors.accent };
+    this.dayText = addText(this, at, this.range ? 'RANGE' : `DAY ${this.day}`, accent);
+    this.timerText = addText(this, at, '', accent).setVisible(this.range);
+    this.scoreText = addText(this, at, 'SCORE 0', plain);
     // One icon per horseshoe the run can hold, centered on the row; only the ones left are shown.
     this.horseshoes = Array.from({ length: RULES.horseshoes.max }, () => this.add.image(0, 0, 'ui_icon_horseshoe'));
     this.quiverIcon = this.add.image(0, 0, 'ui_icon_arrow');
-    this.quiverText = addText(this, at, 'QUIVER 12');
+    this.quiverText = addText(this, at, 'QUIVER 12', plain);
     this.paceIcon = this.add.sprite(0, 0, 'ui_icon_pace', 0);
-    this.paceText = addText(this, at, 'TROT');
-    this.crowdText = addText(this, at, 'CROWD ×1');
+    this.paceText = addText(this, at, 'TROT', plain);
+    this.crowdText = addText(this, at, 'CROWD ×1', plain);
     this.crowdFrame = this.add.image(0, 0, 'ui_crowd_frame');
     // The fill is cropped from the left to the meter's share of its width.
     this.crowdFill = this.add.image(0, 0, 'ui_crowd_fill').setOrigin(0, 0.5);
     this.crowdFill.setCrop(0, 0, 0, this.crowdFill.height);
-    this.volleyText = addText(this, at, '', { color: FLOW.accentColor });
-    this.drawText = addText(this, at, FLOW.draw);
+    this.volleyText = addText(this, at, '', accent);
+    this.drawText = addText(this, at, FLOW.draw, plain);
     this.drawFrame = this.add.image(0, 0, 'ui_draw_frame');
     // Like the crowd meter, the fill is cropped from the left to the draw strength.
     this.drawFill = this.add.image(0, 0, 'ui_draw_fill').setOrigin(0, 0.5);

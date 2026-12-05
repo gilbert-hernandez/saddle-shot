@@ -4,6 +4,13 @@ export const FLOW = {
   textColor: '#ffffff',
   mutedColor: '#a8a29e',
   accentColor: '#fbbf24',
+  // Text on david's parchment (SS-17: HUD panels, Tally and end panels, buttons), in ink from the
+  // SS-21 palette. The light colors above stay for placeholders and dark screens.
+  ink: { text: '#1b1420', muted: '#4a2c22', accent: '#8e1b25' },
+  // Headings on the Tally and end panels' ribbons: cream with the ink outline.
+  ribbonColor: '#fff4dc',
+  // Light text over the title art gets an ink outline so it reads over grass and dirt.
+  outline: { color: '#1b1420', thickness: 4 },
   buttonTints: { normal: 0x6b4f2a, hover: 0xa47a3c, pressed: 0x4a361c },
   panelTint: 0x3f3524,
   // Esc is ignored this long after Pause opens, so one press can't open and close it.
