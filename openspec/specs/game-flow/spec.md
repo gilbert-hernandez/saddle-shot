@@ -144,6 +144,8 @@ During a running course or Bonus Range, Esc SHALL open the pause menu over the s
 
 The pause menu SHALL also open, as if Esc had been pressed, when the window loses focus or the page is hidden while a course or Bonus Range is running. If the window lost focus or the page was hidden and has not got it back by the time a course or Bonus Range starts, the pause menu SHALL open on that ride's first frame. Focus loss SHALL do nothing on the Bonus Range's intro card, on screens that aren't rides, or while the pause menu is already open.
 
+The pause menu SHALL also open, as if Esc had been pressed, when the screen switches between portrait and landscape while a course or Bonus Range is running, and when the touch pause button is tapped. A change of portrait height alone SHALL NOT open it. Like focus loss, a rotation SHALL do nothing on the Bonus Range's intro card, on screens that aren't rides, or while the pause menu is already open; an open pause menu SHALL move to the new layout.
+
 #### Scenario: Menu buttons
 - **WHEN** the player presses Esc during a course
 - **THEN** the course and its HUD stop, and PAUSED, RESUME, RESTART and QUIT show
@@ -179,3 +181,15 @@ The pause menu SHALL also open, as if Esc had been pressed, when the window lose
 #### Scenario: Second blur while paused
 - **WHEN** the window loses focus while the pause menu is open
 - **THEN** the menu stays open and nothing else changes
+
+#### Scenario: Rotated mid-course
+- **WHEN** the screen turns from portrait to landscape during a course
+- **THEN** the pause menu opens in the landscape layout, and RESUME continues the course from the same tick
+
+#### Scenario: Browser bar changes the height
+- **WHEN** the portrait height changes from 778 to 700 during a course
+- **THEN** the course moves to the new layout and keeps running, and the pause menu doesn't open
+
+#### Scenario: Rotated on the range intro card
+- **WHEN** the screen is rotated while the Bonus Range's intro card shows
+- **THEN** the card moves to the new layout, the pause menu doesn't open, and the card still waits for START
