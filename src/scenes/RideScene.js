@@ -11,6 +11,7 @@ import { createFixedStep } from '../util/fixedStep.js';
 import { courseOutcome, rideHandover, tournamentFrom } from '../util/runFlow.js';
 import AimView from '../view/AimView.js';
 import ArrowsView from '../view/ArrowsView.js';
+import FxView from '../view/FxView.js';
 import { anchorFor, cameraScrollY, easeToward } from '../view/camera.js';
 import GroundView from '../view/GroundView.js';
 import ObjectsView from '../view/ObjectsView.js';
@@ -89,6 +90,7 @@ export default class RideScene extends Phaser.Scene {
       ground: new GroundView(this, ctx),
       objects: new ObjectsView(this, ctx),
       arrows: new ArrowsView(this, ctx),
+      fx: new FxView(this, ctx),
       rider: new RiderView(this, ctx),
       aim: new AimView(this, ctx),
       popups: new PopupsView(this, ctx),

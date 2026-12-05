@@ -1,8 +1,20 @@
 import { expect, test } from '@playwright/test';
-import { makeInvulnerable, openGame, rideTo, startDay, waitFrames } from './support.js';
+import {
+  loadAimHelpers,
+  makeInvulnerable,
+  nextTarget,
+  openGame,
+  rideTo,
+  shootAt,
+  spyEvents,
+  startDay,
+  steerTo,
+  waitFrames,
+} from './support.js';
 
-// SS-17 in the browser: course object strips animate, mirror and stop at the finish. Placeholder
-// strips have the declared frame count, so this holds with or without the art.
+// SS-17 in the browser: course object strips animate, mirror and stop at the finish, and impact
+// effects play from engine events. Placeholder strips have the declared frame count, so this holds
+// with or without the art.
 
 /**
  * Day 3 on this seed: a swinging target at row 24, spectators at rows 47 and 59, a pig running
@@ -39,13 +51,16 @@ async function framesSeen(page, match, samples = 12, everyFrames = 5) {
   return seen;
 }
 
-test.beforeEach(async ({ page }) => {
-  await openGame(page, `/?seed=${SEED}`);
+/** Day 3 on SEED, with the rider protected so the tests can move it around. */
+async function day3(page) {
+  const problems = await openGame(page, `/?seed=${SEED}`);
   await startDay(page, 3);
   await makeInvulnerable(page);
-});
+  return problems;
+}
 
 test('characters loop their strips, and a pig running right-to-left is mirrored', async ({ page }) => {
+  const problems = await day3(page);
   await rideTo(page, 70, 4);
   await waitFrames(page, 2);
   const seen = await framesSeen(page, (o) => ['pig', 'spectator'].includes(o.kind) && o.visible);
@@ -57,9 +72,11 @@ test('characters loop their strips, and a pig running right-to-left is mirrored'
   expect(pigs.find((o) => o.row === 77)).toMatchObject({ dir: 1, flipX: false });
   // Still objects are never mirrored.
   expect((await objects(page)).filter((o) => o.kind === 'squire').every((o) => !o.flipX)).toBe(true);
+  expect(problems).toEqual([]);
 });
 
 test("a swinging target's frame follows its swing", async ({ page }) => {
+  const problems = await day3(page);
   await rideTo(page, 24, 4);
   await waitFrames(page, 2);
   const read = () =>
@@ -82,15 +99,19 @@ test("a swinging target's frame follows its swing", async ({ page }) => {
     await waitFrames(page, 4);
   }
   expect(frames.size).toBeGreaterThan(1);
+  expect(problems).toEqual([]);
 });
 
 test('looping strips stop once the run is finished', async ({ page }) => {
+  const problems = await day3(page);
   await rideTo(page, 59, 4);
   await waitFrames(page, 2);
   await page.evaluate(() => {
     const scene = window.__GAME__.scene.getScene('Course');
     scene.engine = { ...scene.engine, finished: true };
     scene.edited = true;
+    // Already settled, so the end timer never starts and the course stays up while this test reads it.
+    scene.outcome = 'finished';
   });
   await waitFrames(page, 2);
   const before = (await objects(page)).filter((o) => o.kind === 'spectator' && o.visible);
@@ -99,4 +120,124 @@ test('looping strips stop once the run is finished', async ({ page }) => {
   await waitFrames(page, 20);
   const after = (await objects(page)).filter((o) => o.kind === 'spectator' && o.visible);
   expect(after.map((o) => o.frame)).toEqual(before.map((o) => o.frame));
+  expect(problems).toEqual([]);
+});
+
+// Impact effects (SS-17).
+
+/** Effects started so far, oldest first: {key, x, y} or {key, target}. */
+const played = (page) => page.evaluate(() => window.__GAME__.scene.getScene('Course').view.fx.played);
+
+/** Which effects are playing now, by key. */
+const playing = (page) =>
+  page.evaluate(() => {
+    const { pools } = window.__GAME__.scene.getScene('Course').view.fx;
+    return Object.fromEntries(
+      Object.entries(pools).map(([key, pool]) => [
+        key,
+        pool.filter((f) => f.sprite.visible && f.sprite.anims.isPlaying).length,
+      ]),
+    );
+  });
+
+/**
+ * Land an arrow on the first still target ahead `dx` px right of its center, on the next tick.
+ * @returns {Promise<{x: number, y: number}>} the landing spot in world px
+ */
+function hitStillTarget(page, dx) {
+  return page.evaluate(async (offset) => {
+    const { targetCenter } = await import('/src/core/targets.js');
+    const scene = window.__GAME__.scene.getScene('Course');
+    const { engine, course } = scene;
+    const target = course.objects.find(
+      (o) => o.kind === 'targetLarge' && o.row * 32 * 256 > engine.world.distance + 2 * 32 * 256,
+    );
+    const c = targetCenter(target);
+    const toX = c.x + offset * 256;
+    const arrow = {
+      side: 1,
+      fromX: engine.rider.x,
+      fromY: c.y,
+      toX,
+      toY: c.y,
+      age: 0,
+      flight: 1,
+      pace: 'trot',
+      crowd: 1,
+    };
+    scene.engine = { ...engine, arrows: [...engine.arrows, arrow] };
+    scene.edited = true;
+    return { x: toX / 256, y: -c.y / 256 };
+  }, dx);
+}
+
+test('an off-center hit puffs straw at the landing spot, a dead-center hit flashes instead', async ({ page }) => {
+  const problems = await day3(page);
+  await rideTo(page, 47, 6);
+  await waitFrames(page, 2);
+  const spot = await hitStillTarget(page, 5);
+  await page.waitForFunction(() => window.__GAME__.scene.getScene('Course').view.fx.played.length > 0);
+  // `played` lists every start; checking what is playing now would race a short strip on a busy machine.
+  expect(await played(page)).toEqual([{ key: 'fx_hit', ...spot }]);
+
+  await waitFrames(page, 30);
+  const center = await hitStillTarget(page, 0);
+  await page.waitForFunction(() => window.__GAME__.scene.getScene('Course').view.fx.played.length > 1);
+  expect((await played(page))[1]).toEqual({ key: 'fx_bullseye', ...center });
+  expect(await played(page)).toHaveLength(2);
+  // Each plays once and is gone.
+  await waitFrames(page, 60);
+  expect(await playing(page)).toMatchObject({ fx_hit: 0, fx_bullseye: 0 });
+  expect(problems).toEqual([]);
+});
+
+test('riding onto mud splashes at the rider', async ({ page }) => {
+  const problems = await day3(page);
+  const mud = await page.evaluate(() =>
+    window.__GAME__.scene.getScene('Course').course.objects.find((o) => o.kind === 'mud'),
+  );
+  await rideTo(page, mud.row, 3);
+  await steerTo(page, (mud.col * 32 + 16) * 256);
+  await page.waitForFunction(() =>
+    window.__GAME__.scene.getScene('Course').view.fx.played.some((p) => p.key === 'fx_splash'),
+  );
+  const splash = (await played(page)).find((p) => p.key === 'fx_splash');
+  expect(Math.abs(splash.x - (mud.col * 32 + 16))).toBeLessThanOrEqual(16);
+  expect(problems).toEqual([]);
+});
+
+test("effects follow the ride's events one for one, so a replay shows the same effects", async ({ page }) => {
+  // Replays already give the same events (run-records tests); effects come only from events.
+  test.setTimeout(90_000);
+  const problems = await day3(page);
+  await spyEvents(page);
+  await loadAimHelpers(page);
+  const mud = await page.evaluate(() =>
+    window.__GAME__.scene.getScene('Course').course.objects.find((o) => o.kind === 'mud'),
+  );
+  await rideTo(page, mud.row, 6);
+  await steerTo(page, (mud.col * 32 + 16) * 256);
+  // Shoot what comes until a target is hit, riding over the mud on the way.
+  const more = () =>
+    page.evaluate(() => {
+      const { targetsHit, quiver } = window.__GAME__.scene.getScene('Course').engine;
+      return targetsHit.length === 0 && quiver > 0;
+    });
+  for (let tries = 0; tries < 60 && (await more()); tries += 1) {
+    const next = await nextTarget(page);
+    if (next) await shootAt(page, next.side);
+    else await waitFrames(page, 5);
+  }
+  await page.waitForFunction(() => window.__GAME__.scene.getScene('Course').engine.arrows.length === 0);
+  await waitFrames(page, 2);
+  const { fromEvents, shown } = await page.evaluate(() => ({
+    fromEvents: window.__events
+      .filter((e) => e.type === 'targetHit' || e.type === 'enteredMud')
+      .map((e) => (e.type === 'enteredMud' ? 'fx_splash' : e.deadCenter ? 'fx_bullseye' : 'fx_hit')),
+    shown: window.__GAME__.scene.getScene('Course').view.fx.played.map((p) => p.key),
+  }));
+  expect(shown).toContain('fx_splash');
+  expect(shown.filter((k) => k !== 'fx_splash').length).toBeGreaterThanOrEqual(1);
+  expect(shown).toEqual(fromEvents);
+  expect(problems).toEqual([]);
 });

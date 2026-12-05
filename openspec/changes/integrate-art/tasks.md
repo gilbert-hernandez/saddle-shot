@@ -17,8 +17,8 @@ Groups 1–5 don't need any delivered art and are built and tested with placehol
 
 ## 3. Impact FX
 
-- [ ] 3.1 New `src/view/FxView.js` (design decision 5): pools per FX key, `fx_hit` / `fx_bullseye` on `targetHit` (by `deadCenter`), `fx_splash` on `enteredMud` at the rider, following a moving target like a hit mark, hidden on animation end, oldest reused when the pool is full. Add it to `RideScene`'s pieces between arrows and rider. Config: `VIEW.fx` (pool size, frame rates). Verify with `npm run check`.
-- [ ] 3.2 Browser tests in `e2e/art.spec.js`: an off-center hit shows a playing `fx_hit` at the landing spot and no `fx_bullseye`; a dead-center hit (dev hook to set the aim, as `e2e/targets.spec.js` does) shows `fx_bullseye` and no `fx_hit`; riding onto mud shows `fx_splash`; a replay of the same inputs shows the same FX sequence. Verify with `npm run e2e`.
+- [x] 3.1 New `src/view/FxView.js` (design decision 5): pools per FX key, `fx_hit` / `fx_bullseye` on `targetHit` (by `deadCenter`), `fx_splash` on `enteredMud` at the rider, following a moving target like a hit mark, hidden on animation end, oldest reused when the pool is full. Add it to `RideScene`'s pieces between arrows and rider. Config: `VIEW.fx` (pool size, frame rates). Verify with `npm run check`.
+- [x] 3.2 Browser tests in `e2e/art.spec.js`: an off-center hit shows a playing `fx_hit` at the landing spot and no `fx_bullseye`; a dead-center hit (dev hook to set the aim, as `e2e/targets.spec.js` does) shows `fx_bullseye` and no `fx_hit`; riding onto mud shows `fx_splash`; the effects played match the ride's `targetHit` / `enteredMud` events one for one (replays already give the same events, so they give the same effects). Verify with `npm run e2e`.
 
 ## 4. Ground: scenery and tile variants
 

@@ -40,6 +40,8 @@ export const VIEW = {
       targetCart: 8,
     },
   },
+  // Impact effects (SS-17): frames per second of each, and how many of each can play at once.
+  fx: { frameRate: { fx_hit: 20, fx_bullseye: 16, fx_splash: 14 }, pool: 6 },
   // Picks tile variants and animation start frames (SS-17): any odd constant; change it to reshuffle.
   hashSeed: 0x9e3779b1,
   // The Royal Volley flourish over the rider (SS-10).
