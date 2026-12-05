@@ -23,6 +23,17 @@ const riderX = async (page) => (await engine(page)).rider.x;
 const pace = async (page) => (await engine(page)).rider.pace;
 const fired = (page) => page.evaluate(() => window.__events.filter((e) => e.type === 'fired').map((e) => e.side));
 
+/**
+ * Wait while a draw is held for `ticks` engine ticks, not frames: with the real art (SS-17) frames are
+ * slower in headless software WebGL, and a draw held for a count of frames can outlast the ride's
+ * next crash. Stops early if a crash cancels the draw.
+ */
+const holdDraw = (page, ticks = 24) =>
+  page.waitForFunction((t) => {
+    const { bow } = window.__GAME__.scene.getScene('Course').engine;
+    return bow.draw >= t || bow.side === 0;
+  }, ticks);
+
 /** Open the game on the fixed seed and tap into Day 1's course. */
 async function startByTouch(page) {
   const problems = await openGame(page, `/?seed=${SEED}`);
@@ -150,14 +161,14 @@ test('a ride played by touch replays to the same state from its recorded inputs'
   await touchMove(page, 1, pad.x + 20, pad.y - 36);
   await touchMove(page, 1, pad.x - 20, pad.y);
   await touchDown(page, 2, drawLeft.x, drawLeft.y);
-  await waitFrames(page, 25);
+  await holdDraw(page);
   await touchUp(page, 2);
   await touchDown(page, 3, jump.x, jump.y);
   await touchUp(page, 3);
   await touchUp(page, 1);
   await page.waitForFunction(() => window.__GAME__.scene.getScene('Course').engine.bow.reload === 0);
   await touchDown(page, 2, drawRight.x, drawRight.y);
-  await waitFrames(page, 25);
+  await holdDraw(page);
   await touchUp(page, 2);
   await waitFrames(page, 30);
 
