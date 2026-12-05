@@ -52,7 +52,7 @@ Groups 1–5 don't need any delivered art and are built and tested with placehol
 ## 7. Final checks and release
 
 - [ ] 7.1 `e2e/production.spec.js`: the production build's `placeholders` registry list is empty. Verify with `npm run art` reporting every ticket complete and `npm run e2e` passing three times in a row with `--workers=2`.
-- [ ] 7.2 Manual check: run `npm run dev`, open http://localhost:5177/?seed=123 and check that:
+- [x] 7.2 Manual check: run `npm run dev`, open http://localhost:5177/?seed=123 and check that:
   - The console has no placeholder warning and no errors.
   - At 1× in landscape (960×540 window), play Day 1 through its Bonus Range and Tally: rider paces, jump with shadow, draws and shots both sides, crash and blink all read clearly. Characters animate and face the way they walk. Target carts' wheels turn only while rolling. Swinging targets' art matches where arrows score. Puffs, bullseye flash and mud splash play at the right spots. The lists scenery and tile variants look seamless with no obvious pattern.
   - Start Day 3 and Day 5 (dev hook) and check the village and castle sceneries. Verge objects stay readable over them.
