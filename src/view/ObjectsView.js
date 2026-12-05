@@ -3,6 +3,7 @@ import { objectPosition, tileKey } from '../core/obstacles.js';
 import { isMovingTarget, targetCenter } from '../core/targets.js';
 import { BY_KIND } from '../courses/legend.js';
 import { inView, toWorld } from './camera.js';
+import { crowdLevelUp } from './cheer.js';
 import { pick } from './tileHash.js';
 
 /** Manifest art for each course object kind. SS-17 swaps in david's art behind the same keys. */
@@ -102,6 +103,7 @@ export const animKey = (kind) => `obj_${kind}`;
 // target shows the frame for its point in the swing (frame 0 at phase 0), the same clock the engine
 // scores with. Chickens and pigs running right-to-left are mirrored. Loops stop once the run is
 // finished. None of this moves anything.
+// SS-18: a crowd level-up makes the spectators cheer faster for a moment.
 export default class ObjectsView {
   /**
    * @param {Phaser.Scene} scene
@@ -127,6 +129,16 @@ export default class ObjectsView {
       return item;
     });
     this.stopped = false;
+    /** Scene time until which the spectators cheer faster (SS-18). */
+    this.cheerUntil = -Infinity;
+  }
+
+  /**
+   * @param {import('../core/engine.js').Event} event
+   * @param {number} now scene time, ms
+   */
+  onEvent(event, now) {
+    if (crowdLevelUp(event)) this.cheerUntil = now + VIEW.juice.cheer.ms;
   }
 
   /**
@@ -174,8 +186,9 @@ export default class ObjectsView {
    * @param {import('../core/engine.js').State} state
    * @param {import('./types.js').Frame} frame
    */
-  update({ picked, targetsMissed, world, tick, finished }, { view }) {
+  update({ picked, targetsMissed, world, tick, finished }, { view, now }) {
     const clock = { tick, distance: world.distance };
+    const cheer = now < this.cheerUntil ? VIEW.juice.cheer.rateScale : 1;
     // Past the finish line the loops stop where they are, like the rider's strip.
     if (finished && !this.stopped) {
       this.stopped = true;
@@ -188,6 +201,7 @@ export default class ObjectsView {
         continue;
       }
       if (item.moves) this.place(item, clock);
+      if (object.kind === 'spectator') image.anims.timeScale = cheer;
       const shown = inView(view, image.y, image.height, VIEW.cullMargin);
       image.setVisible(shown);
       extra?.setVisible(shown);

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   gameSize,
+  hitStillTarget,
   makeInvulnerable,
   openGame,
   rotate,
@@ -239,5 +240,23 @@ test('turning the phone keeps every ground tile on the same variant (SS-17)', as
   const shared = Object.keys(before).filter((row) => row in after);
   expect(shared.length).toBeGreaterThan(5);
   for (const row of shared) expect(after[row], `row ${row}`).toBe(before[row]);
+  expect(problems).toEqual([]);
+});
+
+test('a crowd level-up flashes the crowd meter in this orientation (SS-18)', async ({ page }) => {
+  const problems = await openGame(page);
+  await startCourseByTouch(page);
+  await makeInvulnerable(page);
+  await page.evaluate(() => {
+    const scene = window.__GAME__.scene.getScene('Course');
+    const ui = window.__GAME__.scene.getScene('UI');
+    window.__flashed = false;
+    scene.pieces.push({ update: () => (window.__flashed ||= ui.crowdFlash?.isPlaying() ?? false) });
+    scene.engine = { ...scene.engine, crowd: { ...scene.engine.crowd, meter: 2 } };
+  });
+  await hitStillTarget(page, 0);
+  await page.waitForFunction(() => window.__flashed);
+  const shown = await page.evaluate(() => window.__GAME__.scene.getScene('UI').crowdText.visible);
+  expect(shown).toBe(true);
   expect(problems).toEqual([]);
 });

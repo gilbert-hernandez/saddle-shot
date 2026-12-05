@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
-import { FLOW, RULES } from '../config/index.js';
+import { FLOW, RULES, VIEW } from '../config/index.js';
 import { crowdLevel } from '../core/crowd.js';
 import { followLayout } from '../layout/followLayout.js';
 import { runScore } from '../core/tournament.js';
 import { tournamentFrom } from '../util/runFlow.js';
+import { crowdLevelUp } from '../view/cheer.js';
 import { drawReadout } from '../view/labels.js';
+import { RIDE_EVENT } from './RideScene.js';
 import { runSeed } from './runSeed.js';
 import { addSceneLabel } from './sceneLabel.js';
 import TouchControls from '../ui/TouchControls.js';
@@ -83,6 +85,30 @@ export default class UIScene extends Phaser.Scene {
     this.touch = new TouchControls(this, () => /** @type {any} */ (this.scene.get(this.ride)) ?? null);
     followLayout(this, (layout) => this.place(layout));
     addSceneLabel(this)?.setY(20);
+    this.flashOnLevelUp();
+  }
+
+  /** Flash the crowd multiplier and meter when the crowd goes up a level (SS-18). */
+  flashOnLevelUp() {
+    /** @type {Phaser.Tweens.Tween | null} */
+    this.crowdFlash = null;
+    const ride = this.scene.get(this.ride);
+    const onEvent = (/** @type {import('../core/engine.js').Event} */ event) => {
+      if (!crowdLevelUp(event)) return;
+      const targets = [this.crowdText, this.crowdFrame, this.crowdFill];
+      this.crowdFlash?.stop();
+      for (const target of targets) target.setAlpha(1);
+      // Two dips to faint and back over flashMs.
+      this.crowdFlash = this.tweens.add({
+        targets,
+        alpha: 0.25,
+        duration: VIEW.juice.cheer.flashMs / 4,
+        yoyo: true,
+        repeat: 1,
+      });
+    };
+    ride.events.on(RIDE_EVENT, onEvent);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => ride.events.off(RIDE_EVENT, onEvent));
   }
 
   /** @param {import('../layout/layout.js').Layout} layout */

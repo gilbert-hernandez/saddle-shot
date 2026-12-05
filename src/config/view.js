@@ -78,6 +78,12 @@ export const VIEW = {
     shake: { ms: 200, intensity: 0.01 },
     // How long the ride holds its ticks after a dead-center hit, ms. The held ticks run afterwards.
     hitStopMs: 80,
+    // The streak behind an arrow in flight: a point every ticksPerSegment ticks back, up to segments
+    // segments, fading from `alpha` at the arrow to nothing; line width px, colour.
+    trail: { segments: 4, ticksPerSegment: 2, alpha: 0.6, width: 2, color: 0xfff4dc },
+    // A crowd level-up: spectators play their strip rateScale times faster for ms, and the HUD's
+    // crowd text and meter flash for flashMs.
+    cheer: { rateScale: 2, ms: 1000, flashMs: 400 },
   },
   // Picks tile variants and animation start frames (SS-17): any odd constant; change it to reshuffle.
   hashSeed: 0x9e3779b1,

@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { hitStillTarget, makeInvulnerable, openGame, rideTo, spyEvents, startCourse, steerTo } from './support.js';
+import {
+  hitStillTarget,
+  makeInvulnerable,
+  openGame,
+  rideTo,
+  setCrowd,
+  spyEvents,
+  startCourse,
+  steerTo,
+} from './support.js';
 
 // SS-18 in the browser: a crash shakes the course camera (not the HUD), a dead-center hit holds the
 // ticks for a moment, and both are skipped while the browser prefers reduced motion. Frames are slow
@@ -19,6 +28,16 @@ function logFrames(page) {
           holding: scene.hitStop.holding(),
           shaking: scene.cameras.main.shakeEffect.isRunning,
           hudShaking: ui.cameras.main.shakeEffect.isRunning,
+          arrows: state.arrows.length,
+          trail: scene.view.arrows.trailSegments,
+          now: scene.time.now,
+          cheer: Math.max(
+            0,
+            ...scene.view.objects.items
+              .filter((i) => i.object.kind === 'spectator')
+              .map((i) => i.image.anims.timeScale),
+          ),
+          flashing: ui.crowdFlash?.isPlaying() ?? false,
         }),
     });
   });
@@ -144,5 +163,55 @@ test('a ride held by hit-stops replays to the same state from its recorded input
     return { edited: scene.edited, same: JSON.stringify(state) === JSON.stringify(scene.engine) };
   });
   expect(verdict).toEqual({ edited: false, same: true });
+  expect(problems).toEqual([]);
+});
+
+test('an arrow in flight draws a fading trail, gone once it lands', async ({ page }) => {
+  const problems = await ride(page);
+  await makeInvulnerable(page);
+  // A long shot to the right, placed on the next tick.
+  await page.evaluate(() => {
+    const scene = window.__GAME__.scene.getScene('Course');
+    const { engine } = scene;
+    const { x, y } = engine.rider;
+    const arrow = { side: 1, fromX: x, fromY: y, toX: x + 150 * 256, toY: y + 60 * 256, age: 0, flight: 30 };
+    scene.engine = { ...engine, arrows: [...engine.arrows, { ...arrow, pace: 'trot', crowd: 1 }] };
+    scene.edited = true;
+  });
+  await page.waitForFunction(() => window.__events.some((e) => e.type === 'arrowLanded' || e.type === 'targetHit'));
+  await page.waitForFunction(() => window.__frames.at(-1).arrows === 0);
+  const log = await frames(page);
+  expect(log.filter((f) => f.arrows > 0).some((f) => f.trail > 0)).toBe(true);
+  expect(log.filter((f) => f.arrows === 0).at(-1).trail).toBe(0);
+  expect(problems).toEqual([]);
+});
+
+test('a crowd level-up makes the spectators cheer faster for a moment and flashes the crowd meter', async ({
+  page,
+}) => {
+  const problems = await ride(page);
+  await makeInvulnerable(page);
+  // One short of the next level: the next inner-ring hit raises the multiplier.
+  await setCrowd(page, { meter: 2 });
+  await hitStillTarget(page, 0);
+  await page.waitForFunction(() => window.__events.some((e) => e.type === 'crowdChanged'));
+  const cheerMs = 1000; // VIEW.juice.cheer.ms
+  const start = await page.evaluate(() => window.__frames.at(-1).now);
+  // Wait in scene time (not frames) until the cheer is over, plus a frame.
+  await page.waitForFunction((t) => window.__frames.at(-1).now > t, start + cheerMs + 50);
+  const log = await frames(page);
+  expect(log.some((f) => f.cheer === 2)).toBe(true);
+  expect(log.some((f) => f.flashing)).toBe(true);
+  expect(log.at(-1).cheer).toBe(1);
+  expect(problems).toEqual([]);
+});
+
+test('a crash that lowers the crowd multiplier does not cheer or flash', async ({ page }) => {
+  test.slow();
+  const problems = await ride(page);
+  await setCrowd(page, { meter: 9 });
+  await crash(page);
+  const log = await frames(page);
+  expect(log.some((f) => f.cheer > 1 || f.flashing)).toBe(false);
   expect(problems).toEqual([]);
 });

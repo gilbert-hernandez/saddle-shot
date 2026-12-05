@@ -1,12 +1,13 @@
-import { SUB, VIEW } from '../config/index.js';
-import { arrowPosition } from '../core/bow.js';
+import { VIEW } from '../config/index.js';
 import { tileKey } from '../core/obstacles.js';
 import { movingTargets, targetCenter } from '../core/targets.js';
 import { inView, toWorld } from './camera.js';
+import { drawnArrowAt, trailPoints } from './trail.js';
 
 // Arrows in flight (with a drawn arc) and the marks landed arrows leave: a stuck arrow in the ground,
 // or a hit mark on a target in its place. Marks lie in world space and scroll away with the ground;
 // a hit mark on a moving target keeps its offset from the target's center and rides with it (SS-11).
+// SS-18: each arrow in flight draws a short fading trail along the path it has flown.
 
 /**
  * A hit mark: a world spot, or a moving target and the offset from its center (sub-px).
@@ -32,6 +33,10 @@ export default class ArrowsView {
     this.hitMarkImages = pool(VIEW.marks.hits, 'target_hitmark');
     /** @type {Phaser.GameObjects.Sprite[]} */
     this.arrowSprites = [];
+    /** Every arrow's trail, redrawn each frame just under the arrows. */
+    this.trails = scene.add.graphics().setDepth(VIEW.depth.arrows - 0.1);
+    /** How many trail segments the last frame drew (for tests). */
+    this.trailSegments = 0;
   }
 
   /** @param {import('../core/engine.js').Event} event */
@@ -59,11 +64,11 @@ export default class ArrowsView {
       const arrow = arrows[i];
       sprite.setVisible(Boolean(arrow));
       if (!arrow) return;
-      const at = arrowPosition(arrow);
-      const t = arrow.age / arrow.flight;
-      sprite.setPosition(this.x0 + at.x / SUB, -at.y / SUB - 4 * VIEW.arcPx * t * (1 - t));
+      const at = drawnArrowAt(arrow, arrow.age, this.x0);
+      sprite.setPosition(at.x, at.y);
       sprite.setAngle(arrow.side * 90);
     });
+    this.drawTrails(arrows);
     /** @param {Phaser.GameObjects.Image[]} images @param {{x: number, y: number}[]} marks */
     const place = (images, marks) =>
       images.forEach((image, i) => {
@@ -81,5 +86,23 @@ export default class ArrowsView {
         return toWorld(this.x0, center.x + mark.dx, center.y + mark.dy);
       }),
     );
+  }
+
+  /**
+   * Each arrow's trail: segments fading from the arrow back towards where it was fired from.
+   * @param {import('../core/bow.js').Arrow[]} arrows
+   */
+  drawTrails(arrows) {
+    const { segments, alpha, width, color } = VIEW.juice.trail;
+    this.trails.clear();
+    this.trailSegments = 0;
+    for (const arrow of arrows) {
+      const points = trailPoints(arrow, this.x0);
+      for (let k = 1; k < points.length; k += 1) {
+        this.trails.lineStyle(width, color, (alpha * (segments + 1 - k)) / segments);
+        this.trails.lineBetween(points[k - 1].x, points[k - 1].y, points[k].x, points[k].y);
+        this.trailSegments += 1;
+      }
+    }
   }
 }

@@ -44,6 +44,9 @@ import { runSeed } from './runSeed.js';
 /** @typedef {import('../core/course.js').Course} Course */
 /** @typedef {import('../core/tournament.js').Tournament} Tournament */
 
+/** The scene event a ride emits for every engine event, with the scene time (SS-18). */
+export const RIDE_EVENT = 'engineEvent';
+
 export default class RideScene extends Phaser.Scene {
   /** @param {Parameters<typeof tournamentFrom>[0]} [data] */
   init(data) {
@@ -185,6 +188,8 @@ export default class RideScene extends Phaser.Scene {
       for (const event of out.events) {
         if (event.type === 'dryDraw') this.dryDrawAt = now;
         this.juice(event);
+        // For the HUD (SS-18), which has no view pieces of its own.
+        this.events.emit(RIDE_EVENT, event, now);
         for (const piece of this.pieces) piece.onEvent?.(event, now);
       }
     }
