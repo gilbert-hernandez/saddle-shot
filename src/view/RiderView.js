@@ -22,7 +22,8 @@ const STRIPS = [
 // The archer on horseback, drawn from the engine's rider and bow. What shows, first match wins:
 // crash, draw (frame from draw strength), shoot (just after a release), jump, the pace's strip.
 // Once the run is finished the strip stops on its current frame. A called Royal Volley plays its
-// flourish once over the rider (SS-10).
+// flourish once over the rider (SS-10). A shadow stays on the ground under the rider, at its normal
+// size during a jump, and blinks with it (SS-17).
 export default class RiderView {
   /**
    * @param {Phaser.Scene} scene
@@ -34,6 +35,7 @@ export default class RiderView {
       if (!scene.anims.exists(key))
         scene.anims.create({ key, frames: scene.anims.generateFrameNumbers(texture), frameRate, repeat });
     }
+    this.shadow = scene.add.image(0, 0, 'rider_archer_shadow').setDepth(VIEW.depth.shadow);
     this.sprite = scene.add.sprite(0, 0, 'rider_archer_trot').setDepth(VIEW.depth.rider);
     this.flourish = scene.add.sprite(0, 0, 'fx_volley').setDepth(VIEW.depth.flourish).setVisible(false);
     this.flourish.on('animationcomplete', () => this.flourish.setVisible(false));
@@ -66,6 +68,8 @@ export default class RiderView {
     const lift = rider.height / SUB;
     this.sprite.setPosition(this.x0 + rider.x / SUB, -scrolled - lift);
     this.sprite.setScale(1 + lift * VIEW.rider.jumpScale);
+    const { x: dx, y: dy } = VIEW.rider.shadowOffset;
+    this.shadow.setPosition(this.x0 + rider.x / SUB + dx, -scrolled + dy);
     this.flourish.setPosition(this.sprite.x, this.sprite.y);
 
     if (rider.crash > 0) this.show('rider_crash');
@@ -83,6 +87,7 @@ export default class RiderView {
 
     // Blink while invulnerable: shown on even 4-tick blocks.
     this.sprite.setVisible(rider.safe === 0 || ((rider.safe >> 2) & 1) === 0);
+    this.shadow.setVisible(this.sprite.visible);
   }
 
   /** Starts an animation when what shows changes. */

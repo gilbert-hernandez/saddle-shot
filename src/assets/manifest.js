@@ -50,6 +50,7 @@ export const MANIFEST = [
     sheet(`ss_rider_archer_shoot_${side}.png`, 32, 48, 2, 'SS-22'),
   ]),
   sheet('ss_rider_archer_crash.png', 32, 48, 6, 'SS-22'),
+  image('ss_rider_archer_shadow.png', 32, 48, 'SS-22', { color: '#1c1917' }),
 
   // SS-23 Targets
   image('ss_target_butt_large.png', 32, 32, 'SS-23'),

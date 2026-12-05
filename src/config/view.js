@@ -13,6 +13,8 @@ export const VIEW = {
     shootMs: 160,
     // Extra scale per px of jump height (1/64: +25% at the 16 px peak).
     jumpScale: 1 / 64,
+    // The shadow under the rider (SS-17): offset from the rider's ground position, px.
+    shadowOffset: { x: 0, y: 2 },
   },
   marks: {
     stuck: 48, // most stuck-arrow marks kept; the oldest is reused
@@ -60,5 +62,17 @@ export const VIEW = {
   // Objects this far outside the camera's view are hidden, px.
   cullMargin: 32,
   // Draw order, back to front. The dev labels sit above all of these.
-  depth: { ground: 0, objects: 1, marks: 2, fx: 2.5, rider: 3, arrows: 4, aim: 5, flourish: 6, popups: 7, label: 100 },
+  depth: {
+    ground: 0,
+    objects: 1,
+    marks: 2,
+    fx: 2.5,
+    shadow: 2.75,
+    rider: 3,
+    arrows: 4,
+    aim: 5,
+    flourish: 6,
+    popups: 7,
+    label: 100,
+  },
 };

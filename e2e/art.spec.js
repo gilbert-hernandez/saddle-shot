@@ -306,3 +306,31 @@ test('a Bonus Range shows the scenery of the day it follows', async ({ page }) =
   expect(rows.every((r) => r.tiles[0].key === 'tile_village' && r.tiles[10].key === 'tile_village')).toBe(true);
   expect(problems).toEqual([]);
 });
+
+test('the shadow stays on the ground while the rider jumps', async ({ page }) => {
+  const problems = await day3(page);
+  const look = () =>
+    page.evaluate(() => {
+      const { rider } = window.__GAME__.scene.getScene('Course').view;
+      return {
+        air: window.__GAME__.scene.getScene('Course').engine.rider.air,
+        riderY: rider.sprite.y,
+        riderScale: rider.sprite.scaleX,
+        shadowY: rider.shadow.y,
+        shadowScale: rider.shadow.scaleX,
+        shadowShown: rider.shadow.visible,
+        shadowKey: rider.shadow.texture.key,
+      };
+    });
+  const ground = await look();
+  expect(ground).toMatchObject({ air: 0, shadowScale: 1, shadowKey: 'rider_archer_shadow' });
+  expect(ground.shadowY - ground.riderY).toBe(2);
+
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => window.__GAME__.scene.getScene('Course').engine.rider.height > 8 * 256);
+  const air = await look();
+  expect(air.riderY).toBeLessThan(air.shadowY - 2);
+  expect(air.riderScale).toBeGreaterThan(1);
+  expect(air.shadowScale).toBe(1);
+  expect(problems).toEqual([]);
+});

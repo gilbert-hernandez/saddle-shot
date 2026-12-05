@@ -30,17 +30,18 @@ Sizes are per frame (W×H). The playfield is 352 px wide (11 tiles: a 3-tile tra
 
 ### SS-22: Archer on horse
 
-| Ticket | File                              | Size  | Frames | Notes                                                          |
-| ------ | --------------------------------- | ----- | ------ | -------------------------------------------------------------- |
-| SS-22  | `ss_rider_archer_trot.png`        | 32×48 | 4      | Loop; slowest pace, seen from above, facing up the screen      |
-| SS-22  | `ss_rider_archer_canter.png`      | 32×48 | 4      | Loop; middle pace                                              |
-| SS-22  | `ss_rider_archer_gallop.png`      | 32×48 | 4      | Loop; fastest pace, longest stride                             |
-| SS-22  | `ss_rider_archer_jump.png`        | 32×48 | 5      | Take-off, airborne (frames 2–4, drawn larger/higher), landing  |
-| SS-22  | `ss_rider_archer_draw_left.png`   | 32×48 | 3      | Bow pulled to the left; last frame is full draw and may shake  |
-| SS-22  | `ss_rider_archer_shoot_left.png`  | 32×48 | 2      | Release to the left, back to riding                            |
-| SS-22  | `ss_rider_archer_draw_right.png`  | 32×48 | 3      | Bow pulled to the right; last frame is full draw and may shake |
-| SS-22  | `ss_rider_archer_shoot_right.png` | 32×48 | 2      | Release to the right, back to riding                           |
-| SS-22  | `ss_rider_archer_crash.png`       | 32×48 | 6      | Horse stumbles, rider falls; ends on the ground                |
+| Ticket | File                              | Size  | Frames | Notes                                                                                          |
+| ------ | --------------------------------- | ----- | ------ | ---------------------------------------------------------------------------------------------- |
+| SS-22  | `ss_rider_archer_trot.png`        | 32×48 | 4      | Loop; slowest pace, seen from above, facing up the screen                                      |
+| SS-22  | `ss_rider_archer_canter.png`      | 32×48 | 4      | Loop; middle pace                                                                              |
+| SS-22  | `ss_rider_archer_gallop.png`      | 32×48 | 4      | Loop; fastest pace, longest stride                                                             |
+| SS-22  | `ss_rider_archer_jump.png`        | 32×48 | 5      | Take-off, airborne (frames 2–4, drawn larger/higher), landing                                  |
+| SS-22  | `ss_rider_archer_draw_left.png`   | 32×48 | 3      | Bow pulled to the left; last frame is full draw and may shake                                  |
+| SS-22  | `ss_rider_archer_shoot_left.png`  | 32×48 | 2      | Release to the left, back to riding                                                            |
+| SS-22  | `ss_rider_archer_draw_right.png`  | 32×48 | 3      | Bow pulled to the right; last frame is full draw and may shake                                 |
+| SS-22  | `ss_rider_archer_shoot_right.png` | 32×48 | 2      | Release to the right, back to riding                                                           |
+| SS-22  | `ss_rider_archer_crash.png`       | 32×48 | 6      | Horse stumbles, rider falls; ends on the ground                                                |
+| SS-22  | `ss_rider_archer_shadow.png`      | 32×48 | 1      | Soft shadow of horse and rider (see SS-21's shadow); stays on the ground while the rider jumps |
 
 ### SS-23: Targets
 
