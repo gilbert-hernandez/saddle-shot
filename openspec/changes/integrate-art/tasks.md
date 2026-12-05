@@ -33,13 +33,21 @@ Groups 1–5 don't need any delivered art and are built and tested with placehol
 
 ## 6. Delivered art (repeat per Art ticket: SS-22, SS-23, SS-24, SS-25, SS-26, SS-27, SS-28)
 
-- [ ] 6.1 SS-22 archer on horse: download the attachments to a scratch folder, read each one, copy the PNGs into `src/assets/img/`, `npm run art` clean for SS-22, check at 1× in landscape and portrait (paces, jump, draw / shoot both sides, crash, shadow), list them in ART-LICENSE.md. Fix mismatches with david, or change manifest + ASSETS.md + ticket together. Commit `SS-17: Art from SS-22`. Verify with `npm run check` and `npm run art`.
-- [ ] 6.2 SS-23 targets: same steps (rings centered and scored where they look; swing and cart frames). Verify with `npm run check` and `npm run art`.
-- [ ] 6.3 SS-24 obstacles and characters: same steps (mirroring, cheering loops, rival under a carried target). Verify with `npm run check` and `npm run art`.
-- [ ] 6.4 SS-25 tileset: same steps (no seams between variants, verge edges meet the trail, every scenery, finish row). Verify with `npm run check` and `npm run art`.
-- [ ] 6.5 SS-26 arrows, pickups and FX: same steps (`fx_dust` delivered but left for SS-18). Verify with `npm run check` and `npm run art`.
-- [ ] 6.6 SS-27 UI kit: same steps (side panels, top bar, touch strip and buttons in both orientations; meters crop from the left). Verify with `npm run check` and `npm run art`.
-- [ ] 6.7 SS-28 title, tally and game over: same steps (logo and title backgrounds both orientations, panels with text inside). Verify with `npm run check` and `npm run art`.
+- [x] 6.1 SS-22 archer on horse: download the attachments to a scratch folder, read each one, copy the PNGs into `src/assets/img/`, `npm run art` clean for SS-22, check at 1× in landscape and portrait (paces, jump, draw / shoot both sides, crash, shadow), list them in ART-LICENSE.md. Fix mismatches with david, or change manifest + ASSETS.md + ticket together. Commit `SS-17: Art from SS-22`. Verify with `npm run check` and `npm run art`.
+- [x] 6.2 SS-23 targets: same steps (rings centered and scored where they look; swing and cart frames). Verify with `npm run check` and `npm run art`.
+- [x] 6.3 SS-24 obstacles and characters: same steps (mirroring, cheering loops, rival under a carried target). Verify with `npm run check` and `npm run art`.
+- [x] 6.4 SS-25 tileset: same steps (no seams between variants, verge edges meet the trail, every scenery, finish row). Verify with `npm run check` and `npm run art`.
+- [x] 6.5 SS-26 arrows, pickups and FX: same steps (`fx_dust` delivered but left for SS-18). Verify with `npm run check` and `npm run art`.
+- [x] 6.6 SS-27 UI kit: same steps (side panels, top bar, touch strip and buttons in both orientations; meters crop from the left). Verify with `npm run check` and `npm run art`.
+- [x] 6.7 SS-28 title, tally and game over: same steps (logo and title backgrounds both orientations, panels with text inside). Verify with `npm run check` and `npm run art`.
+
+## 6b. Changes from the art review (design decision 10)
+
+- [x] 6b.1 Scenery columns: `VIEW.ground.scenery` (tile, frames, `drawnFor` per column from the edge in), `columnTiles` and `usableFrames` in `GroundView`, ground images centered on their column and mirrored per plan. Unit tests for the castle, village and lists plans, repeating the innermost column, an unknown scenery and missing frames; `e2e/art.spec.js` checks Day 1 shows grass then the lists and Day 5 the wall (frame 2, mirrored on the right only) then flagstones or gravel. Verify with `npm run check` and `npm run e2e -- e2e/art.spec.js`.
+- [x] 6b.2 Heralds face the trail: `VIEW.objects.facesLeft`, `facesTrailMirrored` in `ObjectsView`. Unit test, and an `e2e/art.spec.js` test that Day 3's heralds are mirrored exactly on the left verge. Verify with `npm test` and `npm run e2e -- e2e/art.spec.js`.
+- [x] 6b.3 Swing frames centered on their point of the swing (`swingFrame` rounds). Unit tests: 4 frames at 0, ¼, ½, ¾ of the swing are 0–3, the far end is up the course, every frame gets the same share. Verify with `npm test`.
+- [x] 6b.4 Ink text on parchment: `FLOW.ink`, `FLOW.outline`, `colorsOn(scene, key)` in `scenes/text.js`; HUD, Tally, end screen and buttons use ink when their art is delivered; the title's best, hints and version get the outline over the title art. Verify with `npm run check` and screenshots of the title, a course, the Tally and the end screen in landscape and portrait.
+- [x] 6b.5 Post the review on the Art tickets: SS-23 swing redraw along the course in the new frame order, and ring band dividers; SS-22/SS-26 keep the drawn-in dust; SS-24 spectator stays 3/4; the extras question. Verify by reading the comments back.
 
 ## 7. Final checks and release
 

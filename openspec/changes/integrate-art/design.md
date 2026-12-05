@@ -50,9 +50,9 @@ The gate is in `release:check`, not in `npm run check` or CI. Day-to-day work an
 |---|---|
 | squire, chicken, pig, rival, carried target's rival, spectator, herald | loop, started at creation with a start frame from the object's tile key, so a crowd doesn't move in step |
 | target cart (rolls along its verge) | loop while its position changed since last frame, paused otherwise. A cart obstacle stands still, so it shows frame 0 |
-| swinging target | no animation: `setFrame(floor(((tick + phase) mod period) × frames / period))`, the same phase the engine scores with |
+| swinging target | no animation: `setFrame(round(((tick + phase) mod period) × frames / period) mod frames)`, the same phase the engine scores with. Each frame is centered on its point of the swing (changed in review, decision 10) |
 
-Mirroring is `setFlipX(object.dir < 0)` for kinds whose legend `moves` is `'cross'` (chicken and pig; squires and cart obstacles stand still in the engine). When `state.finished` is true, every playing animation is paused (as `RiderView` already does). The start frame comes from a pure hash of the tile key (decision 6), never from `Math.random`, so screenshots stay the same between runs.
+Mirroring is `setFlipX(object.dir < 0)` for kinds whose legend `moves` is `'cross'` (chicken and pig; squires and cart obstacles stand still in the engine). Kinds in `VIEW.objects.facesLeft` (the herald, drawn facing left) are mirrored on the left-hand verge so they face the trail (decision 10). When `state.finished` is true, every playing animation is paused (as `RiderView` already does). The start frame comes from a pure hash of the tile key (decision 6), never from `Math.random`, so screenshots stay the same between runs.
 
 ### 5. FX from events in a new `FxView`
 
@@ -72,6 +72,8 @@ Each plays once and hides on `animationcomplete`. If the pool is empty, the olde
 
 *Alternative: keep `tileSprite`s and bake a variant texture (e.g. 11×8 tiles) at preload.* That uses fewer objects, but it repeats visibly every 8 rows and adds a texture-baking step. Rejected for the demo. Fall back to it if the profiling task finds the grid too slow on a phone.
 
+- **Scenery columns** (changed in review, decision 10): `VIEW.ground.scenery[scenery]` lists the scenery columns from the edge of the screen in, each `{tile, frames?, drawnFor?}`. The variant is picked from `frames` (all of the texture's when left out, and frame 0 when a placeholder lacks them). An edge piece is mirrored on the side it isn't drawn for, so ground images are centered on their column (origin 0.5, 0) and `setFlipX` keeps them in place.
+
 ### 7. Scenery is a day-table field passed to the view
 
 `DAYS[i].scenery` is `'lists' | 'castle' | 'village'`. The builder never reads it, so courses and fingerprints can't change (a test builds Day 3 with two sceneries and compares fingerprints). Every built course already carries its `day`, and a Bonus Range's is the day it follows. So `GroundView` reads `DAYS[course.day - 1].scenery` itself and maps it to `tile_<scenery>`; the view context doesn't change.
@@ -89,6 +91,17 @@ For each Art ticket:
 4. Commit per ticket: `SS-17: Art from SS-2x`.
 
 SS-21's 48 px butt with ring separators isn't in the manifest. It's only added if SS-23 delivers a 48 px file and the game uses it, which would need a target-size decision. Until then the manifest keeps 32 and 24.
+
+### 10. Changes from reviewing the delivered art (2026-12-05)
+
+Reviewing SS-22 to SS-28 against the game showed four things the art and the code disagreed on. The art stays; the code changes:
+
+- **Scenery strips mix ground and edge pieces.** SS-25's village and castle strips each hold two ground variants and two edge pieces (village: cobbles, cobbles with puddle, lane with wattle fence, lane with thatched eaves; castle: flagstones, gravel, curtain wall, box hedge). A random pick over all four scattered walls and fences. Each scenery column now has its own tile and frames (decision 6), laid out as david's `ss25_mock_*` images: lists = grass, barrier; village = eaves, fenced lane; castle = wall, flagstones/gravel. The castle hedge (frame 3) isn't used. The eaves are drawn on the right of their tile, the fence and wall for the left-hand verge, so each is mirrored on its other side.
+- **The herald faces left.** Only crossing kinds were mirrored, so heralds on the left verge blew away from the trail.
+- **Swing frames.** Frames used to start at their point of the swing; now each is centered on it, so 4 frames read middle (moving up), far end, middle (moving back), near end. david redraws SS-23's swing in that order along the course (his frames lean sideways). Until then the sideways frames show.
+- **Text on parchment.** The HUD's light text was made for the dark placeholder panels and is hard to read on david's parchment. Text on delivered parchment (side panels, top bar, Tally and end panels, buttons) uses `FLOW.ink` from the SS-21 palette; text over the title art gets an ink outline (`FLOW.outline`). Placeholders keep the light colors, through the same `isPlaceholder` check the panels use for their tint.
+
+Decided with Gilbert: the drawn-in hoof dust in SS-22's strips stays and `ss_fx_dust` stays unused (SS-18 may still use it); david adds thin dividers between the target ring bands for colour-blind players; the spectator keeps its 3/4 view.
 
 ## Risks / Trade-offs
 
