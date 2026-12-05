@@ -4,6 +4,25 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.2.0] - 2026-12-05
+
+David's art replaces the placeholders (SS-17), the art milestone's release: every graphic in the game, from the rider to the title screen, is now his SS-22 to SS-28 artwork, with animated course objects, impact effects, per-day scenery and a rider shadow.
+
+### Added
+
+- **Delivered art:** all 71 files from SS-22 (archer on horse), SS-23 (targets), SS-24 (obstacles and characters), SS-25 (tournament grounds tileset), SS-26 (arrows, pickups and FX), SS-27 (UI kit) and SS-28 (title, tally and game over) in `src/assets/img/`. ART-LICENSE.md lists them; the artwork is all rights reserved.
+- **Art check:** `npm run art` lists each Art ticket's delivered and missing files and any problem: a misspelled name, a file that isn't a PNG, or a strip of the wrong size. From 0.2.0 on `release:check` refuses a release with missing or wrong art. The dev `?placeholders=key1,key2` flag keeps chosen keys as placeholders for tests, and the page's `data-placeholders` attribute shows how many are in use.
+- **Animated course objects:** squires, chickens, pigs, rivals, spectators and heralds loop their strips from staggered start frames; a target cart's wheels turn only while it rolls; a swinging target's frame follows its swing, each frame centred on its point of the swing; chickens and pigs running right-to-left are mirrored, and heralds are mirrored on the left-hand verge so they face the trail. Looping strips stop at the finish.
+- **Impact effects:** a straw puff where an arrow hits, a flash on a dead-centre hit and a mud splash at the rider, played from the ride's events, so a replay shows the same effects.
+- **Scenery and tile variants:** the ground is a grid of tiles tied to the course rows. Each day has a scenery (Days 1–2 the lists, 3–4 the village, 5–7 the castle; a Bonus Range uses its day's), laid out per column from the edge of the screen in (`VIEW.ground.scenery`: grass and the barrier; thatched eaves and the fenced lane; the castle wall and flagstones or gravel), with edge pieces mirrored on the other side. Every tile picks a stable variant by its column and row.
+- **Rider shadow:** `ss_rider_archer_shadow.png` stays on the ground while the rider lifts during a jump.
+
+### Changed
+
+- **Text on the art:** text on david's parchment (HUD panels, Tally and end panels, buttons) is in ink from his palette (`FLOW.ink`); the Tally and end headings are cream with an ink outline, centred on the panels' ribbons; text over the title art has an ink outline. Placeholders keep the light colours.
+- The touch replay browser test holds its draws for engine ticks rather than frames, since frames are slower with the real art in headless WebGL.
+- **`rulesVersion` stays 6**: nothing here changes a score.
+
 ## [0.1.7] - 2026-12-04
 
 Touch controls and portrait/landscape layouts (SS-16): the game plays on a phone by touch alone, held upright or on its side, and switches between the two without restarting.
