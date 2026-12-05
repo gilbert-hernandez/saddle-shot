@@ -52,6 +52,9 @@ export default class PreloadScene extends Phaser.Scene {
     const keys = missing.map((entry) => entry.key);
     // Scenes check this to style placeholders.
     this.registry.set('placeholders', keys);
+    // How many are in use, on the page itself (SS-17): the production build has no game hook, so its
+    // browser test reads this to prove every piece of art loaded.
+    document.documentElement.dataset.placeholders = String(keys.length);
     if (import.meta.env.DEV && keys.length > 0) {
       console.warn(`[assets] ${keys.length} placeholder(s) in use (art not delivered yet): ${keys.join(', ')}`);
     }

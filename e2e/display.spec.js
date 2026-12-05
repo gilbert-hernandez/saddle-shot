@@ -75,6 +75,8 @@ test('missing art becomes placeholders of the declared size, with one warning li
   );
   expect(keys.length + delivered.size).toBe(MANIFEST.length);
   for (const key of FORCED) expect(keys).toContain(key);
+  // The page shows the same count, for the production test (SS-17).
+  expect(await page.evaluate(() => document.documentElement.dataset.placeholders)).toBe(String(keys.length));
   expect(warnings).toHaveLength(1);
   for (const entry of MANIFEST.filter((e) => keys.includes(e.key))) {
     expect(warnings[0]).toContain(entry.key);

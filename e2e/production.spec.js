@@ -22,6 +22,8 @@ test('production has no hook, no debug keys, and the plain version label', async
   await page.goto('/');
   await expect.poll(texts).toContain('START');
   expect(await page.evaluate(() => '__GAME__' in window)).toBe(false);
+  // SS-17: every manifest file is delivered, so nothing is drawn by a placeholder.
+  expect(await page.evaluate(() => document.documentElement.dataset.placeholders)).toBe('0');
   expect(await texts()).toContain(`v${version}`);
   // No dev label, scene labels or debug hint.
   expect((await texts()).filter((t) => /-dev|^\[|^dev:/.test(t))).toEqual([]);
