@@ -8,12 +8,14 @@ import { isAway } from '../input/presence.js';
 import KeyboardInput from '../input/keyboard.js';
 import { followLayout } from '../layout/followLayout.js';
 import { createFixedStep } from '../util/fixedStep.js';
+import { createHitStop } from '../util/hitStop.js';
 import { courseOutcome, rideHandover, tournamentFrom } from '../util/runFlow.js';
 import AimView from '../view/AimView.js';
 import ArrowsView from '../view/ArrowsView.js';
 import FxView from '../view/FxView.js';
 import { anchorFor, cameraScrollY, easeToward } from '../view/camera.js';
 import GroundView from '../view/GroundView.js';
+import { reducedMotion } from '../view/motion.js';
 import ObjectsView from '../view/ObjectsView.js';
 import PopupsView from '../view/PopupsView.js';
 import PaceLabelView from '../view/PaceLabelView.js';
@@ -34,6 +36,9 @@ import { runSeed } from './runSeed.js';
 // SS-16: the ride is drawn through a camera whose viewport is the layout's playfield, with world x
 // measured from the playfield's left edge, so a screen change only moves the camera. Turning the
 // screen between portrait and landscape opens Pause; touch reaches the input through the HUD.
+// SS-18: a crash shakes the course camera (the HUD has its own) and a dead-center hit holds the ticks
+// for a moment (hit-stop); the held ticks run afterwards, so nothing about the run changes. Both are
+// skipped while the browser prefers reduced motion.
 
 /** @typedef {import('../core/engine.js').State} State */
 /** @typedef {import('../core/course.js').Course} Course */
@@ -54,6 +59,7 @@ export default class RideScene extends Phaser.Scene {
     /** @type {'finished' | 'out' | null} */
     this.outcome = null;
     this.fixedStep = createFixedStep();
+    this.hitStop = createHitStop();
     /** Scene time of the last dry draw, for the HUD's EMPTY flash. */
     this.dryDrawAt = -Infinity;
     /** False while something (a range's intro card) holds the ride before it starts. */
@@ -168,7 +174,9 @@ export default class RideScene extends Phaser.Scene {
       return;
     }
     const now = this.time.now;
-    for (let ticks = this.fixedStep.advance(delta); ticks > 0; ticks -= 1) {
+    for (let ticks = this.fixedStep.advance(this.hitStop.consume(delta)); ticks > 0; ticks -= 1) {
+      // A hold started this frame: the rest of the frame's ticks wait for it.
+      if (this.hitStop.holding()) break;
       const mask = this.keyboard.mask();
       recordInput(this.inputs, mask);
       const out = step(this.engine, mask, this.course);
@@ -176,6 +184,7 @@ export default class RideScene extends Phaser.Scene {
       this.stats = addRideEvents(this.stats, out.events);
       for (const event of out.events) {
         if (event.type === 'dryDraw') this.dryDrawAt = now;
+        this.juice(event);
         for (const piece of this.pieces) piece.onEvent?.(event, now);
       }
     }
@@ -185,6 +194,17 @@ export default class RideScene extends Phaser.Scene {
       // A scene timer, so pausing during the wait pauses it too.
       if (this.outcome !== null) this.time.delayedCall(FLOW.endDelayMs, () => this.settled(this.engine));
     }
+  }
+
+  /**
+   * Screen shake on a crash, hit-stop on a dead-center hit (SS-18), unless motion is reduced.
+   * @param {import('../core/engine.js').Event} event
+   */
+  juice(event) {
+    if (reducedMotion()) return;
+    const { shake, hitStopMs } = VIEW.juice;
+    if (event.type === 'crashed') this.cameras.main.shake(shake.ms, shake.intensity);
+    else if (event.type === 'targetHit' && event.deadCenter) this.hitStop.start(hitStopMs);
   }
 
   /**

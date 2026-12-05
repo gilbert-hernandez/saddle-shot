@@ -383,3 +383,36 @@ export function spyEvents(page, ride = 'Course') {
     window.__GAME__.scene.getScene(k).pieces.push({ update() {}, onEvent: (e) => window.__events.push(e) });
   }, ride);
 }
+
+// Placed hits (SS-17, shared with the juice tests in SS-18): the run is no longer recordable.
+
+/**
+ * Land an arrow on the Course's first still target ahead (2+ rows ahead) `dx` px right of its center, on the next tick.
+ * @returns {Promise<{x: number, y: number}>} the landing spot in world px
+ */
+export function hitStillTarget(page, dx) {
+  return page.evaluate(async (offset) => {
+    const { targetCenter } = await import('/src/core/targets.js');
+    const scene = window.__GAME__.scene.getScene('Course');
+    const { engine, course } = scene;
+    const target = course.objects.find(
+      (o) => o.kind === 'targetLarge' && o.row * 32 * 256 > engine.world.distance + 2 * 32 * 256,
+    );
+    const c = targetCenter(target);
+    const toX = c.x + offset * 256;
+    const arrow = {
+      side: 1,
+      fromX: engine.rider.x,
+      fromY: c.y,
+      toX,
+      toY: c.y,
+      age: 0,
+      flight: 1,
+      pace: 'trot',
+      crowd: 1,
+    };
+    scene.engine = { ...engine, arrows: [...engine.arrows, arrow] };
+    scene.edited = true;
+    return { x: toX / 256, y: -c.y / 256 };
+  }, dx);
+}

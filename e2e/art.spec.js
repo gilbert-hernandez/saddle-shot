@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test';
-import { makeInvulnerable, openGame, rideTo, spyEvents, startDay, startRange, steerTo, waitFrames } from './support.js';
+import {
+  hitStillTarget,
+  makeInvulnerable,
+  openGame,
+  rideTo,
+  spyEvents,
+  startDay,
+  startRange,
+  steerTo,
+  waitFrames,
+} from './support.js';
 
 // SS-17 in the browser: course object strips animate, mirror and stop at the finish, and impact
 // effects play from engine events. Placeholder strips have the declared frame count, so this holds
@@ -137,37 +147,6 @@ const playing = (page) =>
       ]),
     );
   });
-
-/**
- * Land an arrow on the first still target ahead `dx` px right of its center, on the next tick.
- * @returns {Promise<{x: number, y: number}>} the landing spot in world px
- */
-function hitStillTarget(page, dx) {
-  return page.evaluate(async (offset) => {
-    const { targetCenter } = await import('/src/core/targets.js');
-    const scene = window.__GAME__.scene.getScene('Course');
-    const { engine, course } = scene;
-    const target = course.objects.find(
-      (o) => o.kind === 'targetLarge' && o.row * 32 * 256 > engine.world.distance + 2 * 32 * 256,
-    );
-    const c = targetCenter(target);
-    const toX = c.x + offset * 256;
-    const arrow = {
-      side: 1,
-      fromX: engine.rider.x,
-      fromY: c.y,
-      toX,
-      toY: c.y,
-      age: 0,
-      flight: 1,
-      pace: 'trot',
-      crowd: 1,
-    };
-    scene.engine = { ...engine, arrows: [...engine.arrows, arrow] };
-    scene.edited = true;
-    return { x: toX / 256, y: -c.y / 256 };
-  }, dx);
-}
 
 test('an off-center hit puffs straw at the landing spot, a dead-center hit flashes instead', async ({ page }) => {
   const problems = await day3(page);

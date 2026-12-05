@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { trackPresence } from '../input/presence.js';
 import { trackTouchDevice } from '../input/touchDevice.js';
+import { trackReducedMotion } from '../view/motion.js';
 import { watchScreen } from '../layout/screenWatcher.js';
 
 // First scene: nothing to load yet, just hand off to Preload.
@@ -15,6 +16,7 @@ export default class BootScene extends Phaser.Scene {
   create() {
     trackPresence(this.game.events, Phaser.Core.Events);
     trackTouchDevice();
+    trackReducedMotion();
     const parent = this.game.scale.parent;
     if (parent instanceof HTMLElement) watchScreen(this.game, parent);
     this.scene.start('Preload');
