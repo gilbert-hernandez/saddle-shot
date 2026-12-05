@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { RULES_VERSION } from '../src/config/rules.js';
 import { createState } from '../src/core/engine.js';
 import { playRide } from '../src/core/replay.js';
-import { startDay } from '../src/core/tournament.js';
-import { TICK_CAP, formatReport, percentile, rideState, rideTournament, simulate } from '../src/sim/sim.js';
+import { hashJson } from '../src/core/hash.js';
+import { createTournament, startDay } from '../src/core/tournament.js';
+import { BALANCE } from '../src/config/balance.js';
+import { TICK_CAP, formatReport, percentile, rideDay, rideState, rideTournament, simulate } from '../src/sim/sim.js';
 
 // `npm run sim` (SS-12): the bot over many seeds. A few seeds here, to check the report's shape.
 
@@ -79,5 +81,74 @@ describe('simulation', () => {
     );
     expect(replayed.state).toEqual(recorded.rides[0].state);
     expect(replayed.stats).toEqual(day1.stats);
+  });
+});
+
+// SS-18: the test bot is pinned. The whole-course tests and the stored run records ride it, so the
+// balancing bot must never change how it rides. These hashes of its inputs change only with the
+// rules: update them in a commit that changes rules (bumping RULES_VERSION), never in one that
+// changes src/sim/autopilot.js.
+describe('the test bot', () => {
+  it('rides exactly as before for these rules', () => {
+    const hashes = [];
+    for (const day of [1, 5]) {
+      for (const seed of [1, 2]) {
+        const ride = rideState(startDay({ ...createTournament(seed), day }), undefined, { record: true });
+        hashes.push(hashJson(ride.ride?.inputs));
+      }
+    }
+    expect({ rulesVersion: RULES_VERSION, hashes }).toEqual({
+      rulesVersion: 6,
+      hashes: [4270544479, 4123078859, 3484508359, 2972711418],
+    });
+  });
+});
+
+// SS-18: the balancing bot the sim rides.
+describe('the balancing bot', () => {
+  const report = simulate({ seeds: 2, start: 4 });
+  const text = formatReport(report);
+
+  it('rides Day 1 at Trot at least as well as the test bot', { timeout: 60_000 }, () => {
+    const seeds = Array.from({ length: 20 }, (_, i) => i + 1);
+    const sum = (skill) => {
+      const rides = seeds.map((seed) => rideDay(1, seed, { skill }));
+      return {
+        finished: rides.filter((r) => r.state.finished).length,
+        crashes: rides.reduce((n, r) => n + r.crashes, 0),
+      };
+    };
+    const test = sum('test');
+    const player = sum('player');
+    expect(player.finished).toBeGreaterThanOrEqual(test.finished);
+    expect(player.crashes).toBeLessThanOrEqual(test.crashes);
+  });
+
+  it('only presses keys: its rides replay from their inputs', () => {
+    const start = startDay({ ...createTournament(7), day: 4 });
+    const ride = rideState(start, undefined, { record: true, skill: 'player', pace: 'canter' });
+    const { state } = playRide(start, ride.ride?.inputs ?? []);
+    expect(state).toEqual(ride.state);
+  });
+
+  it('rides each day at its reference pace in the sim, and the report shows pace and time', () => {
+    expect(BALANCE.referencePace[0]).toBe('trot');
+    expect(BALANCE.referencePace[6]).toBe('canter');
+    expect(report.days.map((d) => d.pace)).toEqual(BALANCE.referencePace);
+    for (const d of report.days) {
+      if (d.finishPct > 0) expect(d.seconds).toBeGreaterThan(0);
+      else expect(d.seconds).toBeNull();
+    }
+    expect(text).toContain('Day  Pace    Finish  Time');
+    expect(text).toMatch(/^ {2}1 {2}trot {4}/m);
+    expect(text).toMatch(/^ {2}7 {2}canter/m);
+  });
+
+  it('shows a dash for the time of a day with no finished ride', () => {
+    const none = { ...report, days: report.days.map((d) => ({ ...d, finishPct: 0, seconds: null })) };
+    const line = formatReport(none)
+      .split('\n')
+      .find((l) => /^ {2}1 {2}trot/.test(l));
+    expect(line).toMatch(/0% {5}- /);
   });
 });

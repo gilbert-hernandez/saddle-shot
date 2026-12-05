@@ -52,7 +52,13 @@ export default [
   // Game code runs in the browser.
   { files: ['src/**/*.js'], languageOptions: { globals: globals.browser } },
   {
-    files: ['src/core/**/*.js', 'src/courses/**/*.js', 'src/config/rules.js', 'src/config/records.js'],
+    files: [
+      'src/core/**/*.js',
+      'src/courses/**/*.js',
+      'src/config/rules.js',
+      'src/config/records.js',
+      'src/config/balance.js',
+    ],
     rules: pureRules,
   },
   // The bot and the simulation (SS-12) must give the same numbers everywhere too; they drive the engine.
@@ -65,8 +71,8 @@ export default [
         {
           patterns: [
             {
-              regex: '^(?!\\./[\\w-]+\\.js$|\\.\\./(core|courses)/[\\w-]+\\.js$|\\.\\./config/rules\\.js$)',
-              message: `${purity} The simulation imports only from sim, core, courses and config/rules.js.`,
+              regex: '^(?!\\./[\\w-]+\\.js$|\\.\\./(core|courses)/[\\w-]+\\.js$|\\.\\./config/(rules|balance)\\.js$)',
+              message: `${purity} The simulation imports only from sim, core, courses, config/rules.js and config/balance.js.`,
             },
           ],
         },
@@ -91,7 +97,8 @@ export default [
     },
   },
   {
-    files: ['src/config/rules.js', 'src/config/records.js'],
+    // SS-18: balance.js is data the sim reads, import-free like the rules.
+    files: ['src/config/rules.js', 'src/config/records.js', 'src/config/balance.js'],
     rules: { 'no-restricted-imports': ['error', { patterns: [{ regex: '.', message: purity }] }] },
   },
   // Unit tests run in Node (Vitest).

@@ -1,3 +1,4 @@
+import { BALANCE } from '../config/balance.js';
 import { RULES } from '../config/rules.js';
 import { rideFor, step } from '../core/engine.js';
 import { createInputLog, recordInput } from '../core/replay.js';
@@ -9,6 +10,12 @@ import { autopilot } from './autopilot.js';
 // each day can be compared with numbers. `npm run sim` (scripts/sim.js) prints the report.
 // SS-13: the bot rides each day's Bonus Range too, at Canter so it can beat the clock.
 // SS-14: asked to, it records each ride's inputs and stats, so its tournaments are recordable runs.
+// SS-18: the sim rides the balancing bot (`skill: 'player'`), each day at its reference pace from
+// src/config/balance.js, and reports each day's median time. Tests and `npm run record` keep the
+// test bot, which these functions still ride by default.
+
+/** @typedef {import('../core/rider.js').Pace} Pace */
+/** @typedef {{skill?: 'test' | 'player', pace?: Pace}} RideOptions which bot, and the course pace (Trot by default) */
 
 /** The pace the bot rides Bonus Ranges at. @type {import('../core/rider.js').Pace} */
 export const RANGE_PACE = 'canter';
@@ -32,11 +39,19 @@ export const TICK_CAP = 36_000;
  * TICK_CAP ticks. A range is ridden at RANGE_PACE.
  * @param {import('../core/engine.js').State} start
  * @param {import('../core/engine.js').CourseLike} [course] the run's own unless a test supplies one
- * @param {{record?: boolean}} [options] record: keep the ride's inputs and stats (SS-14)
+ * @param {{record?: boolean} & RideOptions} [options] record: keep the ride's inputs and stats (SS-14)
  * @returns {DayRide}
  */
-export function rideState(start, course = rideFor(start), { record = false } = {}) {
-  const options = start.range ? { pace: RANGE_PACE } : {};
+export function rideState(start, course = rideFor(start), { record = false, skill = 'test', pace = 'trot' } = {}) {
+  const memory = {};
+  const options =
+    skill === 'player'
+      ? { skill, memory, pace: start.range ? RANGE_PACE : pace }
+      : start.range
+        ? { pace: RANGE_PACE }
+        : pace === 'trot'
+          ? {}
+          : { pace };
   let state = start;
   let crashes = 0;
   const inputs = createInputLog();
@@ -64,18 +79,22 @@ export function rideState(start, course = rideFor(start), { record = false } = {
  * The bot rides Day `day` on `seed` from a fresh start.
  * @param {number} day
  * @param {number} seed
+ * @param {RideOptions} [options]
  */
-export function rideDay(day, seed) {
-  return rideState(startDay({ ...createTournament(seed), day }));
+export function rideDay(day, seed, options = {}) {
+  const start = startDay({ ...createTournament(seed), day });
+  return rideState(start, rideFor(start), options);
 }
 
 /**
  * The bot rides Day `day`'s Bonus Range on `seed` from a fresh start (SS-13).
  * @param {number} day
  * @param {number} seed
+ * @param {{skill?: 'test' | 'player'}} [options]
  */
-export function rideRange(day, seed) {
-  return rideState(startRange({ ...createTournament(seed), day, stage: 'range' }));
+export function rideRange(day, seed, { skill = 'test' } = {}) {
+  const start = startRange({ ...createTournament(seed), day, stage: 'range' });
+  return rideState(start, rideFor(start), { skill });
 }
 
 /**
@@ -83,9 +102,10 @@ export function rideRange(day, seed) {
  * final tournament, each day's course ride and each range ride. With `record`, every ride is ended
  * with its inputs and stats, so the tournament stays recordable (SS-14).
  * @param {number} seed
- * @param {{record?: boolean}} [options]
+ * @param {{record?: boolean, skill?: 'test' | 'player', paces?: Pace[]}} [options] the bot (the test
+ *   bot by default) and each day's course pace (Trot every day by default)
  */
-export function rideTournament(seed, { record = false } = {}) {
+export function rideTournament(seed, { record = false, skill = 'test', paces = [] } = {}) {
   let tournament = createTournament(seed);
   /** @type {DayRide[]} */
   const rides = [];
@@ -94,12 +114,12 @@ export function rideTournament(seed, { record = false } = {}) {
   while (tournament.result === null) {
     if (tournament.stage === 'course') {
       const start = startDay(tournament);
-      const ride = rideState(start, rideFor(start), { record });
+      const ride = rideState(start, rideFor(start), { record, skill, pace: paces[start.day - 1] ?? 'trot' });
       rides.push(ride);
       tournament = endDay(tournament, ride.state, ride.ride);
     } else {
       const start = startRange(tournament);
-      const ride = rideState(start, rideFor(start), { record });
+      const ride = rideState(start, rideFor(start), { record, skill });
       ranges.push(ride);
       tournament = endRange(tournament, ride.state, ride.ride);
     }
@@ -131,11 +151,13 @@ const spread = (values) => ({
  * @property {number} rulesVersion
  * @property {number} start first seed
  * @property {number} seeds how many seeds
- * @property {{day: number, finishPct: number, crashesTenths: number, accuracyPct: number,
- *   score: {p10: number, median: number, p90: number}}[]} days each day from a fresh start
+ * @property {{day: number, pace: Pace, finishPct: number, seconds: number | null, crashesTenths: number,
+ *   accuracyPct: number, score: {p10: number, median: number, p90: number}}[]} days each day from a fresh
+ *   start, at its reference pace; seconds: the median whole seconds of the rides that finished
  * @property {{day: number, finishPct: number, crashPct: number, accuracyPct: number,
- *   points: {p10: number, median: number, p90: number}}[]} ranges each day's Bonus Range from a fresh start:
- *   finished in time, ended on a crash, accuracy, and points (score plus any finishing bonus)
+ *   points: {p10: number, median: number, p90: number}, finishedMedian: number | null}[]} ranges each
+ *   day's Bonus Range from a fresh start: finished in time, ended on a crash, accuracy, points (score
+ *   plus any finishing bonus), and the median points of the ranges that finished
  * @property {{endedOn: number[], wonPct: number, score: {p10: number, median: number, p90: number}}} tournaments
  *   endedOn[i]: runs lost on Day i + 1
  */
@@ -151,28 +173,39 @@ function accuracyPct(rides) {
 }
 
 /**
- * Ride every day and every day's Bonus Range from a fresh start, and a whole tournament, for seeds
- * start..start + seeds - 1.
- * @param {{seeds?: number, start?: number}} [options]
+ * The median of integers, or null when there are none.
+ * @param {number[]} values
+ */
+const medianOrNull = (values) => (values.length === 0 ? null : percentile(values, 50));
+
+/**
+ * The balancing bot rides every day (at its reference pace) and every day's Bonus Range from a fresh
+ * start, and a whole tournament, for seeds start..start + seeds - 1.
+ * @param {{seeds?: number, start?: number, paces?: Pace[]}} [options]
  * @returns {Report}
  */
-export function simulate({ seeds = 100, start = 1 } = {}) {
+export function simulate({ seeds = 100, start = 1, paces = BALANCE.referencePace } = {}) {
   const list = Array.from({ length: seeds }, (_, i) => start + i);
   const first = createTournament(start);
+  const skill = /** @type {const} */ ('player');
   const days = [1, 2, 3, 4, 5, 6, 7].map((day) => {
-    const rides = list.map((seed) => rideDay(day, seed));
-    const finished = rides.filter((r) => r.state.finished).length;
+    const pace = paces[day - 1];
+    const rides = list.map((seed) => rideDay(day, seed, { skill, pace }));
+    const done = rides.filter((r) => r.state.finished);
+    const finished = done.length;
     const crashes = rides.reduce((n, r) => n + r.crashes, 0);
     return {
       day,
+      pace,
       finishPct: Math.floor((finished * 100) / seeds),
+      seconds: medianOrNull(done.map((r) => Math.floor(r.state.tick / RULES.ticksPerSecond))),
       crashesTenths: Math.floor((crashes * 10) / seeds),
       accuracyPct: accuracyPct(rides),
       score: spread(rides.map((r) => r.state.score)),
     };
   });
   const ranges = days.map(({ day }) => {
-    const rides = list.map((seed) => rideRange(day, seed));
+    const rides = list.map((seed) => rideRange(day, seed, { skill }));
     const finished = rides.filter((r) => r.state.finished).length;
     const crashed = rides.filter((r) => r.crashes > 0).length;
     const points = (/** @type {DayRide} */ r) => r.state.score + (r.state.finished ? RULES.range.finishBonus : 0);
@@ -182,9 +215,10 @@ export function simulate({ seeds = 100, start = 1 } = {}) {
       crashPct: Math.floor((crashed * 100) / seeds),
       accuracyPct: accuracyPct(rides),
       points: spread(rides.map(points)),
+      finishedMedian: medianOrNull(rides.filter((r) => r.state.finished).map(points)),
     };
   });
-  const runs = list.map((seed) => rideTournament(seed).tournament);
+  const runs = list.map((seed) => rideTournament(seed, { skill, paces }).tournament);
   const endedOn = days.map(({ day }) => runs.filter((t) => t.result === 'lost' && t.day === day).length);
   const won = runs.filter((t) => t.result === 'won').length;
   return {
@@ -208,11 +242,12 @@ export function formatReport({ rulesVersion, start, seeds, days, ranges, tournam
   const lines = [
     `Saddle Shot sim: rules version ${rulesVersion}, seeds ${start}-${start + seeds - 1} (${seeds})`,
     '',
-    'Each day from a fresh start',
-    'Day  Finish  Crashes  Accuracy  Score p10  median   p90',
+    'Each day from a fresh start, at its reference pace (balancing bot)',
+    'Day  Pace    Finish  Time  Crashes  Accuracy  Score p10  median   p90',
     ...days.map(
       (d) =>
-        `${col(d.day, 3)}  ${col(`${d.finishPct}%`, 6)}  ${col(tenths(d.crashesTenths), 7)}  ${col(`${d.accuracyPct}%`, 8)}  ` +
+        `${col(d.day, 3)}  ${d.pace.padEnd(6)}  ${col(`${d.finishPct}%`, 6)}  ${col(d.seconds === null ? '-' : `${d.seconds}s`, 4)}  ` +
+        `${col(tenths(d.crashesTenths), 7)}  ${col(`${d.accuracyPct}%`, 8)}  ` +
         `${col(d.score.p10, 9)}  ${col(d.score.median, 6)}  ${col(d.score.p90, 5)}`,
     ),
     '',
