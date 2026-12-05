@@ -1,17 +1,5 @@
 import { expect, test } from '@playwright/test';
-import {
-  loadAimHelpers,
-  makeInvulnerable,
-  nextTarget,
-  openGame,
-  rideTo,
-  shootAt,
-  spyEvents,
-  startDay,
-  startRange,
-  steerTo,
-  waitFrames,
-} from './support.js';
+import { makeInvulnerable, openGame, rideTo, spyEvents, startDay, startRange, steerTo, waitFrames } from './support.js';
 
 // SS-17 in the browser: course object strips animate, mirror and stop at the finish, and impact
 // effects play from engine events. Placeholder strips have the declared frame count, so this holds
@@ -221,23 +209,18 @@ test("effects follow the ride's events one for one, so a replay shows the same e
   test.setTimeout(90_000);
   const problems = await day3(page);
   await spyEvents(page);
-  await loadAimHelpers(page);
   const mud = await page.evaluate(() =>
     window.__GAME__.scene.getScene('Course').course.objects.find((o) => o.kind === 'mud'),
   );
-  await rideTo(page, mud.row, 6);
+  await rideTo(page, mud.row, 3);
   await steerTo(page, (mud.col * 32 + 16) * 256);
-  // Shoot what comes until a target is hit, riding over the mud on the way.
-  const more = () =>
-    page.evaluate(() => {
-      const { targetsHit, quiver } = window.__GAME__.scene.getScene('Course').engine;
-      return targetsHit.length === 0 && quiver > 0;
-    });
-  for (let tries = 0; tries < 60 && (await more()); tries += 1) {
-    const next = await nextTarget(page);
-    if (next) await shootAt(page, next.side);
-    else await waitFrames(page, 5);
-  }
+  await page.waitForFunction(() => window.__events.some((e) => e.type === 'enteredMud'));
+  // An off-center and a dead-center hit, placed directly (aimed shots race the frame rate on a busy
+  // machine), each landing as a real engine event.
+  await hitStillTarget(page, 5);
+  await page.waitForFunction(() => window.__events.some((e) => e.type === 'targetHit'));
+  await hitStillTarget(page, 0);
+  await page.waitForFunction(() => window.__events.filter((e) => e.type === 'targetHit').length > 1);
   await page.waitForFunction(() => window.__GAME__.scene.getScene('Course').engine.arrows.length === 0);
   await waitFrames(page, 2);
   const { fromEvents, shown } = await page.evaluate(() => ({
@@ -247,7 +230,8 @@ test("effects follow the ride's events one for one, so a replay shows the same e
     shown: window.__GAME__.scene.getScene('Course').view.fx.played.map((p) => p.key),
   }));
   expect(shown).toContain('fx_splash');
-  expect(shown.filter((k) => k !== 'fx_splash').length).toBeGreaterThanOrEqual(1);
+  expect(shown).toContain('fx_hit');
+  expect(shown).toContain('fx_bullseye');
   expect(shown).toEqual(fromEvents);
   expect(problems).toEqual([]);
 });
