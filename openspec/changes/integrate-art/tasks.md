@@ -29,7 +29,7 @@ Groups 1–5 don't need any delivered art and are built and tested with placehol
 ## 5. Rider shadow
 
 - [ ] 5.1 Add `ss_rider_archer_shadow.png` (32×48, 1 frame, SS-22) to the manifest and the SS-22 table in ASSETS.md. `RiderView` draws it one depth below the rider at the ground position with scale 1 plus `VIEW.rider.shadowOffset`, blinking with the rider. Browser test: during a jump the rider's y is above the shadow's, and the shadow's scale stays 1. Verify with `npm test` (manifest sync test) and `npm run e2e -- e2e/course-view.spec.js`.
-- [ ] 5.2 Add the shadow file to SS-22's deliverables in Vikunja and attach the current ASSETS.md to SS-21 for david (he asked for it in his SS-21 comment). Verify by reading both tickets back.
+- [x] 5.2 Add the shadow file to SS-22's deliverables in Vikunja and attach the current ASSETS.md to SS-21 for david (he asked for it in his SS-21 comment). Verify by reading both tickets back.
 
 ## 6. Delivered art (repeat per Art ticket: SS-22, SS-23, SS-24, SS-25, SS-26, SS-27, SS-28)
 
