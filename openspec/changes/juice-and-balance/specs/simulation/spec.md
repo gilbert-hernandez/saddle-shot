@@ -1,0 +1,69 @@
+## MODIFIED Requirements
+
+### Requirement: Simulation command
+`npm run sim` SHALL ride, in Node and without a browser, every day's course from a fresh start (full horseshoes), every day's Bonus Range, and whole tournaments with their ranges, each for a number of seeds (100 by default, settable on the command line along with the first seed), using the balancing bot. On a course the bot SHALL ride at that day's configured reference pace (by default Trot on Days 1 and 2 and Canter on Days 3 to 7); in a Bonus Range it SHALL ride at Canter so it can beat the time limit. Seeds SHALL be consecutive from the first seed, so the same arguments always give the same report.
+
+#### Scenario: Default run
+- **WHEN** `npm run sim` is run with no arguments
+- **THEN** it rides seeds 1 to 100 for each day's course and range and as tournaments and prints a report
+
+#### Scenario: Same arguments, same report
+- **WHEN** `npm run sim -- --seeds 20 --start 500` is run twice
+- **THEN** both reports are identical
+
+#### Scenario: Reference paces
+- **WHEN** the sim rides Day 1 and Day 7
+- **THEN** it rides Day 1 at Trot and Day 7 at Canter
+
+### Requirement: Simulation report
+For each day ridden from a fresh start the report SHALL give the reference pace, the finish rate, the median time in seconds of the rides that finished, the average crashes, the accuracy (targets hit out of targets on the course) and the score's 10th percentile, median and 90th percentile. For each day's Bonus Range it SHALL give the finish rate (crossing the line in time), the crash rate, the accuracy and the range points' 10th percentile, median and 90th percentile. For whole tournaments it SHALL give how many runs ended on each day, the win rate and the run score's 10th percentile, median and 90th percentile. It SHALL also give the rules version and the seeds used.
+
+#### Scenario: Per-day lines
+- **WHEN** the sim finishes
+- **THEN** the report has one line for each of Days 1 to 7 with its pace, finish rate, median time, crashes, accuracy and score spread
+
+#### Scenario: No finished rides
+- **WHEN** no ride of a day finishes
+- **THEN** that day's median time shows as a dash instead of a number
+
+#### Scenario: Per-range lines
+- **WHEN** the sim finishes
+- **THEN** the report has one line for each day's Bonus Range with its finish rate, crash rate, accuracy and points spread
+
+#### Scenario: Tournament summary
+- **WHEN** the sim finishes
+- **THEN** the report shows the win rate, how many runs ended on each day, and the run score spread, with range points included in the run scores
+
+## ADDED Requirements
+
+### Requirement: Balancing bot
+The sim SHALL ride with a balancing bot that plays like a careful player: it SHALL predict where moving obstacles and targets will be, steer and jump around obstacles with more warning than the test bot, ride at the pace it is given, and SHALL follow the same inputs and rules as a player, so its rides are ordinary runs that replay from their inputs. The test bot used by the whole-course tests and the stored run records SHALL keep riding exactly as before.
+
+#### Scenario: Stronger than the test bot
+- **WHEN** both bots ride Day 1 at Trot over the same 20 seeds
+- **THEN** the balancing bot finishes at least as many rides as the test bot and crashes no more often on average
+
+#### Scenario: Balancing rides replay
+- **WHEN** a ride by the balancing bot is recorded and replayed from its inputs
+- **THEN** the replay gives the same final state and score
+
+#### Scenario: Test bot unchanged
+- **WHEN** the whole-course tests and the stored run records are checked after this change
+- **THEN** the test bot's rides give the same inputs as before for the same rules
+
+### Requirement: Balance check
+`npm run sim -- --check` SHALL run the sim and then test the report against configured balance targets, exiting with an error that names every target missed, or successfully when all are met. By default the targets SHALL be:
+
+- Day 1's median time is 60 to 75 seconds, Day 7's is 100 to 120 seconds, and the median time doesn't fall from one day to the next.
+- Day 1 finishes at least 90% of the time, Day 7 finishes 20% to 50% of the time, and the finish rate doesn't rise from one day to the next.
+- Each day's median finished-range points are at most half the median score of that day's course.
+
+The check SHALL NOT be part of `npm run check` or CI, since it rides hundreds of runs.
+
+#### Scenario: All targets met
+- **WHEN** every target holds for the report
+- **THEN** `npm run sim -- --check` prints the report and exits successfully
+
+#### Scenario: Targets missed
+- **WHEN** Day 1 finishes 85% of the time and Day 4's range median is 200 against a Day 4 course median of 150
+- **THEN** the command exits with an error naming the Day 1 finish rate and the Day 4 range points, each with its value and its target
