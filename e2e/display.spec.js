@@ -49,10 +49,14 @@ test('the title shows the dev version label with the commit', async ({ page }) =
   expect(problems).toEqual([]);
 });
 
+// `?placeholders=` keeps a spritesheet and an image as placeholders even once their art is delivered
+// (SS-17), so this keeps testing the fallback after every PNG is in.
+const FORCED = ['rider_archer_gallop', 'ui_logo'];
+
 test('missing art becomes placeholders of the declared size, with one warning listing every key', async ({ page }) => {
   const warnings = [];
   page.on('console', (m) => m.text().startsWith('[assets]') && warnings.push(m.text()));
-  const problems = await openGame(page);
+  const problems = await openGame(page, `/?placeholders=${FORCED.join(',')}`);
   const { keys, frames } = await page.evaluate(() => {
     const game = window.__GAME__;
     const keys = game.registry.get('placeholders');
@@ -70,7 +74,8 @@ test('missing art becomes placeholders of the declared size, with one warning li
     MANIFEST.filter((e) => !keys.includes(e.key)).map((e) => e.key), // PNGs present in src/assets/img/
   );
   expect(keys.length + delivered.size).toBe(MANIFEST.length);
-  expect(warnings).toHaveLength(keys.length > 0 ? 1 : 0);
+  for (const key of FORCED) expect(keys).toContain(key);
+  expect(warnings).toHaveLength(1);
   for (const entry of MANIFEST.filter((e) => keys.includes(e.key))) {
     expect(warnings[0]).toContain(entry.key);
     expect(frames[entry.key], entry.key).toEqual({

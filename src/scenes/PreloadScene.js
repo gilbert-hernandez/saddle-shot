@@ -2,11 +2,14 @@ import Phaser from 'phaser';
 import { MANIFEST } from '../assets/manifest.js';
 import { AVAILABLE_FILES } from '../assets/available.js';
 import { createPlaceholder } from '../assets/placeholders.js';
+import { forcedPlaceholders } from '../assets/forcedPlaceholders.js';
+import { DEBUG } from '../config/index.js';
 import { currentLayout } from '../layout/layout.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { addText } from './text.js';
 
-// Loads every manifest entry whose PNG exists and generates placeholders for the rest.
+// Loads every manifest entry whose PNG exists and generates placeholders for the rest. In dev builds
+// `?placeholders=key1,key2` keeps those keys as placeholders even when their PNG exists (SS-17).
 export default class PreloadScene extends Phaser.Scene {
   constructor() {
     super('Preload');
@@ -15,9 +18,10 @@ export default class PreloadScene extends Phaser.Scene {
   preload() {
     addSceneLabel(this);
     this.createProgressBar();
+    const forced = forcedPlaceholders(window.location.search, DEBUG.enabled, new Set(MANIFEST.map((e) => e.key)));
     for (const entry of MANIFEST) {
       const url = AVAILABLE_FILES[entry.file];
-      if (!url) continue;
+      if (!url || forced.has(entry.key)) continue;
       const { frameWidth, frameHeight } = entry;
       if (entry.type === 'spritesheet') this.load.spritesheet(entry.key, url, { frameWidth, frameHeight });
       else this.load.image(entry.key, url);

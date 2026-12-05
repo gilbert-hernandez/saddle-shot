@@ -1,5 +1,8 @@
 // Pure release rules, used by release-check.js and the unit tests.
 
+/** The first version that must ship with every art file delivered and none of them wrong (SS-17). */
+export const ART_COMPLETE_FROM = '0.2.0';
+
 /**
  * The newest dated version in a changelog, or null. `[Unreleased]` is ignored.
  * @param {string} text
@@ -30,6 +33,8 @@ export function compareVersions(a, b) {
  * @param {string[] | null} state.remoteTags null when origin can't be read
  * @param {boolean} [state.tagIsHere] the version's tag exists and points at this commit, which is
  *   fine when archiving it
+ * @param {string[]} [state.missingArt] manifest files not in the art folder (SS-17)
+ * @param {string[]} [state.artProblems] the art check's problems with delivered files (SS-17)
  * @returns {string[]}
  */
 export function releaseProblems({
@@ -40,6 +45,8 @@ export function releaseProblems({
   localTags,
   remoteTags,
   tagIsHere = false,
+  missingArt = [],
+  artProblems = [],
 }) {
   const problems = [];
   const tag = `v${version}`;
@@ -60,6 +67,14 @@ export function releaseProblems({
   const newest = released.at(-1);
   if (newest && compareVersions(version, newest) < 0) {
     problems.push(`${version} is not above the newest tag, v${newest}`);
+  }
+
+  // From the art milestone on, no placeholders may ship (SS-17).
+  if (compareVersions(version, ART_COMPLETE_FROM) >= 0) {
+    if (missingArt.length > 0) {
+      problems.push(`${missingArt.length} art file(s) not delivered (npm run art): ${missingArt.join(', ')}`);
+    }
+    for (const p of artProblems) problems.push(`art: ${p}`);
   }
   return problems;
 }

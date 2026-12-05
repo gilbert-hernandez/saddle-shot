@@ -1,6 +1,7 @@
 // Reads the repository for the release scripts. Changes nothing.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { artReport } from './artFolder.js';
 import { newestChangelogVersion, releaseProblems } from './release.js';
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -32,6 +33,7 @@ function tagCommit() {
 
 /** @param {boolean} allowTagHere accept the version's tag if it points at this commit */
 export function currentProblems(allowTagHere) {
+  const art = artReport();
   return releaseProblems({
     version,
     changelogVersion: newestChangelogVersion(read('CHANGELOG.md')),
@@ -40,5 +42,7 @@ export function currentProblems(allowTagHere) {
     localTags: lines(git('tag')),
     remoteTags: remoteTags(),
     tagIsHere: allowTagHere && tagCommit() === git('rev-parse', 'HEAD'),
+    missingArt: art.missing,
+    artProblems: art.problems,
   });
 }

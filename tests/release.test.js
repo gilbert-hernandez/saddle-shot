@@ -48,6 +48,34 @@ describe('releaseProblems', () => {
   it('ignores tags that are not versions', () => {
     expect(releaseProblems({ ...ready, localTags: ['v9-old', 'demo'] })).toEqual([]);
   });
+
+  describe('art (SS-17)', () => {
+    const missingArt = ['ss_tile_trail.png', 'ss_ui_logo.png'];
+    const artProblems = ['ss_fx_hit.png: wrong size: 32×32, expected 160×32 (5 frames of 32×32)'];
+    const art020 = { ...ready, version: '0.2.0', changelogVersion: '0.2.0' };
+
+    it('ignores missing or wrong art before 0.2.0', () => {
+      expect(
+        releaseProblems({ ...ready, version: '0.1.7', changelogVersion: '0.1.7', missingArt, artProblems }),
+      ).toEqual([]);
+    });
+
+    it('refuses 0.2.0 with art missing, naming the files', () => {
+      const problems = releaseProblems({ ...art020, missingArt });
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(/2 art file\(s\) not delivered/);
+      expect(problems[0]).toMatch(/ss_tile_trail\.png, ss_ui_logo\.png/);
+    });
+
+    it('refuses 0.2.0 with a wrong-size file', () => {
+      expect(releaseProblems({ ...art020, artProblems })).toEqual([`art: ${artProblems[0]}`]);
+    });
+
+    it('accepts 0.2.0 and later with every file delivered and right', () => {
+      expect(releaseProblems(art020)).toEqual([]);
+      expect(releaseProblems({ ...art020, version: '0.3.1', changelogVersion: '0.3.1', missingArt: [] })).toEqual([]);
+    });
+  });
 });
 
 it('compares versions by number', () => {

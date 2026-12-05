@@ -15,6 +15,7 @@
     "course": "node scripts/course.js",
     "sim": "node scripts/sim.js",
     "replays": "node scripts/replays.js",
+    "art": "node scripts/art.js",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
