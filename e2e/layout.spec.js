@@ -215,3 +215,29 @@ test('drags and double taps never scroll or zoom the page', async ({ page }) => 
   expect(view).toEqual({ scrollX: 0, scrollY: 0, scale: 1, selection: '', touchAction: 'none' });
   expect(problems).toEqual([]);
 });
+
+test('turning the phone keeps every ground tile on the same variant (SS-17)', async ({ page }) => {
+  const problems = await openGame(page, `/?seed=${SEED}`);
+  await startCourseByTouch(page);
+  await makeInvulnerable(page);
+  /** Course row -> each column's texture and frame, for the rows in view. */
+  const tiles = () =>
+    page.evaluate(() => {
+      const { ground } = window.__GAME__.scene.getScene('Course').view;
+      return Object.fromEntries(
+        ground.rows
+          .filter((r) => r.top !== null)
+          .map((r) => [-r.top / 32 - 1, r.images.map((i) => `${i.texture.key}:${i.frame.name}`).join(' ')]),
+      );
+    });
+  // Pause first so the course doesn't scroll between the two reads.
+  await page.evaluate(() => window.__GAME__.scene.getScene('Course').openPause());
+  await waitForScene(page, 'Pause');
+  const before = await tiles();
+  await rotate(page);
+  const after = await tiles();
+  const shared = Object.keys(before).filter((row) => row in after);
+  expect(shared.length).toBeGreaterThan(5);
+  for (const row of shared) expect(after[row], `row ${row}`).toBe(before[row]);
+  expect(problems).toEqual([]);
+});

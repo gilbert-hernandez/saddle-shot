@@ -26,7 +26,7 @@ const horseshoesShown = (page) =>
   page.evaluate(() => window.__GAME__.scene.getScene('UI').horseshoes.filter((i) => i.visible).length);
 /** How far a ride's ground has scrolled (the Course's by default). */
 const scrolled = (page, ride = 'Course') =>
-  page.evaluate((k) => window.__GAME__.scene.getScene(k).view.ground.grass.tilePositionY, ride);
+  page.evaluate((k) => window.__GAME__.scene.getScene(k).view.ground.top, ride);
 /** Set the score of a ride scene's engine. */
 const setScore = (page, ride, score) =>
   page.evaluate(([k, n]) => {

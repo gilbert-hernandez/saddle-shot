@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { COURSE } from '../../src/config/course.js';
 import { parseSegment, validateGrid } from '../../src/core/courseCheck.js';
 import { buildCourse } from '../../src/core/course.js';
-import { BY_KIND, DAYS, RANGE, RANGE_SEGMENT_ROWS, SEGMENTS } from '../../src/courses/index.js';
+import { BY_KIND, DAYS, RANGE, RANGE_SEGMENT_ROWS, SCENERIES, SEGMENTS } from '../../src/courses/index.js';
+import { hashJson } from '../../src/core/hash.js';
 
 const byId = new Map(SEGMENTS.map((s) => [s.id, s]));
 const isCalm = (id) => byId.get(id)?.tier === 0;
@@ -80,6 +81,29 @@ describe('day table', () => {
         .map((o) => `Day ${n}: ${id} uses ${o.kind}`),
     );
     expect(wrong).toEqual([]);
+  });
+});
+
+describe('day scenery (SS-17)', () => {
+  it('names a known scenery for every day', () => {
+    // Lists the offenders, so a failure names the day and the scenery.
+    const unknown = DAYS.flatMap((d, i) => (SCENERIES.includes(d.scenery) ? [] : [`Day ${i + 1}: ${d.scenery}`]));
+    expect(unknown).toEqual([]);
+  });
+
+  it('defaults to the lists, then the village, then the castle', () => {
+    expect(DAYS.map((d) => d.scenery)).toEqual(['lists', 'lists', 'village', 'village', 'castle', 'castle', 'castle']);
+  });
+
+  it("doesn't change the course", () => {
+    const before = hashJson(buildCourse(3, 2026));
+    const saved = DAYS[2].scenery;
+    try {
+      DAYS[2].scenery = 'castle';
+      expect(hashJson(buildCourse(3, 2026))).toBe(before);
+    } finally {
+      DAYS[2].scenery = saved;
+    }
   });
 });
 

@@ -40,6 +40,8 @@ export const VIEW = {
       targetCart: 8,
     },
   },
+  // The ground (SS-17): how many of the outermost columns on each side show the day's scenery.
+  ground: { sceneryColumns: 2 },
   // Impact effects (SS-17): frames per second of each, and how many of each can play at once.
   fx: { frameRate: { fx_hit: 20, fx_bullseye: 16, fx_splash: 14 }, pool: 6 },
   // Picks tile variants and animation start frames (SS-17): any odd constant; change it to reshuffle.

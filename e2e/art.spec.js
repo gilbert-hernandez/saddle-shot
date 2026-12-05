@@ -8,6 +8,7 @@ import {
   shootAt,
   spyEvents,
   startDay,
+  startRange,
   steerTo,
   waitFrames,
 } from './support.js';
@@ -239,5 +240,69 @@ test("effects follow the ride's events one for one, so a replay shows the same e
   expect(shown).toContain('fx_splash');
   expect(shown.filter((k) => k !== 'fx_splash').length).toBeGreaterThanOrEqual(1);
   expect(shown).toEqual(fromEvents);
+  expect(problems).toEqual([]);
+});
+
+// The ground: scenery and tile variants (SS-17).
+
+/** Each ground row slot in view: its course row and every column's texture and frame. */
+const groundRows = (page, ride = 'Course') =>
+  page.evaluate((k) => {
+    const { ground } = window.__GAME__.scene.getScene(k).view;
+    return ground.rows
+      .filter((r) => r.top !== null)
+      .map((r) => ({
+        row: -r.top / 32 - 1,
+        // A single-frame image's only frame is __BASE, which tileAt calls 0.
+        tiles: r.images.map((image) => ({
+          key: image.texture.key,
+          frame: image.frame.name === '__BASE' ? 0 : Number(image.frame.name),
+        })),
+        expected: r.images.map((_, col) => ground.tileAt(col, -r.top / 32 - 1)),
+      }));
+  }, ride);
+
+test("the outer verges show the day's scenery, and every tile its own variant", async ({ page }) => {
+  const problems = await openGame(page, `/?seed=${SEED}`);
+  await startDay(page, 1);
+  let rows = await groundRows(page);
+  expect(rows.length).toBeGreaterThan(10);
+  for (const { row, tiles, expected } of rows) {
+    expect(tiles, `row ${row}`).toEqual(expected);
+    expect(tiles.map((t) => t.key)).toEqual([
+      'tile_lists',
+      'tile_lists',
+      'tile_grass',
+      'tile_verge_left',
+      'tile_trail',
+      'tile_trail',
+      'tile_trail',
+      'tile_verge_right',
+      'tile_grass',
+      'tile_lists',
+      'tile_lists',
+    ]);
+  }
+  // A screen of trail mixes its variants.
+  const trailFrames = new Set(rows.flatMap((r) => r.tiles.filter((t) => t.key === 'tile_trail').map((t) => t.frame)));
+  expect(trailFrames.size).toBeGreaterThan(1);
+
+  // Rows that scroll in get their own tiles too.
+  await rideTo(page, 40, 2);
+  await waitFrames(page, 3);
+  rows = await groundRows(page);
+  for (const { row, tiles, expected } of rows) expect(tiles, `row ${row}`).toEqual(expected);
+  expect(Math.max(...rows.map((r) => r.row))).toBeGreaterThan(40);
+
+  await startDay(page, 5);
+  expect((await groundRows(page))[0].tiles[0].key).toBe('tile_castle');
+  expect(problems).toEqual([]);
+});
+
+test('a Bonus Range shows the scenery of the day it follows', async ({ page }) => {
+  const problems = await openGame(page, `/?seed=${SEED}`);
+  await startRange(page, 3);
+  const rows = await groundRows(page, 'BonusRange');
+  expect(rows.every((r) => r.tiles[0].key === 'tile_village' && r.tiles[10].key === 'tile_village')).toBe(true);
   expect(problems).toEqual([]);
 });

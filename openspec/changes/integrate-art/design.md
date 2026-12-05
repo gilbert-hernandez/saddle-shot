@@ -74,7 +74,7 @@ Each plays once and hides on `animationcomplete`. If the pool is empty, the olde
 
 ### 7. Scenery is a day-table field passed to the view
 
-`DAYS[i].scenery` is `'lists' | 'castle' | 'village'`. The builder never reads it, so courses and fingerprints can't change (a test builds Day 3 with two sceneries and compares fingerprints). `RideScene` adds `scenery` to the view context: `CourseScene` takes it from the day, and `BonusRangeScene` from the day it follows. `GroundView` maps it to `tile_<scenery>`.
+`DAYS[i].scenery` is `'lists' | 'castle' | 'village'`. The builder never reads it, so courses and fingerprints can't change (a test builds Day 3 with two sceneries and compares fingerprints). Every built course already carries its `day`, and a Bonus Range's is the day it follows. So `GroundView` reads `DAYS[course.day - 1].scenery` itself and maps it to `tile_<scenery>`; the view context doesn't change.
 
 ### 8. Rider shadow
 
