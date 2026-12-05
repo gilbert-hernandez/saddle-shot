@@ -43,8 +43,10 @@ export const PLAYER = {
   lookTicks: RULES.jump.airTicks + RULES.jump.cooldownTicks + 6,
   // Like a player, not a machine (calibrated against playtests in SS-18): it looks at its plan again
   // only every reactTicks ticks, so it notices trouble late, the more so the faster it rides; and it
-  // presses a jump it has decided on 0..jumpSlop ticks late, picked from the seed and tick; and each
-  // time it looks at a plan that would crash, lapsePct times in 100 it doesn't notice until next time.
+  // presses a jump it has decided on 0..jumpSlop ticks late, picked from the seed and tick; and when
+  // it first looks at a plan that would crash, lapsePct times in 100 it doesn't notice until its next
+  // look (once it has noticed, it stays alert until a plan rides clear). While it draws the bow it
+  // watches its aim, not the trail: it doesn't look at its plan unless it is already alert.
   reactTicks: 12,
   jumpSlop: 6,
   lapsePct: 25,
@@ -52,8 +54,8 @@ export const PLAYER = {
 
 /** @typedef {{col: number, jump: boolean}} Plan a trail column to keep to, and whether to jump now */
 /**
- * @typedef {{plan?: Plan, checkAt?: number, jumpAt?: number}} Memory what the balancing bot carries
- *   from tick to tick
+ * @typedef {{plan?: Plan, checkAt?: number, jumpAt?: number, alert?: boolean}} Memory what the
+ *   balancing bot carries from tick to tick
  */
 
 /**
@@ -169,10 +171,14 @@ function planFor(state, course, memory) {
   const col = Math.floor(state.rider.x / TILE);
   const current = memory.plan ?? { col, jump: false };
   if (memory.checkAt !== undefined && state.tick < memory.checkAt) return current;
-  if (crashTick(state, course, current) === Infinity || mix(state.seed, ~state.tick) % 100 < PLAYER.lapsePct) {
+  if (state.bow.side !== 0 && !memory.alert) return current;
+  const clear = crashTick(state, course, current) === Infinity;
+  if (clear || (!memory.alert && mix(state.seed, ~state.tick) % 100 < PLAYER.lapsePct)) {
+    if (clear) memory.alert = false;
     memory.checkAt = state.tick + PLAYER.reactTicks;
     return current;
   }
+  memory.alert = true;
   const cols = laneCenters()
     .map((x) => Math.floor(x / TILE))
     .sort((a, b) => Math.abs(a - col) - Math.abs(b - col));

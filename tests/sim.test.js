@@ -5,7 +5,16 @@ import { playRide } from '../src/core/replay.js';
 import { hashJson } from '../src/core/hash.js';
 import { createTournament, startDay } from '../src/core/tournament.js';
 import { BALANCE } from '../src/config/balance.js';
-import { TICK_CAP, formatReport, percentile, rideDay, rideState, rideTournament, simulate } from '../src/sim/sim.js';
+import {
+  TICK_CAP,
+  checkBalance,
+  formatReport,
+  percentile,
+  rideDay,
+  rideState,
+  rideTournament,
+  simulate,
+} from '../src/sim/sim.js';
 
 // `npm run sim` (SS-12): the bot over many seeds. A few seeds here, to check the report's shape.
 
@@ -23,7 +32,8 @@ describe('simulation', () => {
     }
     const { endedOn, wonPct } = report.tournaments;
     expect(endedOn).toHaveLength(7);
-    expect(endedOn.reduce((a, b) => a + b, 0) + (wonPct * 3) / 100).toBe(3);
+    // wonPct is a floored percent of 3 runs (33 for one win).
+    expect(endedOn.reduce((a, b) => a + b, 0) + Math.round((wonPct * 3) / 100)).toBe(3);
     expect(text).toContain(`rules version ${RULES_VERSION}, seeds 4-6 (3)`);
     // 7 day lines and 7 range lines.
     expect(text.split('\n').filter((line) => /^ {2}[1-7] /.test(line))).toHaveLength(14);
@@ -150,5 +160,69 @@ describe('the balancing bot', () => {
       .split('\n')
       .find((l) => /^ {2}1 {2}trot/.test(l));
     expect(line).toMatch(/0% {5}- /);
+  });
+});
+
+// SS-18: the balance targets `npm run sim -- --check` holds the report to.
+describe('the balance check', () => {
+  /** A report that meets every default target: finish rates falling 100..30, times rising 70..110. */
+  const meeting = () => ({
+    rulesVersion: 7,
+    start: 1,
+    seeds: 100,
+    days: [1, 2, 3, 4, 5, 6, 7].map((day) => ({
+      day,
+      pace: BALANCE.referencePace[day - 1],
+      finishPct: 100 - (day - 1) * 10,
+      seconds: 70 + (day - 1) * 6,
+      crashesTenths: 0,
+      accuracyPct: 50,
+      score: { p10: 50, median: 150, p90: 250 },
+    })),
+    ranges: [1, 2, 3, 4, 5, 6, 7].map((day) => ({
+      day,
+      finishPct: 100,
+      crashPct: 0,
+      accuracyPct: 50,
+      points: { p10: 40, median: 60, p90: 80 },
+      finishedMedian: 60,
+    })),
+    tournaments: { endedOn: [0, 0, 0, 0, 0, 0, 0], wonPct: 10, score: { p10: 1, median: 2, p90: 3 } },
+  });
+
+  it('finds nothing missing in a report that meets every target', () => {
+    expect(checkBalance(meeting())).toEqual([]);
+  });
+
+  it('names each target missed, with its value and target', () => {
+    const report = meeting();
+    report.days[0].finishPct = 85;
+    report.days[1].finishPct = 85;
+    report.ranges[3].finishedMedian = 200;
+    expect(checkBalance(report)).toEqual([
+      'Day 1 finish 85% (target at least 90%)',
+      'Day 4 range points 200 (target at most 75: 1/2 of the course median 150)',
+    ]);
+  });
+
+  it('catches a finish rate that rises, a time that falls, and times out of range', () => {
+    const report = meeting();
+    report.days[4].finishPct = 75;
+    report.days[2].seconds = 60;
+    report.days[6].seconds = 130;
+    expect(checkBalance(report)).toEqual([
+      'Day 7 time 130s (target 100s to 120s)',
+      "Day 3 time 60s falls below Day 2's 76s (target never falling)",
+      "Day 5 finish 75% rises above Day 4's 70% (target never rising)",
+    ]);
+  });
+
+  it('reports a day with no finished ride as missing its time target', () => {
+    const report = meeting();
+    report.days[6] = { ...report.days[6], finishPct: 0, seconds: null };
+    expect(checkBalance(report)).toEqual([
+      'Day 7 time: no finished ride (target 100s to 120s)',
+      'Day 7 finish 0% (target 20% to 50%)',
+    ]);
   });
 });

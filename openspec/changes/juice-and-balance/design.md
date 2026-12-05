@@ -59,16 +59,20 @@ Browser tests drive it with Playwright's `page.emulateMedia({ reducedMotion: 're
 
 ### 6. A balancing bot as a skill option on `autopilot`
 
-`autopilot(state, course, { pace, skill = 'test' })`. With `skill: 'player'`:
+`autopilot(state, course, { pace, skill = 'test', memory })`. With `skill: 'player'`, the bot keeps a plan in `memory`: a trail column to keep to, and whether to jump now. It checks the plan by **forecasting it with the engine itself**, stepping a copy of the state with only steering and jumping for a jump, its cooldown and a few ticks more. When the plan would crash, it tries the trail columns (nearest first), each without and with a jump, and takes the first that rides clear. Moving obstacles are exactly where the engine will have them. When nothing rides clear it waits in its column until the crash is a couple of ticks off, so it never jumps early just because an early jump "crashes later". It shoots with the test bot's code.
 
-- It looks `LOOK_ROWS_PLAYER` rows ahead, not 4.
-- It predicts crossers, rivals, carts and carried targets at the tick it reaches them, using the same pure position functions the engine uses.
-- It jumps with a lead scaled to its pace, and changes lanes earlier.
-- It gives up fewer shots.
+A forecast alone rides perfectly, which measures nothing. So it has a player's slips (`PLAYER`, calibrated in task 3.5):
 
-Every `skill: 'test'` code path stays byte-for-byte as it is, so the whole-course tests, `npm run record` and the stored runs keep the same behaviour. A unit test pins this: the test bot's inputs for two seeds equal a stored hash.
+- **Reaction time:** it looks at its plan only every `reactTicks`.
+- **Late jumps:** a decided jump is pressed 0 to `jumpSlop` ticks late.
+- **Lapses:** the first time it looks at a plan that would crash, `lapsePct` times in 100 it doesn't notice until its next look. Once it has noticed, it stays alert until a plan rides clear.
+- **Split attention:** while it draws the bow it doesn't look at its plan unless it is already alert.
 
-*Alternative: a separate `balancer.js`.* That would duplicate the target-leading and steering helpers. The option keeps one file with two clearly separated decision paths. *Alternative: make the test bot smarter.* That would change the stored runs and every whole-course test for reasons unrelated to the rules. Rejected.
+Slips come from a hash of the seed and tick, never the run's RNG, so rides stay reproducible and replayable.
+
+Every `skill: 'test'` code path rides exactly as before (only refactored into shared `spur`/`shoot` helpers), so the whole-course tests, the stored runs and `npm run replays -- --generate` keep the same behaviour. A unit test pins this with the test bot's input hashes for two days and two seeds.
+
+*Alternative: a separate `balancer.js`.* That would duplicate the target-leading and steering helpers. *Alternative: make the test bot smarter.* That would change the stored runs and every whole-course test for reasons unrelated to the rules. *Alternative: a rule-based look-ahead (scan rows, guess jump timing).* The first try missed jumps after landing and moving obstacles; forecasting with the engine is exact and simpler.
 
 ### 7. Balance settings live outside the rules
 

@@ -266,3 +266,50 @@ export function formatReport({ rulesVersion, start, seeds, days, ranges, tournam
   ];
   return lines.join('\n');
 }
+
+/**
+ * The balance targets a report misses (SS-18), each naming the value and the target; none when it
+ * meets them all. Days with no finished ride have no time to check; their finish rate still counts.
+ * @param {Report} report
+ * @param {typeof BALANCE.targets} [targets]
+ * @returns {string[]}
+ */
+export function checkBalance({ days, ranges }, targets = BALANCE.targets) {
+  const misses = [];
+  const [day1, day7] = [days[0], days[days.length - 1]];
+  /** @param {string} what @param {number | null} value @param {{min: number, max: number}} range @param {string} unit */
+  const within = (what, value, { min, max }, unit) => {
+    if (value === null) misses.push(`${what}: no finished ride (target ${min}${unit} to ${max}${unit})`);
+    else if (value < min || value > max) misses.push(`${what} ${value}${unit} (target ${min}${unit} to ${max}${unit})`);
+  };
+  within('Day 1 time', day1.seconds, targets.day1Seconds, 's');
+  within('Day 7 time', day7.seconds, targets.day7Seconds, 's');
+  if (day1.finishPct < targets.day1FinishPct) {
+    misses.push(`Day 1 finish ${day1.finishPct}% (target at least ${targets.day1FinishPct}%)`);
+  }
+  within('Day 7 finish', day7.finishPct, targets.day7FinishPct, '%');
+  for (let i = 1; i < days.length; i += 1) {
+    const [before, d] = [days[i - 1], days[i]];
+    if (before.seconds !== null && d.seconds !== null && d.seconds < before.seconds) {
+      misses.push(
+        `Day ${d.day} time ${d.seconds}s falls below Day ${before.day}'s ${before.seconds}s (target never falling)`,
+      );
+    }
+    if (d.finishPct > before.finishPct) {
+      misses.push(
+        `Day ${d.day} finish ${d.finishPct}% rises above Day ${before.day}'s ${before.finishPct}% (target never rising)`,
+      );
+    }
+  }
+  const { num, den } = targets.rangeShare;
+  for (const r of ranges) {
+    const course = days.find((d) => d.day === r.day)?.score.median ?? 0;
+    const most = Math.floor((course * num) / den);
+    if (r.finishedMedian !== null && r.finishedMedian > most) {
+      misses.push(
+        `Day ${r.day} range points ${r.finishedMedian} (target at most ${most}: ${num}/${den} of the course median ${course})`,
+      );
+    }
+  }
+  return misses;
+}

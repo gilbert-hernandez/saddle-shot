@@ -13,7 +13,7 @@ npm test           # unit tests (Vitest)
 npm run build      # static production build into dist/
 npm run preview    # serve dist/ locally
 npm run course -- 3 12345  # print and check Day 3's course for seed 12345 (add --range for its Bonus Range)
-npm run sim                # the bot rides every day and whole tournaments for 100 seeds
+npm run sim                # the balancing bot rides every day and whole tournaments for 100 seeds (--check: balance targets)
 npm run replays            # check the stored run records (add a file to verify one record)
 npm run art                # which art files are delivered or missing, and anything wrong with them
 ```
@@ -280,13 +280,23 @@ The Crowd is engine rules too (`src/core/crowd.js`); every number is in `src/con
 
 ## Simulation
 
-`npm run sim` (SS-12) rides, in Node, every day and every day's Bonus Range from a fresh start, and whole tournaments (ranges included), with the bot in `src/sim/autopilot.js` (the same one the whole-course tests and `npm run record` use; the game never imports it). `--seeds n` (default 100) and `--start seed` (default 1) choose consecutive seeds, so the same arguments always print the same report:
+`npm run sim` (SS-12) rides, in Node, every day and every day's Bonus Range from a fresh start, and whole tournaments (ranges included), with the **balancing bot** in `src/sim/autopilot.js` (`skill: 'player'`, SS-18; the game never imports it). `--seeds n` (default 100) and `--start seed` (default 1) choose consecutive seeds, so the same arguments always print the same report:
 
-- **Each day from a fresh start:** finish rate, average crashes, accuracy (targets hit out of targets on the course) and the score's 10th percentile, median and 90th percentile.
+- **Each day from a fresh start,** at the day's reference pace from `src/config/balance.js` (Trot on Days 1–2, Canter on Days 3–7): finish rate, the median time of the rides that finished (`-` when none did), average crashes, accuracy (targets hit out of targets on the course) and the score's 10th percentile, median and 90th percentile.
 - **Each Bonus Range from a fresh start** (SS-13; the bot rides ranges at Canter to beat the clock): how often it finished in time, how often it ended on a crash, accuracy, and the range points' spread (hits plus any finishing bonus).
 - **Whole tournaments:** how many runs were lost on each day, the win rate and the run score spread.
 
-It exits with an error naming the day (and `range` for a Bonus Range) and seed if a ride throws or runs past 36 000 ticks. The bot is deliberately simple (it rarely gets past Day 2), so read the numbers as a comparison between days and between rule changes, not as how a person plays. 100 seeds take about two minutes.
+It exits with an error naming the day (and `range` for a Bonus Range) and seed if a ride throws or runs past 36 000 ticks.
+
+**The balancing bot** rides like a careful player. It forecasts its plan (a trail column, and whether to jump now) with the engine itself, a jump and its cooldown ahead, and when that would crash it tries the other columns with and without a jump. Moving obstacles are where the engine will have them. To fail as a player does, it has three slips in `PLAYER`, calibrated against playtests: it looks at its plan only every `reactTicks`, presses a decided jump up to `jumpSlop` ticks late, and misses a coming crash `lapsePct` times in 100 until its next look. Its slips come from a hash of the seed and tick, never the run's RNG, and it only presses keys, so its rides are ordinary runs. The whole-course tests and the stored run records keep the simpler **test bot** (the default `skill: 'test'`), which a test pins so the balancing bot can't change it.
+
+**`npm run sim -- --check`** also holds the report to the balance targets in `src/config/balance.js` and exits with an error naming every target missed, each with its value and its target. By default:
+
+- Day 1 takes 60–75 s (at Trot) and Day 7 100–120 s (at Canter), and no day is quicker than the one before.
+- Day 1 finishes at least 90% of the time and Day 7 20–50%, and no day finishes more often than the one before.
+- A finished Bonus Range's median points are at most half the median score of that day's course.
+
+The targets and reference paces measure the game rather than change it, so editing them needs no `RULES_VERSION` bump. 100 seeds take a few minutes; use `--seeds 20` for quick loops while tuning. The check isn't part of `npm run check` or CI.
 
 ## Run records
 
