@@ -7,6 +7,9 @@ const DEV = 'http://localhost:5178';
 const PROD = 'http://localhost:5179';
 const viewport = { width: 960, height: 540 };
 const chrome = { ...devices['Desktop Chrome'], viewport };
+// SS-16: emulated phones with touch, held upright and on their side.
+const MOBILE = /(touch|layout)\.spec/;
+const phone = (size) => ({ ...devices['Pixel 7'], viewport: size, video: { mode: 'on', size }, baseURL: DEV });
 
 export default defineConfig({
   testDir: './e2e',
@@ -24,7 +27,9 @@ export default defineConfig({
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
   },
   projects: [
-    { name: 'dev', testIgnore: /production\.spec/, use: { ...chrome, baseURL: DEV } },
+    { name: 'dev', testIgnore: [/production\.spec/, MOBILE], use: { ...chrome, baseURL: DEV } },
+    { name: 'mobile-portrait', testMatch: MOBILE, use: phone({ width: 390, height: 844 }) },
+    { name: 'mobile-landscape', testMatch: MOBILE, use: phone({ width: 844, height: 390 }) },
     { name: 'production', testMatch: /production\.spec/, use: { ...chrome, baseURL: PROD } },
   ],
   webServer: [

@@ -22,3 +22,15 @@ export function addText(scene, at, text, style = {}) {
 export function isPlaceholder(scene, key) {
   return (scene.registry.get('placeholders') ?? []).includes(key);
 }
+
+/**
+ * Move text to a layout position ({x, y, size, wrap}): its center, font size and wrap width (none
+ * when the position has no `wrap`). Wrapped lines are centered. Returns the text.
+ * @param {Phaser.GameObjects.Text} text
+ * @param {{x: number, y: number, size?: number, wrap?: number}} at
+ */
+export function placeText(text, at) {
+  text.setPosition(at.x, at.y).setFontSize(at.size ?? 18);
+  text.setWordWrapWidth(at.wrap ?? null).setAlign('center');
+  return text;
+}

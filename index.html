@@ -2,7 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- SS-16: phone-ready. The game fills the safe area; touch never scrolls, zooms or selects. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Saddle Shot</title>
     <style>
       html,
@@ -13,19 +14,36 @@
         height: 100%;
         background: #000;
         overflow: hidden;
+        overscroll-behavior: none;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
       }
+      /* The game's box is the safe area: Phaser and the screen watcher both measure it. */
       #game {
-        width: 100%;
-        height: 100%;
+        position: fixed;
+        top: env(safe-area-inset-top, 0px);
+        right: env(safe-area-inset-right, 0px);
+        bottom: env(safe-area-inset-bottom, 0px);
+        left: env(safe-area-inset-left, 0px);
+        touch-action: none;
       }
       canvas {
         image-rendering: pixelated;
         image-rendering: crisp-edges;
+        touch-action: none;
       }
     </style>
   </head>
   <body>
     <div id="game"></div>
+    <script>
+      // No long-press menu on the game, and no Safari pinch zoom (it ignores user-scalable).
+      document.addEventListener('contextmenu', (e) => e.target instanceof HTMLCanvasElement && e.preventDefault());
+      document.addEventListener('gesturestart', (e) => e.preventDefault());
+    </script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

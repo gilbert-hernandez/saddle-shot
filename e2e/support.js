@@ -51,23 +51,33 @@ export async function openGame(page, path = '/') {
 }
 
 /**
- * Click a Button stored on a scene, through real mouse input. The button's world position is turned
- * into a screen position with the scene camera's scroll (a Bonus Range's intro card sits in a scrolled
- * scene, SS-13).
+ * Where a game object stored on a scene is on the page: its position through the first camera that
+ * draws it (its viewport offset and scroll; a Bonus Range's card has its own camera, SS-16).
+ * @returns {Promise<{x: number, y: number}>}
  */
-export async function clickButton(page, sceneKey, name) {
+export async function pagePoint(page, sceneKey, name) {
   const box = await page.locator('#game canvas').boundingBox();
   const at = await page.evaluate(
     ([k, n]) => {
       const scene = window.__GAME__.scene.getScene(k);
-      const button = scene[n];
-      const { scrollX, scrollY } = scene.cameras.main;
-      return { x: button.x - scrollX, y: button.y - scrollY, width: window.__GAME__.scale.gameSize.width };
+      const object = scene[n];
+      const camera = scene.cameras.cameras.find((c) => (object.cameraFilter & c.id) === 0) ?? scene.cameras.main;
+      return {
+        x: camera.x + object.x - camera.scrollX,
+        y: camera.y + object.y - camera.scrollY,
+        width: window.__GAME__.scale.gameSize.width,
+      };
     },
     [sceneKey, name],
   );
   const scale = box.width / at.width;
-  await page.mouse.move(box.x + at.x * scale, box.y + at.y * scale);
+  return { x: box.x + at.x * scale, y: box.y + at.y * scale };
+}
+
+/** Click a Button stored on a scene, through real mouse input. */
+export async function clickButton(page, sceneKey, name) {
+  const at = await pagePoint(page, sceneKey, name);
+  await page.mouse.move(at.x, at.y);
   await waitFrames(page, 2);
   await page.mouse.down();
   await waitFrames(page, 2);
@@ -257,4 +267,119 @@ export async function shootAt(page, side, ride = 'Course') {
   }, ride);
   await page.keyboard.up(key);
   await waitFrames(page, 2);
+}
+
+// SS-16: touch. Touches go through the Chrome DevTools protocol as real touch events, so several
+// fingers can be down at once (Playwright's touchscreen only taps). Positions are in game pixels.
+
+/** @type {WeakMap<import('@playwright/test').Page, {client: import('@playwright/test').CDPSession, points: Map<number, {x: number, y: number}>}>} */
+const touchStates = new WeakMap();
+
+async function touchState(page) {
+  let state = touchStates.get(page);
+  if (!state) {
+    state = { client: await page.context().newCDPSession(page), points: new Map() };
+    touchStates.set(page, state);
+  }
+  return state;
+}
+
+/** A game position (in the screen's game pixels) as a page position. */
+export async function gameToPage(page, x, y) {
+  const box = await page.locator('#game canvas').boundingBox();
+  const width = await page.evaluate(() => window.__GAME__.scale.gameSize.width);
+  const scale = box.width / width;
+  return { x: box.x + x * scale, y: box.y + y * scale };
+}
+
+const touchPoint = (id, p) => ({ id, x: p.x, y: p.y, radiusX: 4, radiusY: 4, force: 1 });
+
+/** Send every finger now down (a touchStart or touchMove). */
+async function sendTouches(page, type) {
+  const { client, points } = await touchState(page);
+  const touchPoints = [...points].map(([id, p]) => touchPoint(id, p));
+  await client.send('Input.dispatchTouchEvent', { type, touchPoints });
+}
+
+/** Put finger `id` down at a game position. */
+export async function touchDown(page, id, x, y) {
+  const { points } = await touchState(page);
+  points.set(id, await gameToPage(page, x, y));
+  await sendTouches(page, 'touchStart');
+  await waitFrames(page, 2);
+}
+
+/** Move finger `id` to a game position. */
+export async function touchMove(page, id, x, y) {
+  const { points } = await touchState(page);
+  points.set(id, await gameToPage(page, x, y));
+  await sendTouches(page, 'touchMove');
+  await waitFrames(page, 2);
+}
+
+/** Lift finger `id`; the others stay down. (Chrome lifts exactly the points a touchEnd lists.) */
+export async function touchUp(page, id) {
+  const { client, points } = await touchState(page);
+  const at = points.get(id);
+  if (!at) return;
+  points.delete(id);
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [touchPoint(id, at)] });
+  await waitFrames(page, 2);
+}
+
+/** Tap a game position with one finger. */
+export async function tap(page, x, y) {
+  await touchDown(page, 99, x, y);
+  await touchUp(page, 99);
+}
+
+/** Tap a Button (or other object) stored on a scene. */
+export async function tapButton(page, sceneKey, name) {
+  const at = await pagePoint(page, sceneKey, name);
+  const { points } = await touchState(page);
+  points.set(99, at);
+  await sendTouches(page, 'touchStart');
+  await waitFrames(page, 2);
+  await touchUp(page, 99);
+}
+
+/** The touch controls' positions on the screen in use. */
+export function touchLayout(page) {
+  return page.evaluate(() => window.__GAME__.scene.getScene('UI').touch.layout.touch);
+}
+
+/** The game's size now. */
+export function gameSize(page) {
+  return page.evaluate(() => {
+    const { width, height } = window.__GAME__.scale.gameSize;
+    return { width, height };
+  });
+}
+
+/** Turn the window a quarter turn (swap its width and height) and wait for the game to switch. */
+export async function rotate(page) {
+  const { width, height } = page.viewportSize();
+  const before = await gameSize(page);
+  await page.setViewportSize({ width: height, height: width });
+  await page.waitForFunction((w) => window.__GAME__.scale.gameSize.width !== w, before.width);
+  await waitFrames(page);
+}
+
+/** From Title, tap START, then tap the course intro, into the course with the HUD up. */
+export async function startCourseByTouch(page) {
+  await tapButton(page, 'Title', 'startButton');
+  await waitForScene(page, 'CourseIntro');
+  await waitFrames(page);
+  const { width, height } = await gameSize(page);
+  await tap(page, width / 2, height / 2);
+  await waitForScene(page, 'UI');
+  await waitFrames(page);
+}
+
+/** Collect a ride's engine events in `window.__events` (view-side only, so the ride stays recordable). */
+export function spyEvents(page, ride = 'Course') {
+  return page.evaluate((k) => {
+    window.__events = [];
+    window.__GAME__.scene.getScene(k).pieces.push({ update() {}, onEvent: (e) => window.__events.push(e) });
+  }, ride);
 }

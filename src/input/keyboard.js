@@ -1,7 +1,9 @@
 import { CONTROLS } from '../config/controls.js';
 
-// Turns key presses into the engine's per-tick input mask. No Phaser and no clock: the Course scene
-// feeds it key events and asks for one mask per tick, and touch (SS-16) can OR its own mask in.
+// Turns key presses into the engine's per-tick input mask. No Phaser and no clock: the ride scene
+// feeds it key events and asks for one mask per tick. The touch controls (SS-16) press and release
+// virtual codes (CONTROLS.touch) in the same object, so touch gets the same taps, double taps and
+// releases; a key and a touch for one bit act as one, like two keys.
 
 export default class KeyboardInput {
   /** @param {Record<string, number>} [keys] code -> input bit */
@@ -27,8 +29,10 @@ export default class KeyboardInput {
   press(code, repeat = false) {
     const bit = this.keys[code];
     if (!bit || repeat || this.held.has(code)) return;
+    // A second code for a bit that is already held (A then ←, J then the L button) is not a new press.
+    const already = (this.heldMask() & bit) !== 0;
     this.held.add(code);
-    this.tapped |= bit;
+    if (!already) this.tapped |= bit;
   }
 
   /** @param {string} code */

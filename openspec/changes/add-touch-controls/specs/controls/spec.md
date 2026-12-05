@@ -6,7 +6,7 @@ During a ride, touch SHALL control the rider with the same engine input bits as 
 - hold-to-draw L and R buttons and a jump button on the right, each holding its bit while touched;
 - a pause button that opens the pause menu, as Esc does, when the touch on it is released.
 
-Touch SHALL feed the same input as the keys, so the engine gets the same per-tick masks, with the same rules for short taps, double taps and two sources for one bit. A touch SHALL keep what it controls while it drifts outside its zone or button, until it lifts. Several touches at once SHALL all count. Thresholds and zones SHALL come from config and the layout. The touch controls SHALL be drawn in portrait always, and in landscape only on a device with touch.
+Touch SHALL feed the same input as the keys, so the engine gets the same per-tick masks, with the same rules for short taps, double taps and two sources for one bit. A touch SHALL keep what it controls while it drifts outside its zone or button, until it lifts. Several touches at once SHALL all count. Thresholds and zones SHALL come from config and the layout. The thumb stick and the L, R and jump buttons SHALL be drawn and act only on a touch device (a phone or tablet, whose primary pointer is a finger), in either orientation, or once the screen has been touched; a desktop browser SHALL NOT draw them, even in a portrait window. The pause button SHALL be drawn on every device and SHALL also open the pause menu on a mouse click.
 
 #### Scenario: Steer by thumb
 - **WHEN** the player touches the steer zone and drags 30 px left, holds, then lifts
@@ -48,9 +48,13 @@ Touch SHALL feed the same input as the keys, so the engine gets the same per-tic
 - **WHEN** the player taps the pause button during a course
 - **THEN** the pause menu opens over the stopped course
 
-#### Scenario: Desktop landscape
-- **WHEN** the game runs in a landscape window on a device without touch
-- **THEN** no touch controls are drawn
+#### Scenario: Desktop browser
+- **WHEN** the game runs in a desktop browser with a mouse, in a landscape window or a narrow portrait window
+- **THEN** only the pause button is drawn, a click on it opens the pause menu, and the portrait strip under the playfield stays empty
+
+#### Scenario: Phone or tablet
+- **WHEN** the game runs on a phone or tablet, held either way
+- **THEN** the touch controls are drawn
 
 ## MODIFIED Requirements
 

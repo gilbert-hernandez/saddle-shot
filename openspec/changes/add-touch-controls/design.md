@@ -34,7 +34,7 @@ See proposal.md (Why) for the gaps. The current state that shapes the approach:
 - `releaseAll()` on pause, blur and hidden drops touches as well as keys.
 - A keyboard key and a touch for the same bit act as one, like two keys for one bit.
 
-The class keeps its name and file to keep the diff small. Its comment is updated to say it takes key and touch codes.
+The class keeps its name and file to keep the diff small. Its comment is updated to say it takes key and touch codes. One fix was needed: a press of a second code for a bit that is already held (J held, then the L button) doesn't count as a new press. Before, it would have dropped the bit for one tick and fired the draw. That also makes two keys for one bit behave as the `controls` spec already says.
 
 *Alternative: a separate `TouchInput` whose mask is OR'd with the keyboard's each tick.* That duplicates the tap / double-tap logic. ORing two masks also breaks the double-tap rule across sources: a key press while the touch bit was set last tick would be swallowed. Rejected.
 
@@ -48,7 +48,7 @@ The class keeps its name and file to keep the diff small. Its comment is updated
 
 `src/ui/TouchControls.js` (Phaser) lives in `UIScene`. It draws the pad, knob and buttons from manifest keys (frame 1 while held), and forwards `pointerdown`, `pointermove`, `pointerup` and `pointerupoutside` to the tracker. It applies the results to the ride's `keyboard` and calls the ride's `openPause()` for pause. `UIScene` pauses with the ride, so no touch reaches a paused ride. `openPause` calls `releaseAll()`, and the tracker is reset when the UI resumes, so a thumb still down after RESUME acts again only once it lifts and touches again (as keys do). `main.js` sets `input.activePointers: 4` so steer, draw and jump can be held at once. Phaser's default allows only one touch.
 
-**When touch controls show.** In portrait, always: the strip below the playfield is reserved anyway. In landscape, only when the device has touch: `navigator.maxTouchPoints > 0` at boot, or once any touch event is seen. A small `src/input/touchDevice.js` holds that flag, so desktop landscape looks exactly as it does today.
+**When touch controls show.** Only on phones and tablets, in either orientation: when the browser's primary pointer is coarse (`matchMedia('(pointer: coarse)')`) at boot, or once any touch event is seen. A small `src/input/touchDevice.js` holds that flag. The pause button is the exception: it shows on every device and takes a mouse click too, since it is useful everywhere (the tracker keeps only its zone when the rest is hidden, so clicks elsewhere do nothing). A desktop browser never shows the rest, even in a narrow portrait window, where the strip below the playfield stays empty so the layout doesn't change. A touchscreen laptop has a fine primary pointer, so it shows them only once it is touched. (First built as "portrait always, landscape on touch devices" with `navigator.maxTouchPoints`; changed after the phone check on 2026-12-04, because the controls should only appear where they can be used, and `maxTouchPoints` is also above 0 on touchscreen laptops.)
 
 ### 3. Layout: current screen, both orientations, scenes place in place
 
@@ -61,11 +61,12 @@ The class keeps its name and file to keep the diff small. Its comment is updated
 
 ### 4. The ride draws through a playfield camera
 
-The layout gains `course.playfield: {x, y, width: 352, height}` for both screens: landscape `{304, 0, 352, 540}`, portrait `{4, top bar height, 352, screen height − top bar − controls strip}`. `RideScene.place` sets the main camera's viewport to that rectangle. World x is measured from the playfield's left edge (`ctx.x0 = 0` for every view piece). A rotation then moves the camera, and no view piece needs repositioning.
+The layout gains `course.playfield: {x, y, width: 352, height}` for both screens: landscape `{304, 0, 352, 540}`, portrait `{4, 104, 352, screen height − 104 − 160}` (in config `{x, y, width, below}`, with the height worked out per screen). `RideScene.place` sets the main camera's viewport to that rectangle. World x is measured from the playfield's left edge (`ctx.x0 = 0` for every view piece). A rotation then moves the camera, and no view piece needs repositioning.
 
-- The rider's per-pace heights (`course.rider.<pace>.bottom`) are resolved against the playfield's height, not the screen's, through a `resolve` step that takes the playfield as its box. `anchorFor` and `cameraScrollY` stay as they are and work in viewport coordinates. Landscape values are unchanged, because its playfield is the full 540 px height. Portrait starts with trot 120, canter 96, gallop 72, all inside the bottom third of the smallest portrait playfield (384 px). A layout test enforces that at 640 and 780.
-- `frame.view` (used for culling) uses the playfield height. `GroundView` builds its strips for the tallest playfield any screen can have (`max(540, 780 − top bar − strip)`), so a rotation never shows a gap.
+- The rider's per-pace heights (`course.rider.<pace>.bottom`) are resolved against the playfield's height, not the screen's, through a `resolve` step that takes the playfield as its box. `anchorFor` and `cameraScrollY` stay as they are and work in viewport coordinates. Landscape values are unchanged, because its playfield is the full 540 px height. Portrait uses trot 112, canter 92, gallop 72, all inside the bottom third of the smallest portrait playfield (376 px). A layout test enforces that at 640 and 780.
+- `frame.view` (used for culling) uses the playfield height. `GroundView` builds its strips for the tallest playfield any screen can have (`tallestPlayfield()`: `max(540, 780 − 104 − 160)`), so a rotation never shows a gap.
 - In landscape, nothing changes on screen: the side panels already covered everything outside the playfield.
+- The Bonus Range's intro card used to be drawn by the ride's camera, offset by its scroll. With the camera fitted to the playfield, the card gets its own full-screen camera that ignores the ride's objects, while the ride's camera ignores the card. The card is placed in plain screen coordinates and the extra camera is removed at START. `clickButton` in `e2e/support.js` now finds the camera that draws a button.
 
 *Alternative: keep a full-screen camera and move `x0` on rotation.* Every view piece caches `x0` and positions in world space, so a rotation would have to rebuild or re-place them all. Rejected.
 
@@ -74,10 +75,10 @@ The layout gains `course.playfield: {x, y, width: 352, height}` for both screens
 Starting positions, all in `src/config/layout.js` and checked by `tests/layout.test.js` at heights 640 and 780:
 
 - **Portrait (360 × H).**
-  - The top bar is 96 px tall (`ui_top_bar`, 360×96). Row 1: DAY or RANGE, SCORE, QUIVER with icon. Row 2: the horseshoe icons, pace with icon, CROWD ×n. Row 3: the crowd meter, the draw label and the draw meter at scale 1, then ROYAL VOLLEY or TIME in the same row slot, since they never show together. The pause button sits in the top bar's right corner (`ui_touch_pause`, 32×32).
-  - The playfield is at x 4 and y 96. The 4 px margins either side show the panel color.
+  - The top bar is 104 px tall (`ui_top_bar`, 360×104). Row 1: DAY or RANGE, SCORE, QUIVER with icon. Row 2: the horseshoe icons, pace with icon, CROWD ×n. Row 3: the crowd meter, the draw label and the draw meter at scale 1. Row 4: ROYAL VOLLEY on the left and TIME on the right (both can show in a range, so they need their own places). The pause button sits in the top bar's right corner (`ui_touch_pause`, 32×32).
+  - The playfield is at x 4 and y 104. The 4 px margins either side show the panel color.
   - The controls strip is 160 px tall (`ui_touch_bar`, 360×160) at the bottom. The steer zone is its left half (`ui_touch_pad`, 96×96, with `ui_touch_knob`, 32×32). Jump, L and R (64×64 each) sit on the right: L and R side by side at the bottom, jump above and between them.
-  - Menus stack in one column: title start, best, hint; intro day, subtitle and a wrapped hint; pause buttons; the Bonus Range card; the Tally in `ui_tally_panel_portrait` (344×300); the end screen's day rows above its summary lines in `ui_gameover_panel_portrait` (344×560), with PLAY AGAIN above TITLE.
+  - Menus stack in one column: title (with `ui_logo_small`, 240×80, and `ui_title_bg_portrait`, 360×780, both already asked for by SS-28), start, best, hint; intro day, subtitle and a wrapped hint; pause buttons; the Bonus Range card; the Tally in `ui_tally_panel_portrait` (344×300); the end screen's day rows above its summary lines in `ui_gameover_panel_portrait` (344×560), with PLAY AGAIN above TITLE.
 - **Landscape on a touch device.** The steer zone is the left panel below the HUD rows (y ≥ 260), with the pad resting at its center when not in use. In the right panel, below the draw meter: jump at (808, 370), L at (744, 460), R at (872, 460). The pause button is at the right panel's top-right corner. A layout test checks that no touch zone overlaps a HUD row or the playfield.
 
 Text that is wider than 352 px in landscape (the intro hints, the dev hint) gets a `wrap` width in portrait, applied by `placeText`.
@@ -86,11 +87,11 @@ Text that is wider than 352 px in landscape (the intro hints, the dev hint) gets
 
 `index.html`:
 - `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`.
-- `#game` is padded by `env(safe-area-inset-*)` and sized with `100dvh` (falling back to `100%`), so FIT measures the safe area.
+- `#game` is `position: fixed` with its edges at `env(safe-area-inset-*)`, so its box is the safe area. (The first idea was padding plus `100dvh`, but Phaser's FIT measures the parent's bounding box without taking padding off.)
 - `touch-action: none` on `html`, `body` and `#game`, `overscroll-behavior: none`, `user-select: none` and `-webkit-touch-callout: none`. A `contextmenu` handler on the canvas stops the long-press menu.
 - The iOS Safari `gesturestart` event is cancelled, because it ignores `user-scalable=no`.
 
-The `screenWatcher` measures `#game`'s content box, so the insets are already taken off.
+The `screenWatcher` measures `#game`'s bounding box, so the insets are already taken off.
 
 ### 7. Rotation pauses a running ride
 
@@ -98,7 +99,7 @@ The `layout` event handler in `RideScene` calls `openPause()` when the orientati
 
 ### 8. Mobile Playwright project
 
-`playwright.config.js` gets a `mobile` project on the dev server with `hasTouch: true`, `isMobile: true` and a phone user agent, running `touch.spec.js` and `layout.spec.js` at 390×844 (portrait) and 844×390 (landscape). The tests rotate with `page.setViewportSize`. Touches are sent through CDP `Input.dispatchTouchEvent` from a new `e2e/support.js` helper (`touch(page, points)`) that turns game coordinates into page coordinates the same way `clickButton` does. That supports several touch points at once, which Playwright's `page.touchscreen.tap` can't. The desktop projects keep their 960×540 viewport. `display.spec.js` adds tall window sizes and expects the portrait game size for them.
+`playwright.config.js` gets `mobile-portrait` and `mobile-landscape` projects on the dev server with `hasTouch: true`, `isMobile: true` and a phone user agent, running `touch.spec.js` and `layout.spec.js` at 390×844 (portrait) and 844×390 (landscape). The tests rotate with `page.setViewportSize`. Touches are sent through CDP `Input.dispatchTouchEvent` from new `e2e/support.js` helpers (`touchDown`, `touchMove`, `touchUp`, `tap`, `tapButton`) that turns game coordinates into page coordinates the same way `clickButton` does. That supports several touch points at once, which Playwright's `page.touchscreen.tap` can't. Lifting one finger while others stay down is a `touchEnd` that lists only that finger. A `touchMove` that leaves it out doesn't lift it. The desktop projects keep their 960×540 viewport. `display.spec.js` adds tall window sizes and expects the portrait game size for them.
 
 ## Risks / Trade-offs
 

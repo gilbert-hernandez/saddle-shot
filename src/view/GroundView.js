@@ -1,5 +1,6 @@
 import { COURSE, SUB, VIEW, trailColumnRange } from '../config/index.js';
 import { finishLine } from '../core/course.js';
+import { tallestPlayfield } from '../layout/layout.js';
 
 // Grass, trail and verges: tile sprites fixed to the screen whose texture scrolls with the camera, so
 // the tile grid lines up with the course rows in world space. The finish line (SS-9) is a row of
@@ -12,7 +13,8 @@ export default class GroundView {
   constructor(scene, { x0, course }) {
     const { tile, width } = COURSE;
     const { first, last } = trailColumnRange();
-    const height = scene.scale.height;
+    // Tall enough for any screen's playfield (SS-16), so a rotation never shows a gap.
+    const height = tallestPlayfield();
     const strip = (x, w, key) =>
       scene.add.tileSprite(x, 0, w, height, key, 0).setOrigin(0).setScrollFactor(0).setDepth(VIEW.depth.ground);
     this.grass = strip(x0, width, 'tile_grass');

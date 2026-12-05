@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTROLS } from '../src/config/controls.js';
+import { CONTROLS, RIDE_KEYS } from '../src/config/controls.js';
 import { INPUT } from '../src/core/input.js';
 import KeyboardInput from '../src/input/keyboard.js';
 
@@ -120,5 +120,58 @@ describe('keyboard input', () => {
     input.release('KeyW');
     input.press('KeyD');
     expect([input.mask(), input.mask()]).toEqual([INPUT.STEER_RIGHT, INPUT.STEER_RIGHT | INPUT.SPUR]);
+  });
+
+  it('holding a second key for a held bit is not a new press', () => {
+    const input = new KeyboardInput();
+    input.press('KeyA');
+    expect(input.mask()).toBe(INPUT.STEER_LEFT);
+    input.press('ArrowLeft');
+    expect([input.mask(), input.mask()]).toEqual([INPUT.STEER_LEFT, INPUT.STEER_LEFT]);
+  });
+});
+
+describe('touch codes in the ride input (SS-16)', () => {
+  it('maps every touch code to its engine bit', () => {
+    expect(CONTROLS.touch).toEqual({
+      TouchSteerLeft: INPUT.STEER_LEFT,
+      TouchSteerRight: INPUT.STEER_RIGHT,
+      TouchSpur: INPUT.SPUR,
+      TouchRein: INPUT.REIN,
+      TouchDrawLeft: INPUT.DRAW_LEFT,
+      TouchDrawRight: INPUT.DRAW_RIGHT,
+      TouchJump: INPUT.JUMP,
+    });
+    expect(RIDE_KEYS).toEqual({ ...CONTROLS.keys, ...CONTROLS.touch });
+  });
+
+  it('keeps one draw going while J and the L button overlap', () => {
+    const input = new KeyboardInput(RIDE_KEYS);
+    input.press('KeyJ');
+    expect(input.mask()).toBe(INPUT.DRAW_LEFT);
+    input.press('TouchDrawLeft');
+    expect(input.mask()).toBe(INPUT.DRAW_LEFT);
+    input.release('KeyJ');
+    expect([input.mask(), input.mask()]).toEqual([INPUT.DRAW_LEFT, INPUT.DRAW_LEFT]);
+    input.release('TouchDrawLeft');
+    expect(input.mask()).toBe(0);
+  });
+
+  it('keeps a touch double tap on jump as two presses', () => {
+    const input = new KeyboardInput(RIDE_KEYS);
+    input.press('TouchJump');
+    input.release('TouchJump');
+    expect(input.mask()).toBe(INPUT.JUMP);
+    input.press('TouchJump');
+    input.release('TouchJump');
+    expect([input.mask(), input.mask(), input.mask()]).toEqual([0, INPUT.JUMP, 0]);
+  });
+
+  it('drops touch codes on releaseAll', () => {
+    const input = new KeyboardInput(RIDE_KEYS);
+    input.press('TouchSteerRight');
+    input.press('TouchDrawRight');
+    input.releaseAll();
+    expect(input.mask()).toBe(0);
   });
 });

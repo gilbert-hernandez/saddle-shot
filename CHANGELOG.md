@@ -4,6 +4,25 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.1.7] - 2026-12-04
+
+Touch controls and portrait/landscape layouts (SS-16): the game plays on a phone by touch alone, held upright or on its side, and switches between the two without restarting.
+
+### Added
+
+- **Touch controls:** a thumb stick on the left (drag sideways to steer, up to spur, down to rein; come back toward the middle to change pace again), hold-to-draw L and R buttons and a jump button on the right, and a pause button. Several fingers count at once, and a touch keeps its draw or steering if it slides off. Touch presses virtual keys (`CONTROLS.touch`) in the same input as the keyboard, so masks, taps, double taps, records and replays are unchanged. The logic is pure and unit-tested (`src/input/touch.js`); `src/ui/TouchControls.js` draws it in the HUD. The stick and the L, R and jump buttons show only on phones and tablets (`src/input/touchDevice.js`); the pause button shows everywhere and also takes a mouse click.
+- **Portrait screen:** 360 wide and 640–780 tall (following the window's shape), with the HUD in a 104 px top bar, the 352 px playfield at 1×, and a 160 px touch strip. Every scene has portrait positions in `src/config/layout.js`.
+- **Switching orientation while playing:** `src/layout/screenWatcher.js` follows the window, resizes the game and announces the new layout; every scene re-places its objects through `followLayout` instead of restarting, so timers keep running and the end screen records once. A ride draws through a camera fitted to the playfield. Turning the phone during a ride opens the pause menu; a portrait height change alone (a browser bar) doesn't.
+- **Phone-ready page:** `viewport-fit=cover`, the game kept inside the safe-area insets, and no page scroll, pinch or double-tap zoom, text selection or long-press menu.
+- **Asset rows** (placeholders until delivered): `ss_ui_touch_pad.png`, `ss_ui_touch_knob.png`, `ss_ui_top_bar.png`, `ss_ui_touch_bar.png` (SS-27); `ss_ui_logo_small.png`, `ss_ui_title_bg_portrait.png`, `ss_ui_tally_panel_portrait.png`, `ss_ui_gameover_panel_portrait.png` (SS-28).
+- **Tests:** the touch tracker and stick, the touch-device flag, the screen watcher, key and touch mixed in one input, portrait layout fits at 640 and 780 tall, landscape touch zones clear of the HUD; browser tests in new `mobile-portrait` and `mobile-landscape` projects (`e2e/touch.spec.js`, `e2e/layout.spec.js`) with multi-finger touch helpers, and portrait window sizes in `e2e/display.spec.js`, where a desktop browser in a portrait window shows only the pause button and a click on it pauses.
+
+### Changed
+
+- A second key for an action already held (A then ←, or J then the L button) no longer counts as a new press for one tick.
+- The Bonus Range's intro card has its own full-screen camera; `clickButton` in `e2e/support.js` finds the camera that draws a button.
+- **`rulesVersion` stays 6**: nothing here changes a score.
+
 ## [0.1.6] - 2026-12-03
 
 HUD and game flow (SS-15): the scene loop plays as a finished demo, with a rules hint before each day, a draw meter on the HUD, a full pause menu that also opens on focus loss, popups that show the ring and multiplier, and a breakdown on the end screen.

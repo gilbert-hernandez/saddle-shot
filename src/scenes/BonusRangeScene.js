@@ -1,11 +1,12 @@
-import { DISPLAY, FLOW, RULES } from '../config/index.js';
+import { FLOW, RULES } from '../config/index.js';
 import { rangeFor } from '../core/course.js';
 import { endRange, startRange } from '../core/tournament.js';
 import Button from '../ui/Button.js';
 import { afterRange } from '../util/runFlow.js';
 import RideScene from './RideScene.js';
 import { addSceneLabel } from './sceneLabel.js';
-import { addText } from './text.js';
+import { followLayout } from '../layout/followLayout.js';
+import { addText, placeText } from './text.js';
 
 // The Bonus Range (SS-13): the day's short, timed gauntlet, ridden through RideScene like a course.
 // It opens on an intro card (BONUS RANGE, the day, the time limit) that holds the ride until START or
@@ -38,25 +39,33 @@ export default class BonusRangeScene extends RideScene {
   }
 
   /**
-   * The intro card over the waiting range. The camera doesn't move until the ride starts, so the card
-   * sits at its screen position offset by the camera's scroll.
+   * The intro card over the waiting range, drawn by a full-screen camera of its own (SS-16: the ride's
+   * camera only covers the playfield) that sees nothing but the card. It follows screen changes.
    */
   showCard() {
-    const { bonusRange } = this.layout;
-    const top = this.cameras.main.scrollY;
-    /** @param {{x: number, y: number, size?: number}} at */
-    const onScreen = (at) => ({ ...at, y: at.y + top });
     const seconds = Math.ceil(RULES.range.timeTicks / RULES.ticksPerSecond);
+    const ride = this.children.list.slice();
+    const at = { x: 0, y: 0 };
+    this.dimmer = this.add.rectangle(0, 0, 1, 1, 0x000000, 0.6).setOrigin(0);
+    this.headingText = addText(this, at, 'BONUS RANGE', { color: FLOW.accentColor });
+    this.noteText = addText(this, at, `after Day ${this.day}`, { color: FLOW.mutedColor });
+    this.timeText = addText(this, at, `${seconds} SECONDS`);
+    this.startButton = new Button(this, 0, 0, 'START', () => this.begin());
     /** @type {(import('phaser').GameObjects.GameObject & {setDepth: (depth: number) => unknown})[]} */
-    this.card = [
-      this.add.rectangle(0, top, DISPLAY.width, DISPLAY.height, 0x000000, 0.6).setOrigin(0),
-      addText(this, onScreen(bonusRange.heading), 'BONUS RANGE', { color: FLOW.accentColor }),
-      addText(this, onScreen(bonusRange.note), `after Day ${this.day}`, { color: FLOW.mutedColor }),
-      addText(this, onScreen(bonusRange.time), `${seconds} SECONDS`),
-    ];
-    this.startButton = new Button(this, bonusRange.next.x, bonusRange.next.y + top, 'START', () => this.begin());
-    this.card.push(this.startButton);
+    this.card = [this.dimmer, this.headingText, this.noteText, this.timeText, this.startButton];
     for (const item of this.card) item.setDepth(1000);
+    this.cardCamera = this.cameras.add(0, 0, 1, 1);
+    this.cardCamera.ignore(ride);
+    this.cameras.main.ignore(this.card);
+    followLayout(this, ({ bonusRange, screen }) => {
+      if (this.card.length === 0) return;
+      this.cardCamera?.setSize(screen.width, screen.height);
+      this.dimmer.setSize(screen.width, screen.height);
+      placeText(this.headingText, bonusRange.heading);
+      placeText(this.noteText, bonusRange.note);
+      placeText(this.timeText, bonusRange.time);
+      this.startButton.setPosition(bonusRange.next.x, bonusRange.next.y);
+    });
     this.input.keyboard.on('keydown-ENTER', () => this.begin());
   }
 
@@ -66,6 +75,8 @@ export default class BonusRangeScene extends RideScene {
     this.running = true;
     for (const item of this.card) item.destroy();
     this.card = [];
+    if (this.cardCamera) this.cameras.remove(this.cardCamera);
+    this.cardCamera = null;
     this.fixedStep.reset();
     this.launchHud();
   }

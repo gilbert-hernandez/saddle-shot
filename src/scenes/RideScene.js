@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
-import { DEBUG, FLOW, SUB, VIEW } from '../config/index.js';
+import { DEBUG, FLOW, RIDE_KEYS, SUB, VIEW } from '../config/index.js';
 import { step } from '../core/engine.js';
 import { createInputLog, recordInput } from '../core/replay.js';
 import { addRideEvents, createRideStats } from '../core/stats.js';
 import { bindKeyboard } from '../input/bindKeyboard.js';
 import { isAway } from '../input/presence.js';
 import KeyboardInput from '../input/keyboard.js';
-import { currentLayout } from '../layout/layout.js';
+import { followLayout } from '../layout/followLayout.js';
 import { createFixedStep } from '../util/fixedStep.js';
 import { courseOutcome, rideHandover, tournamentFrom } from '../util/runFlow.js';
 import AimView from '../view/AimView.js';
@@ -30,6 +30,9 @@ import { runSeed } from './runSeed.js';
 // `edited`, and the ride is then handed over without its inputs, so the run is not recordable.
 // SS-15: losing window focus or hiding the page opens Pause, as Esc does; a ride that starts while
 // the player is away opens Pause on its first frame, before any tick runs.
+// SS-16: the ride is drawn through a camera whose viewport is the layout's playfield, with world x
+// measured from the playfield's left edge, so a screen change only moves the camera. Turning the
+// screen between portrait and landscape opens Pause; touch reaches the input through the HUD.
 
 /** @typedef {import('../core/engine.js').State} State */
 /** @typedef {import('../core/course.js').Course} Course */
@@ -80,8 +83,7 @@ export default class RideScene extends Phaser.Scene {
   }
 
   create() {
-    this.layout = currentLayout();
-    const ctx = { x0: this.layout.course.playfield.x, course: this.course };
+    const ctx = { x0: 0, course: this.course };
     // Back to front; each piece sets its own depth too.
     this.view = {
       ground: new GroundView(this, ctx),
@@ -96,9 +98,11 @@ export default class RideScene extends Phaser.Scene {
     this.pieces = Object.values(this.view);
 
     this.cameras.main.setRoundPixels(true);
-    this.anchorY = anchorFor(this.engine.rider.pace, this.layout);
+    /** @type {import('../layout/layout.js').Layout | null} */
+    this.layout = null;
+    followLayout(this, (layout) => this.place(layout));
 
-    this.keyboard = new KeyboardInput();
+    this.keyboard = new KeyboardInput(RIDE_KEYS);
     bindKeyboard(this, this.keyboard);
     this.input.keyboard.on('keydown-ESC', () => this.openPause());
     this.pauseOnFocusLoss();
@@ -106,6 +110,22 @@ export default class RideScene extends Phaser.Scene {
     if (this.running) this.launchHud();
     /** Open Pause on the first frame, before any tick: the ride started while the player was away. */
     this.pauseFirst = this.running && isAway();
+  }
+
+  /**
+   * Fit the camera to the layout's playfield. A new orientation snaps the rider to its new height,
+   * redraws (the ride may be paused) and opens Pause; a new portrait height alone just re-places.
+   * @param {import('../layout/layout.js').Layout} layout
+   */
+  place(layout) {
+    const turned = this.layout !== null && this.layout.screen.orientation !== layout.screen.orientation;
+    const first = this.layout === null;
+    this.layout = layout;
+    const { x, y, width, height } = layout.course.playfield;
+    this.cameras.main.setViewport(x, y, width, height);
+    if (first || turned) this.anchorY = anchorFor(this.engine.rider.pace, layout);
+    if (!first) this.draw(0);
+    if (turned) this.openPause();
   }
 
   /** Focus loss and a hidden page open Pause while the ride runs (openPause ignores them otherwise). */
@@ -175,7 +195,7 @@ export default class RideScene extends Phaser.Scene {
     this.anchorY = easeToward(this.anchorY, anchorFor(rider.pace, this.layout), delta, VIEW.camera.easeMs);
     const top = cameraScrollY(scrolled, this.anchorY);
     this.cameras.main.scrollY = top;
-    const frame = { now: this.time.now, scrolled, view: { top, bottom: top + this.scale.height } };
+    const frame = { now: this.time.now, scrolled, view: { top, bottom: top + this.cameras.main.height } };
     for (const piece of this.pieces) piece.update(this.engine, frame);
   }
 

@@ -1,9 +1,12 @@
 // Screen sizes and where everything goes, in game pixels. (x, y) is the center of text, buttons and
-// panels; `bottom` instead of `y` is measured up from the screen's bottom edge.
-// Read it through src/layout/layout.js. Only landscape has positions until SS-16 adds portrait.
+// panels; `bottom` instead of `y` is measured up from the screen's bottom edge, so it follows the
+// portrait height. `wrap` is the width text wraps at. Read it through src/layout/layout.js.
+// SS-16: both screens have positions. The playfield is the exception to the centers rule: (x, y) is
+// its top-left corner, and its height is what is left of the screen after `below` px under it. The
+// rider heights are measured up from the playfield's bottom edge.
 export const SCREENS = {
   landscape: { width: 960, height: 540 },
-  // Portrait is as tall as the window's shape allows, within these (SS-16).
+  // Portrait is as tall as the window's shape allows, within these.
   portrait: { width: 360, minHeight: 640, maxHeight: 780 },
 };
 
@@ -28,7 +31,7 @@ export const LAYOUT = {
     // The rider's height on screen per pace, inside the bottom third (bottom <= 180): faster paces sit
     // lower so more of the course ahead shows. The camera eases between them (SS-8).
     course: {
-      playfield: { x: 304, y: 0 },
+      playfield: { x: 304, y: 0, width: 352, below: 0 },
       rider: { trot: { bottom: 168 }, canter: { bottom: 132 }, gallop: { bottom: 96 } },
     },
     ui: {
@@ -84,6 +87,94 @@ export const LAYOUT = {
       summary: { x: 520, y: 210, size: 14, spacing: 20, max: 7 },
       again: { x: 380, y: 424 },
       title: { x: 580, y: 424 },
+    },
+    // Touch controls (SS-16), drawn on touch devices only: the steer zone fills the left panel under
+    // the HUD rows, the buttons sit in the right panel under the draw meter. `hit` is the touch area's
+    // side; the stick rests at `pad` when not held.
+    touch: {
+      steer: { x: 152, y: 400, width: 304, height: 280 },
+      pad: { x: 152, y: 410 },
+      jump: { x: 808, y: 370, hit: 72 },
+      drawLeft: { x: 744, y: 460, hit: 72 },
+      drawRight: { x: 872, y: 460, hit: 72 },
+      pause: { x: 936, y: 24, hit: 40 },
+    },
+  },
+
+  // Portrait (SS-16): 360 wide, 640 to 780 tall. A HUD top bar, the playfield at 1× and a touch
+  // controls strip at the bottom. Menus stack in one column. Checked at both heights in
+  // tests/layout.test.js.
+  portrait: {
+    preload: { bar: { x: 180, y: 320, width: 280, height: 16 }, text: { x: 180, y: 296, size: 16 } },
+    title: {
+      logo: { x: 180, y: 170, size: 40, small: true },
+      start: { x: 180, y: 320 },
+      best: { x: 180, y: 384, size: 16 },
+      hint: { x: 180, y: 440, size: 12, wrap: 320 },
+      debugHint: { x: 180, y: 500, size: 10, wrap: 320 },
+      version: { x: 8, bottom: 8, size: 12 },
+    },
+    courseIntro: {
+      day: { x: 180, y: 220, size: 48 },
+      subtitle: { x: 180, y: 280, size: 18 },
+      hint: { x: 180, y: 340, size: 16, wrap: 320 },
+    },
+    course: {
+      playfield: { x: 4, y: 104, width: 352, below: 160 },
+      rider: { trot: { bottom: 112 }, canter: { bottom: 92 }, gallop: { bottom: 72 } },
+    },
+    ui: {
+      topBar: { x: 180, y: 52, width: 360, height: 104 },
+      touchBar: { x: 180, bottom: 80, width: 360, height: 160 },
+      day: { x: 44, y: 16, size: 16 },
+      score: { x: 156, y: 16, size: 16 },
+      horseshoes: { x: 56, y: 42, spacing: 18 },
+      quiver: { x: 276, y: 16, size: 14, icon: -52 },
+      pace: { x: 192, y: 42, size: 14, icon: -44 },
+      crowd: { x: 288, y: 42, size: 14 },
+      crowdMeter: { x: 88, y: 66 },
+      volley: { x: 104, y: 90, size: 12 },
+      drawLabel: { x: 212, y: 66, size: 12 },
+      drawMeter: { x: 292, y: 66, scale: 1 },
+      timer: { x: 276, y: 90, size: 14 },
+    },
+    pause: {
+      heading: { x: 180, y: 150, size: 40 },
+      resume: { x: 180, y: 240 },
+      restart: { x: 180, y: 300 },
+      quit: { x: 180, y: 360 },
+    },
+    bonusRange: {
+      heading: { x: 180, y: 190, size: 32 },
+      note: { x: 180, y: 240, size: 16 },
+      time: { x: 180, y: 280, size: 20 },
+      next: { x: 180, y: 360 },
+    },
+    tally: {
+      panel: { x: 180, y: 320 },
+      heading: { x: 180, y: 196, size: 24 },
+      lines: { x: 180, y: 224, size: 12, spacing: 17, max: 10 },
+      next: { x: 180, y: 434 },
+    },
+    gameOver: {
+      panel: { x: 180, y: 320 },
+      heading: { x: 180, y: 72, size: 28 },
+      score: { x: 180, y: 108, size: 20 },
+      best: { x: 180, y: 134, size: 14 },
+      days: { x: 180, y: 164, size: 12, spacing: 17, max: 8 },
+      summary: { x: 60, y: 306, size: 12, spacing: 17, max: 7 },
+      again: { x: 180, y: 480 },
+      title: { x: 180, y: 540 },
+    },
+    // The touch controls fill the strip under the playfield: the steer zone is its left half; L and R
+    // side by side at the bottom right, jump above and between them. Pause sits in the top bar.
+    touch: {
+      steer: { x: 90, bottom: 80, width: 180, height: 160 },
+      pad: { x: 90, bottom: 80 },
+      jump: { x: 264, bottom: 116, hit: 72 },
+      drawLeft: { x: 222, bottom: 44, hit: 72 },
+      drawRight: { x: 306, bottom: 44, hit: 72 },
+      pause: { x: 340, y: 20, hit: 32 },
     },
   },
 };

@@ -26,7 +26,7 @@ SS-21 (style guide, palette, concept and the 960×540 / 360×780 mock-ups) is no
 
 ## Asset list
 
-Sizes are per frame (W×H). The playfield is 352 px wide (11 tiles: a 3-tile trail with verges either side); in landscape the HUD side panels are 304 px wide.
+Sizes are per frame (W×H). The playfield is 352 px wide (11 tiles: a 3-tile trail with verges either side); in landscape the HUD side panels are 304 px wide. Portrait (SS-16) is 360 wide and 640–780 tall: a 104 px HUD top bar, the playfield, and a 160 px touch controls strip at the bottom. Its panels are 344 px wide.
 
 ### SS-22: Archer on horse
 
@@ -99,28 +99,36 @@ Sizes are per frame (W×H). The playfield is 352 px wide (11 tiles: a 3-tile tra
 
 ### SS-27: UI kit
 
-| Ticket | File                         | Size    | Frames | Notes                                                                 |
-| ------ | ---------------------------- | ------- | ------ | --------------------------------------------------------------------- |
-| SS-27  | `ss_ui_side_panel.png`       | 304×540 | 1      | Landscape HUD panel background, left and right of the course (opaque) |
-| SS-27  | `ss_ui_draw_frame.png`       | 64×12   | 1      | Draw-strength meter frame                                             |
-| SS-27  | `ss_ui_draw_fill.png`        | 60×8    | 1      | Draw-strength meter fill; cropped from the left in game               |
-| SS-27  | `ss_ui_aim_marker.png`       | 16×16   | 1      | Aim marker on the ground where a release would land; centered, small  |
-| SS-27  | `ss_ui_crowd_frame.png`      | 160×16  | 1      | Crowd meter frame                                                     |
-| SS-27  | `ss_ui_crowd_fill.png`       | 156×12  | 1      | Crowd meter fill; cropped from the left in game                       |
-| SS-27  | `ss_ui_icon_arrow.png`       | 16×16   | 1      | One arrow in the quiver count                                         |
-| SS-27  | `ss_ui_icon_horseshoe.png`   | 16×16   | 1      | One horseshoe (life)                                                  |
-| SS-27  | `ss_ui_icon_pace.png`        | 16×16   | 3      | Pace indicator: trot, canter, gallop                                  |
-| SS-27  | `ss_ui_button.png`           | 160×48  | 3      | Menu button: normal, hover, pressed. Text is added by the game        |
-| SS-27  | `ss_ui_touch_draw_left.png`  | 64×64   | 2      | Touch hold-to-draw L button: up, held                                 |
-| SS-27  | `ss_ui_touch_draw_right.png` | 64×64   | 2      | Touch hold-to-draw R button: up, held                                 |
-| SS-27  | `ss_ui_touch_jump.png`       | 64×64   | 2      | Touch jump button: up, held                                           |
-| SS-27  | `ss_ui_touch_pause.png`      | 32×32   | 1      | Touch pause button                                                    |
+| Ticket | File                         | Size    | Frames | Notes                                                                  |
+| ------ | ---------------------------- | ------- | ------ | ---------------------------------------------------------------------- |
+| SS-27  | `ss_ui_side_panel.png`       | 304×540 | 1      | Landscape HUD panel background, left and right of the course (opaque)  |
+| SS-27  | `ss_ui_draw_frame.png`       | 64×12   | 1      | Draw-strength meter frame                                              |
+| SS-27  | `ss_ui_draw_fill.png`        | 60×8    | 1      | Draw-strength meter fill; cropped from the left in game                |
+| SS-27  | `ss_ui_aim_marker.png`       | 16×16   | 1      | Aim marker on the ground where a release would land; centered, small   |
+| SS-27  | `ss_ui_crowd_frame.png`      | 160×16  | 1      | Crowd meter frame                                                      |
+| SS-27  | `ss_ui_crowd_fill.png`       | 156×12  | 1      | Crowd meter fill; cropped from the left in game                        |
+| SS-27  | `ss_ui_icon_arrow.png`       | 16×16   | 1      | One arrow in the quiver count                                          |
+| SS-27  | `ss_ui_icon_horseshoe.png`   | 16×16   | 1      | One horseshoe (life)                                                   |
+| SS-27  | `ss_ui_icon_pace.png`        | 16×16   | 3      | Pace indicator: trot, canter, gallop                                   |
+| SS-27  | `ss_ui_button.png`           | 160×48  | 3      | Menu button: normal, hover, pressed. Text is added by the game         |
+| SS-27  | `ss_ui_touch_draw_left.png`  | 64×64   | 2      | Touch hold-to-draw L button: up, held                                  |
+| SS-27  | `ss_ui_touch_draw_right.png` | 64×64   | 2      | Touch hold-to-draw R button: up, held                                  |
+| SS-27  | `ss_ui_touch_jump.png`       | 64×64   | 2      | Touch jump button: up, held                                            |
+| SS-27  | `ss_ui_touch_pause.png`      | 32×32   | 1      | Touch pause button                                                     |
+| SS-27  | `ss_ui_touch_pad.png`        | 96×96   | 1      | Touch steer pad: the ring the thumb stick moves in                     |
+| SS-27  | `ss_ui_touch_knob.png`       | 32×32   | 1      | Touch steer knob, drawn under the thumb inside the pad                 |
+| SS-27  | `ss_ui_top_bar.png`          | 360×104 | 1      | Portrait HUD top bar background, above the playfield (opaque)          |
+| SS-27  | `ss_ui_touch_bar.png`        | 360×160 | 1      | Portrait touch controls strip background, under the playfield (opaque) |
 
 ### SS-28: Title, tally and game over
 
-| Ticket | File                       | Size    | Frames | Notes                                                                                                                    |
-| ------ | -------------------------- | ------- | ------ | ------------------------------------------------------------------------------------------------------------------------ |
-| SS-28  | `ss_ui_logo.png`           | 480×160 | 1      | Saddle Shot logo (transparent)                                                                                           |
-| SS-28  | `ss_ui_title_bg.png`       | 960×540 | 1      | Title screen background (opaque)                                                                                         |
-| SS-28  | `ss_ui_tally_panel.png`    | 400×300 | 1      | Course tally panel. Text is added by the game                                                                            |
-| SS-28  | `ss_ui_gameover_panel.png` | 600×420 | 1      | Game over / tournament won panel, with room for the per-day breakdown and run summary (SS-15). Text is added by the game |
+| Ticket | File                                | Size    | Frames | Notes                                                                                                                      |
+| ------ | ----------------------------------- | ------- | ------ | -------------------------------------------------------------------------------------------------------------------------- |
+| SS-28  | `ss_ui_logo.png`                    | 480×160 | 1      | Saddle Shot logo (transparent)                                                                                             |
+| SS-28  | `ss_ui_logo_small.png`              | 240×80  | 1      | Small Saddle Shot logo for the portrait title screen (transparent)                                                         |
+| SS-28  | `ss_ui_title_bg.png`                | 960×540 | 1      | Title screen background (opaque)                                                                                           |
+| SS-28  | `ss_ui_title_bg_portrait.png`       | 360×780 | 1      | Portrait title screen background (opaque); the bottom is cut off on screens shorter than 780                               |
+| SS-28  | `ss_ui_tally_panel.png`             | 400×300 | 1      | Course tally panel. Text is added by the game                                                                              |
+| SS-28  | `ss_ui_gameover_panel.png`          | 600×420 | 1      | Game over / tournament won panel, with room for the per-day breakdown and run summary (SS-15). Text is added by the game   |
+| SS-28  | `ss_ui_tally_panel_portrait.png`    | 344×300 | 1      | Portrait course tally panel (SS-16). Text is added by the game                                                             |
+| SS-28  | `ss_ui_gameover_panel_portrait.png` | 344×560 | 1      | Portrait game over / tournament won panel (SS-16): breakdown above the summary, buttons stacked. Text is added by the game |

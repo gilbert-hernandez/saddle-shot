@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
-import { DISPLAY, FLOW } from '../config/index.js';
-import { currentLayout } from '../layout/layout.js';
+import { FLOW } from '../config/index.js';
+import { followLayout } from '../layout/followLayout.js';
 import { createTournament } from '../core/tournament.js';
 import Button from '../ui/Button.js';
 import { runSeed } from './runSeed.js';
 import { addSceneLabel } from './sceneLabel.js';
-import { addText } from './text.js';
+import { addText, placeText } from './text.js';
 
 // Launched by a ride (Course, or BonusRange in SS-13), which is paused underneath along with its HUD:
 // by Esc, or by focus loss (SS-15). RESUME (or Esc) carries on; RESTART (SS-15) abandons the run for a
@@ -22,17 +22,24 @@ export default class PauseScene extends Phaser.Scene {
   }
 
   create() {
-    const { pause } = currentLayout();
     this.ready = false;
     this.left = false;
-    this.add.rectangle(0, 0, DISPLAY.width, DISPLAY.height, 0x000000, 0.7).setOrigin(0);
-    addText(this, pause.heading, 'PAUSED');
+    this.dimmer = this.add.rectangle(0, 0, 1, 1, 0x000000, 0.7).setOrigin(0);
+    this.headingText = addText(this, { x: 0, y: 0 }, 'PAUSED');
     const labels = FLOW.pause;
-    this.resumeButton = new Button(this, pause.resume.x, pause.resume.y, labels.resume, () => this.resume());
-    this.restartButton = new Button(this, pause.restart.x, pause.restart.y, labels.restart, () =>
+    this.resumeButton = new Button(this, 0, 0, labels.resume, () => this.resume());
+    this.restartButton = new Button(this, 0, 0, labels.restart, () =>
       this.abandon('CourseIntro', { tournament: createTournament(runSeed()) }),
     );
-    this.quitButton = new Button(this, pause.quit.x, pause.quit.y, labels.quit, () => this.abandon('Title'));
+    this.quitButton = new Button(this, 0, 0, labels.quit, () => this.abandon('Title'));
+    // SS-16: placed for the screen in use, and again on a screen change (a rotation opens Pause).
+    followLayout(this, ({ pause, screen }) => {
+      this.dimmer.setSize(screen.width, screen.height);
+      placeText(this.headingText, pause.heading);
+      this.resumeButton.setPosition(pause.resume.x, pause.resume.y);
+      this.restartButton.setPosition(pause.restart.x, pause.restart.y);
+      this.quitButton.setPosition(pause.quit.x, pause.quit.y);
+    });
     addSceneLabel(this)?.setY(36);
     this.input.keyboard.on('keydown-ESC', () => {
       if (this.ready) this.resume();

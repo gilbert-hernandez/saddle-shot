@@ -108,12 +108,20 @@ export const MANIFEST = [
   ...SIDES.map((side) => sheet(`ss_ui_touch_draw_${side}.png`, 64, 64, 2, 'SS-27')),
   sheet('ss_ui_touch_jump.png', 64, 64, 2, 'SS-27'),
   image('ss_ui_touch_pause.png', 32, 32, 'SS-27'),
+  image('ss_ui_touch_pad.png', 96, 96, 'SS-27'),
+  image('ss_ui_touch_knob.png', 32, 32, 'SS-27'),
+  image('ss_ui_top_bar.png', 360, 104, 'SS-27'),
+  image('ss_ui_touch_bar.png', 360, 160, 'SS-27'),
 
   // SS-28 Title, tally and game over
   image('ss_ui_logo.png', 480, 160, 'SS-28'),
+  image('ss_ui_logo_small.png', 240, 80, 'SS-28'),
   image('ss_ui_title_bg.png', 960, 540, 'SS-28'),
+  image('ss_ui_title_bg_portrait.png', 360, 780, 'SS-28'),
   image('ss_ui_tally_panel.png', 400, 300, 'SS-28'),
   image('ss_ui_gameover_panel.png', 600, 420, 'SS-28'),
+  image('ss_ui_tally_panel_portrait.png', 344, 300, 'SS-28'),
+  image('ss_ui_gameover_panel_portrait.png', 344, 560, 'SS-28'),
 ];
 
 /** Look up an entry by key (throws on typos so they surface immediately). */

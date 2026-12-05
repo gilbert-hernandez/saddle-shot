@@ -1,43 +1,59 @@
 import Phaser from 'phaser';
 import { DEBUG, FLOW, RULES_VERSION } from '../config/index.js';
-import { currentLayout } from '../layout/layout.js';
+import { followLayout } from '../layout/followLayout.js';
 import { createTournament } from '../core/tournament.js';
 import { showBest } from '../score/scores.js';
 import Button from '../ui/Button.js';
 import { versionLabel } from '../util/version.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { runSeed } from './runSeed.js';
-import { addText, isPlaceholder } from './text.js';
+import { addText, isPlaceholder, placeText } from './text.js';
 
+// SS-16: everything is placed by `place`, for landscape or portrait, again on every screen change.
 export default class TitleScene extends Phaser.Scene {
   constructor() {
     super('Title');
   }
 
   create() {
-    const { title } = currentLayout();
     const muted = { color: FLOW.mutedColor };
+    const at = { x: 0, y: 0 };
 
-    if (!isPlaceholder(this, 'ui_title_bg')) this.add.image(0, 0, 'ui_title_bg').setOrigin(0);
-    if (isPlaceholder(this, 'ui_logo')) addText(this, title.logo, 'SADDLE SHOT', { color: FLOW.accentColor });
-    else this.add.image(title.logo.x, title.logo.y, 'ui_logo');
-    this.startButton = new Button(this, title.start.x, title.start.y, 'START', () => this.start());
+    this.background = this.add.image(0, 0, 'ui_title_bg').setOrigin(0);
+    this.logoText = addText(this, at, 'SADDLE SHOT', { color: FLOW.accentColor });
+    this.logoImage = this.add.image(0, 0, 'ui_logo');
+    this.startButton = new Button(this, 0, 0, 'START', () => this.start());
     // The best in this rules version's score mode (SS-14), when one can be read.
     const best = showBest(RULES_VERSION);
-    this.bestText =
-      best === null ? null : addText(this, title.best, `${FLOW.best} ${best}`, { color: FLOW.accentColor });
-    addText(this, title.hint, FLOW.hint, muted);
-    if (DEBUG.enabled) addText(this, title.debugHint, `dev: ${DEBUG.hint}`, muted);
+    this.bestText = best === null ? null : addText(this, at, `${FLOW.best} ${best}`, { color: FLOW.accentColor });
+    this.hintText = addText(this, at, FLOW.hint, muted);
+    this.debugText = DEBUG.enabled ? addText(this, at, `dev: ${DEBUG.hint}`, muted) : null;
     this.versionText = this.add
-      .text(title.version.x, title.version.y, versionLabel(__APP_VERSION__, __APP_COMMIT__, import.meta.env.DEV), {
+      .text(0, 0, versionLabel(__APP_VERSION__, __APP_COMMIT__, import.meta.env.DEV), {
         fontFamily: FLOW.fontFamily,
-        fontSize: `${title.version.size}px`,
         color: FLOW.mutedColor,
       })
       .setOrigin(0, 1);
+    followLayout(this, (layout) => this.place(layout));
     addSceneLabel(this);
     this.input.keyboard.on('keydown-ENTER', () => this.start());
     this.input.keyboard.on('keydown-SPACE', () => this.start());
+  }
+
+  /** @param {import('../layout/layout.js').Layout} layout */
+  place({ title, screen }) {
+    const portrait = screen.orientation === 'portrait';
+    const background = portrait ? 'ui_title_bg_portrait' : 'ui_title_bg';
+    this.background.setTexture(background).setVisible(!isPlaceholder(this, background));
+    const logo = title.logo.small ? 'ui_logo_small' : 'ui_logo';
+    const art = !isPlaceholder(this, logo);
+    this.logoImage.setTexture(logo).setPosition(title.logo.x, title.logo.y).setVisible(art);
+    placeText(this.logoText, title.logo).setVisible(!art);
+    this.startButton.setPosition(title.start.x, title.start.y);
+    if (this.bestText) placeText(this.bestText, title.best);
+    placeText(this.hintText, title.hint);
+    if (this.debugText) placeText(this.debugText, title.debugHint);
+    this.versionText.setPosition(title.version.x, title.version.y).setFontSize(title.version.size);
   }
 
   start() {

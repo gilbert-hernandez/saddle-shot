@@ -25,6 +25,7 @@ export default class PreloadScene extends Phaser.Scene {
   }
 
   createProgressBar() {
+    // Loading is too short to follow a rotation; it is placed once for the screen in use.
     const { bar, text } = currentLayout().preload;
     const [x, y] = [bar.x - bar.width / 2, bar.y];
     addText(this, text, 'Loading...');

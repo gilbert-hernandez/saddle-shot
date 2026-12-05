@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DEBUG, FLOW, RULES_VERSION } from '../config/index.js';
-import { currentLayout } from '../layout/layout.js';
+import { followLayout } from '../layout/followLayout.js';
 import { runRecord } from '../core/record.js';
 import { createTournament } from '../core/tournament.js';
 import { bestLine, readLastRecord, recordFileName, recordRun, showBest } from '../score/scores.js';
@@ -8,7 +8,7 @@ import Button from '../ui/Button.js';
 import { endBreakdown } from '../util/runFlow.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { runSeed } from './runSeed.js';
-import { addText, isPlaceholder } from './text.js';
+import { addText, isPlaceholder, placeText } from './text.js';
 
 // The end screen: how the run ended (GAME OVER or TOURNAMENT WON), the run score and the best line,
 // from the tournament (SS-12), then PLAY AGAIN (or Enter) for a new tournament, or TITLE.
@@ -16,7 +16,9 @@ import { addText, isPlaceholder } from './text.js';
 // and posted to the Arcade page when framed) and the end screen shows NEW BEST or BEST. A run that
 // isn't recordable records nothing and only shows the saved best. In dev builds, R saves the last
 // run record as a JSON file. SS-15: the run breakdown, a row per day ridden on the left and the run
-// summary on the right, with PLAY AGAIN and TITLE side by side under it.
+// summary on the right, with PLAY AGAIN and TITLE side by side under it. SS-16: in portrait the
+// summary goes under the day rows and the buttons stack; a screen change re-places everything and
+// never records again (recording happens once, in init).
 
 /** @typedef {'lost' | 'won'} Result */
 
@@ -40,26 +42,39 @@ export default class GameOverScene extends Phaser.Scene {
   }
 
   create() {
-    const { gameOver } = currentLayout();
-    const panel = this.add.image(gameOver.panel.x, gameOver.panel.y, 'ui_gameover_panel');
-    if (isPlaceholder(this, 'ui_gameover_panel')) panel.setTint(FLOW.panelTint);
-    this.headingText = addText(this, gameOver.heading, FLOW.endHeadings[this.result], { color: FLOW.accentColor });
-    this.scoreText = addText(this, gameOver.score, `SCORE ${this.score}`);
+    const at = { x: 0, y: 0 };
+    this.panel = this.add.image(0, 0, 'ui_gameover_panel');
+    this.headingText = addText(this, at, FLOW.endHeadings[this.result], { color: FLOW.accentColor });
+    this.scoreText = addText(this, at, `SCORE ${this.score}`);
     const best = bestLine(this.recorded, FLOW);
-    this.bestText = best === null ? null : addText(this, gameOver.best, best, { color: FLOW.accentColor });
-    const { days, summary } = gameOver;
-    /** @param {{x: number, y: number, size: number, spacing: number}} at @param {number} i */
-    const line = (at, i) => ({ ...at, y: at.y + i * at.spacing });
+    this.bestText = best === null ? null : addText(this, at, best, { color: FLOW.accentColor });
     const rows = this.breakdown ? [this.breakdown.header, ...this.breakdown.days] : [];
-    this.dayTexts = rows.map((row, i) => addText(this, line(days, i), row, i === 0 ? { color: FLOW.mutedColor } : {}));
-    this.summaryTexts = (this.breakdown?.summary ?? []).map((text, i) =>
-      addText(this, line(summary, i), text).setOrigin(0, 0.5),
-    );
-    this.againButton = new Button(this, gameOver.again.x, gameOver.again.y, 'PLAY AGAIN', () => this.playAgain());
-    this.titleButton = new Button(this, gameOver.title.x, gameOver.title.y, 'TITLE', () => this.leave('Title'));
+    this.dayTexts = rows.map((row, i) => addText(this, at, row, i === 0 ? { color: FLOW.mutedColor } : {}));
+    this.summaryTexts = (this.breakdown?.summary ?? []).map((text) => addText(this, at, text).setOrigin(0, 0.5));
+    this.againButton = new Button(this, 0, 0, 'PLAY AGAIN', () => this.playAgain());
+    this.titleButton = new Button(this, 0, 0, 'TITLE', () => this.leave('Title'));
+    followLayout(this, (layout) => this.place(layout));
     addSceneLabel(this);
     this.input.keyboard.on('keydown-ENTER', () => this.playAgain());
     if (DEBUG.enabled) this.input.keyboard.on(`keydown-${DEBUG.keys.record}`, () => this.downloadRecord());
+  }
+
+  /** @param {import('../layout/layout.js').Layout} layout */
+  place({ gameOver, screen }) {
+    const key = screen.orientation === 'portrait' ? 'ui_gameover_panel_portrait' : 'ui_gameover_panel';
+    this.panel.setTexture(key).setPosition(gameOver.panel.x, gameOver.panel.y);
+    if (isPlaceholder(this, key)) this.panel.setTint(FLOW.panelTint);
+    else this.panel.clearTint();
+    placeText(this.headingText, gameOver.heading);
+    placeText(this.scoreText, gameOver.score);
+    if (this.bestText) placeText(this.bestText, gameOver.best);
+    const { days, summary } = gameOver;
+    /** @param {{x: number, y: number, size: number, spacing: number}} row @param {number} i */
+    const line = (row, i) => ({ ...row, y: row.y + i * row.spacing });
+    this.dayTexts.forEach((text, i) => placeText(text, line(days, i)));
+    this.summaryTexts.forEach((text, i) => placeText(text, line(summary, i)).setAlign('left'));
+    this.againButton.setPosition(gameOver.again.x, gameOver.again.y);
+    this.titleButton.setPosition(gameOver.title.x, gameOver.title.y);
   }
 
   /** Dev key R: save the last run record as a JSON file, when there is one. */
