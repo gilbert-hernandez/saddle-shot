@@ -8,7 +8,8 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The e2e run takes about 15 minutes with the real art (SS-17), most of it software WebGL.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
 
