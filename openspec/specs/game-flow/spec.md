@@ -140,7 +140,7 @@ The Bonus Range SHALL open on an intro card showing BONUS RANGE, the day and the
 - **THEN** the range and its timer stop while paused and continue afterwards
 
 ### Requirement: Pause menu
-During a running course or Bonus Range, Esc SHALL open the pause menu over the stopped ride and its HUD, showing PAUSED and the buttons RESUME, RESTART and QUIT. RESUME, or Esc once the menu has been open for a configured short time, SHALL close the menu and continue the ride from where it stopped. RESTART SHALL abandon the run and start a new tournament at the Day 1 course intro with a new run seed (the URL seed in development builds). QUIT SHALL abandon the run and return to the title screen. A run abandoned by RESTART or QUIT SHALL record no score and leave no run record.
+During a running course or Bonus Range, Esc SHALL open the pause menu over the stopped ride and its HUD, showing PAUSED and the buttons RESUME, RESTART, QUIT and SOUND. RESUME, or Esc once the menu has been open for a configured short time, SHALL close the menu and continue the ride from where it stopped. RESTART SHALL abandon the run and start a new tournament at the Day 1 course intro with a new run seed (the URL seed in development builds). QUIT SHALL abandon the run and return to the title screen. A run abandoned by RESTART or QUIT SHALL record no score and leave no run record. SOUND SHALL toggle sound on and off as the sound capability's mute toggle describes, and SHALL leave the menu open.
 
 The pause menu SHALL also open, as if Esc had been pressed, when the window loses focus or the page is hidden while a course or Bonus Range is running. If the window lost focus or the page was hidden and has not got it back by the time a course or Bonus Range starts, the pause menu SHALL open on that ride's first frame. Focus loss SHALL do nothing on the Bonus Range's intro card, on screens that aren't rides, or while the pause menu is already open.
 
@@ -148,7 +148,11 @@ The pause menu SHALL also open, as if Esc had been pressed, when the screen swit
 
 #### Scenario: Menu buttons
 - **WHEN** the player presses Esc during a course
-- **THEN** the course and its HUD stop, and PAUSED, RESUME, RESTART and QUIT show
+- **THEN** the course and its HUD stop, and PAUSED, RESUME, RESTART, QUIT and SOUND show
+
+#### Scenario: Sound toggled while paused
+- **WHEN** the player presses SOUND: ON in the pause menu
+- **THEN** the button reads SOUND: OFF, the menu stays open, and RESUME continues the course from the same tick
 
 #### Scenario: Restart
 - **WHEN** the player presses RESTART while paused on Day 3 with a run score of 600
