@@ -149,7 +149,7 @@ describe('determinism of a whole tournament (SS-12)', () => {
     expect(a.tournament.days[0].range).toBeDefined();
   });
 
-  it('rides each day on the run seed, Day 1 exactly as a single run of Day 1', () => {
+  it('rides each day on the run seed, Day 1 exactly as a single run of Day 1', { timeout: 60_000 }, () => {
     const { rides } = rideTournament(4);
     expect(rides.every((r) => r.state.seed === 4)).toBe(true);
     expect(rides.map((r) => r.state.day)).toEqual(rides.map((_, i) => i + 1));

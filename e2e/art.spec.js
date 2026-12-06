@@ -93,6 +93,8 @@ test("a swinging target's frame follows its swing", async ({ page }) => {
     });
   const frames = new Set();
   for (let i = 0; i < 20; i += 1) {
+    // Keep the target in view on slow frames: the frame follows the tick, not the distance.
+    await rideTo(page, 24, 4);
     const r = await read();
     expect(r.frame, `tick ${r.tick}`).toBe(r.expected);
     frames.add(r.frame);
