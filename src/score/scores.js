@@ -4,7 +4,7 @@ import { loadBest, recordScore } from './arcadeScores.js';
 
 // High scores (SS-14) through Arcade Scores v1: the only module that talks to the copied Arcade client
 // (src/score/arcadeScores.js, never edited here). Bests are kept per mode, and the mode is the rules
-// version (`tournament-r6`), so scores made under different rules never meet. Each recorded run goes to
+// version (`tournament-r7` since SS-18), so scores made under different rules never meet. Each recorded run goes to
 // the client, which stores it and posts it to the Arcade page when the game is framed by it. The full
 // run record is too big for the protocol's `stats`, so the last one stays in the game's own key.
 
