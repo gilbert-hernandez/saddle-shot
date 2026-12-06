@@ -47,9 +47,11 @@ describe('still obstacles', () => {
     expect(crash).toEqual({ type: 'crashed', tick: state.tick - 1, kind, horseshoes: 2 });
     expect(state.horseshoes).toBe(2);
     expect(state.rider.crash).toBe(RULES.crash.ticks);
-    // The hit comes as the boxes first overlap: just short of the row.
-    expect(state.world.distance).toBeLessThan(ROW);
-    expect(state.world.distance).toBeGreaterThan(ROW - TILE);
+    // The hit comes as the boxes first overlap: the rider's front reaching the box's bottom (SS-18:
+    // boxes fitted to the art, so a fence's rail sits mid-row), on the tick that rides past it.
+    const meet = ROW + (RULES.obstacles.boxes[kind].bottom - RULES.obstacles.rider.front) * SUB;
+    expect(state.world.distance).toBeGreaterThan(meet);
+    expect(state.world.distance).toBeLessThanOrEqual(meet + RULES.paceSpeeds[0]);
   });
 
   it.each(['h', 'b', 'c', 'q'])('lets the rider pass %s in the next lane', (symbol) => {

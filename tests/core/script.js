@@ -57,4 +57,5 @@ export const SCRIPT_SEED = 12345;
 // SS-11: special targets (rules version 4); only the recorded rules version moved it.
 // SS-12: tournament, faster rivals (rules version 5); only the recorded rules version moved it.
 // SS-13: Bonus Range (rules version 6); only the recorded rules version moved it.
-export const SCRIPT_FINGERPRINT = 3506777370;
+// SS-18: obstacle boxes fitted to the art (rules version 7).
+export const SCRIPT_FINGERPRINT = 3517086952;

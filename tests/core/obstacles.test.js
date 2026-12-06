@@ -133,7 +133,8 @@ describe('moving obstacles', () => {
   });
 
   it('searches enough rows to find the fastest rival in the day table while it overlaps the rider (SS-12)', () => {
-    expect(rivalReach({ num: 1, den: 2 })).toEqual({ before: 16 * SUB, after: 112 * SUB });
+    // From the rival's box (SS-18: 2..46 px) and the rider's (12 px either way).
+    expect(rivalReach({ num: 1, den: 2 })).toEqual({ before: 20 * SUB, after: 116 * SUB });
     for (const [i, day] of DAYS.entries()) {
       const { before, after } = rivalReach(day.rival);
       // The rider's row is floor(distance / TILE): the furthest rows it can be from the rival's row

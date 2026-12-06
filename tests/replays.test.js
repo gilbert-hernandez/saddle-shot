@@ -44,7 +44,7 @@ describe('stored run records', () => {
     expect(checkStored(old)).toEqual({
       checked: [],
       changed: [],
-      skipped: ['best.json (rules version 5)', 'lost.json (rules version 5)'],
+      skipped: [`best.json (rules version ${RULES_VERSION - 1})`, `lost.json (rules version ${RULES_VERSION - 1})`],
     });
   });
 });

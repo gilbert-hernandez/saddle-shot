@@ -8,7 +8,7 @@ export const VIEW = {
     // Frames per second of each pace's strip.
     frameRate: { trot: 6, canter: 9, gallop: 12 },
     jumpFrameRate: 10,
-    crashFrameRate: 12,
+    crashFrameRate: 8, // david's SS-22 timing (SS-18)
     // How long the shoot strip shows after a release, ms.
     shootMs: 160,
     // Extra scale per px of jump height (1/64: +25% at the 16 px peak).

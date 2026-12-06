@@ -138,7 +138,8 @@ describe('determinism with special targets (SS-11)', () => {
 });
 
 describe('determinism of a whole tournament (SS-12)', () => {
-  it('gives the same days, ranges, horseshoes, run score and result for the same run seed', () => {
+  // Whole test-bot tournaments run longer since the boxes were fitted to the art (SS-18).
+  it('gives the same days, ranges, horseshoes, run score and result for the same run seed', { timeout: 60_000 }, () => {
     const a = rideTournament(4);
     const b = rideTournament(4);
     expect(b.tournament).toEqual(a.tournament);

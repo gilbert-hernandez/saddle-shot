@@ -284,9 +284,7 @@ export function checkBalance({ days, ranges }, targets = BALANCE.targets) {
   };
   within('Day 1 time', day1.seconds, targets.day1Seconds, 's');
   within('Day 7 time', day7.seconds, targets.day7Seconds, 's');
-  if (day1.finishPct < targets.day1FinishPct) {
-    misses.push(`Day 1 finish ${day1.finishPct}% (target at least ${targets.day1FinishPct}%)`);
-  }
+  within('Day 1 finish', day1.finishPct, targets.day1FinishPct, '%');
   within('Day 7 finish', day7.finishPct, targets.day7FinishPct, '%');
   for (let i = 1; i < days.length; i += 1) {
     const [before, d] = [days[i - 1], days[i]];

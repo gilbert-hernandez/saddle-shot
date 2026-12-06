@@ -109,8 +109,8 @@ describe('the test bot', () => {
       }
     }
     expect({ rulesVersion: RULES_VERSION, hashes }).toEqual({
-      rulesVersion: 6,
-      hashes: [4270544479, 4123078859, 3484508359, 2972711418],
+      rulesVersion: 7,
+      hashes: [3003511542, 2684006763, 781462934, 4076055374],
     });
   });
 });
@@ -168,7 +168,7 @@ describe('the balancing bot', () => {
 
 // SS-18: the balance targets `npm run sim -- --check` holds the report to.
 describe('the balance check', () => {
-  /** A report that meets every default target: finish rates falling 100..30, times rising 70..110. */
+  /** A report that meets every default target: finish rates falling 55..13, times rising 70..106. */
   const meeting = () => ({
     rulesVersion: 7,
     start: 1,
@@ -176,7 +176,7 @@ describe('the balance check', () => {
     days: [1, 2, 3, 4, 5, 6, 7].map((day) => ({
       day,
       pace: BALANCE.referencePace[day - 1],
-      finishPct: 100 - (day - 1) * 10,
+      finishPct: 55 - (day - 1) * 7,
       seconds: 70 + (day - 1) * 6,
       crashesTenths: 0,
       accuracyPct: 50,
@@ -203,20 +203,20 @@ describe('the balance check', () => {
     report.days[1].finishPct = 85;
     report.ranges[3].finishedMedian = 200;
     expect(checkBalance(report)).toEqual([
-      'Day 1 finish 85% (target at least 90%)',
+      'Day 1 finish 85% (target 40% to 60%)',
       'Day 4 range points 200 (target at most 75: 1/2 of the course median 150)',
     ]);
   });
 
   it('catches a finish rate that rises, a time that falls, and times out of range', () => {
     const report = meeting();
-    report.days[4].finishPct = 75;
+    report.days[4].finishPct = 50;
     report.days[2].seconds = 60;
     report.days[6].seconds = 130;
     expect(checkBalance(report)).toEqual([
       'Day 7 time 130s (target 100s to 120s)',
       "Day 3 time 60s falls below Day 2's 76s (target never falling)",
-      "Day 5 finish 75% rises above Day 4's 70% (target never rising)",
+      "Day 5 finish 50% rises above Day 4's 34% (target never rising)",
     ]);
   });
 
@@ -225,7 +225,7 @@ describe('the balance check', () => {
     report.days[6] = { ...report.days[6], finishPct: 0, seconds: null };
     expect(checkBalance(report)).toEqual([
       'Day 7 time: no finished ride (target 100s to 120s)',
-      'Day 7 finish 0% (target 20% to 50%)',
+      'Day 7 finish 0% (target 5% to 20%)',
     ]);
   });
 });

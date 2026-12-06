@@ -86,7 +86,7 @@ Gilbert rode Day 1 at Trot on seeds 1–5 (rules version 6), then I searched the
 
 The settings are `reactTicks` 20 (a third of a second), `jumpSlop` 18, `lapsePct` 75 and `aimSlop` 1. One tick of `aimSlop` is coarse: 0 gives 88% of targets, 1 gives 80% and 2 gives 56%, so 1 is the closest. Five rides is a small sample from one player who is still learning the game, so recalibrate after more playtests. The one-tick aim step is the reason the "stronger than the test bot" scenario was replaced: a bot calibrated to a person rides Day 1 about as well as the test bot does.
 
-This playtest is also the first balance finding: **Day 1 is too hard.** A player finishes it 40% of the time against a target of at least 90%.
+This playtest also moved a target. Gilbert finished Day 1 40% of the time and found it "not too difficult", so the Day 1 finish target became 40–60% (from at least 90%) and Day 7's became 5–20% (from 20–50%), so the days still get harder (decided 2026-12-05).
 
 ### 7. Balance settings live outside the rules
 
@@ -97,19 +97,16 @@ A new `src/config/balance.js` holds `referencePace` per day (`['trot', 'trot', '
 - **Time:** a ride's time is `ticks / 60` for rides that finished. The median is taken over finished rides only, with a dash when there are none.
 - **Range target:** compares range points to the course score of the same day, both medians from the same seeds.
 
-### 8. Tuning order and one rules bump
+### 8. What was tuned, and one rules bump
 
-Tune in this order, re-running `npm run sim -- --check` (and `--seeds 20` for quick loops) after each step:
+The plan was to tune in this order with `npm run sim -- --check`: collision boxes, then lengths for time, then pools, `maxBusyRun` and rival speeds for finish rates, then the bow, crowd and special targets in playtests, then the range time and bonus for the score share.
 
-1. **Collision boxes against david's art.** These are fairness fixes, so they come first.
-2. **Lengths,** for time.
-3. **Pools, `maxBusyRun` and rival speeds,** for finish rates.
-4. **Bow, crowd and special targets,** in playtests.
-5. **The range time and bonus,** for the score share.
+After the boxes, Gilbert stopped the tuning (2026-12-05): "Let's not worry about difficulty for now. I think it is fine." So only these shipped:
 
-`RULES_VERSION` goes to 7 once, when the first rules value changes. Further changes in this change stay at 7. When tuning is done, `npm run record` re-records `replays/best.json` and `lost.json`, and `tests/replays.test.js` passes.
+- **Boxes fitted to the art.** Measured over every frame of each strip, placed as `ObjectsView` places it, and set about 2 px inside. Hay, fence, mud, squire, pig and rival boxes reached past the art before. A new `tests/boxes.test.js` reads the PNGs and fails if any box reaches past its art again. This alone made obstacles a good deal more forgiving: the calibrated bot's Day 1 finish rate went from 38% to about 90%, and the test bot now wins its best tournament.
+- **The crash animation at 8 fps.**
 
-Existing spec scenarios that quote a tuned default (the range's 18 s and 200-point bonus, rival speeds, the crowd's numbers) get MODIFIED deltas in this change with the final numbers.
+`RULES_VERSION` went to 7 for the boxes. `npm run replays -- --generate` re-recorded `replays/best.json` and `lost.json`; the script fingerprint and the test-bot pin were updated in the same commit. A trial of longer days (for the time targets) was reverted with the rest of the tuning.
 
 ## Risks / Trade-offs
 

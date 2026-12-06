@@ -226,7 +226,8 @@ describe('end-screen breakdown (SS-15)', () => {
     });
   });
 
-  it("adds up to a bot-won or bot-lost run's score", () => {
+  // Whole tournaments by the test bot: with boxes fitted to the art (SS-18) it rides further.
+  it("adds up to a bot-won or bot-lost run's score", { timeout: 60_000 }, () => {
     for (const seed of [1, 2, 3, 4]) {
       const { tournament } = rideTournament(seed);
       const rows = breakdown(tournament).days;

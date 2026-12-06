@@ -59,7 +59,7 @@ The sim SHALL ride with a balancing bot that plays like a player: it SHALL predi
 `npm run sim -- --check` SHALL run the sim and then test the report against configured balance targets, exiting with an error that names every target missed, or successfully when all are met. By default the targets SHALL be:
 
 - Day 1's median time is 60 to 75 seconds, Day 7's is 100 to 120 seconds, and the median time doesn't fall from one day to the next.
-- Day 1 finishes at least 90% of the time, Day 7 finishes 20% to 50% of the time, and the finish rate doesn't rise from one day to the next.
+- Day 1 finishes 40% to 60% of the time, Day 7 finishes 5% to 20% of the time, and the finish rate doesn't rise from one day to the next.
 - Each day's median finished-range points are at most half the median score of that day's course.
 
 The check SHALL NOT be part of `npm run check` or CI, since it rides hundreds of runs.

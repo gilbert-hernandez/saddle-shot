@@ -8,8 +8,10 @@
  * Rises with any change that affects scores or bot behavior. Scores compare only within one.
  * 5 (SS-12): rivals ride at their day's speed, and Days 2-7 draw from a day-mixed RNG.
  * 6 (SS-13): run scores include each day's Bonus Range, and Day 7 is won after its range.
+ * 7 (SS-18): the juice-and-balance pass: obstacle boxes fitted to the art, and days, crowd, special
+ *   targets and the Bonus Range tuned with the balancing bot and playtests.
  */
-export const RULES_VERSION = 6;
+export const RULES_VERSION = 7;
 
 export const SUB = 256;
 
@@ -50,22 +52,23 @@ export const RULES = {
   },
   // Obstacles (SS-5). A box is in px: halfWidth either side of the column's center, and bottom..top
   // measured up from the start of the object's first row. The rider's box is front/back of its
-  // distance. Starting values, a little inside the art so near misses read as fair; tuned in SS-18.
+  // distance. SS-18: fitted to david's art, about 2 px inside what any frame of the strip draws, so
+  // near misses read as fair (art extents in the comments: halfWidth, bottom..top).
   obstacles: {
     // Rows either side of the rider searched for collisions: enough for the fastest rival in the day
     // table, which can still overlap the rider rows past its written row (SS-12; checked in tests).
     lookRows: 6,
     rider: { halfWidth: 10, front: 12, back: 12 },
     boxes: {
-      hay: { halfWidth: 14, bottom: 6, top: 26 },
-      fence: { halfWidth: 15, bottom: 10, top: 22 },
-      barrel: { halfWidth: 12, bottom: 4, top: 28 },
-      cart: { halfWidth: 13, bottom: 2, top: 62 },
-      mud: { halfWidth: 14, bottom: 2, top: 30 },
-      squire: { halfWidth: 10, bottom: 6, top: 26 },
-      chicken: { halfWidth: 6, bottom: 10, top: 22 },
-      pig: { halfWidth: 12, bottom: 6, top: 26 },
-      rival: { halfWidth: 10, bottom: 4, top: 44 },
+      hay: { halfWidth: 12, bottom: 7, top: 22 }, // art 14, 5..24
+      fence: { halfWidth: 14, bottom: 14, top: 19 }, // art 16, 12..21
+      barrel: { halfWidth: 12, bottom: 4, top: 26 }, // art 14, 2..28
+      cart: { halfWidth: 13, bottom: 2, top: 61 }, // art 15, 0..63
+      mud: { halfWidth: 13, bottom: 6, top: 25 }, // art 15, 4..27
+      squire: { halfWidth: 10, bottom: 7, top: 22 }, // art 16 with its arms out, 5..24
+      chicken: { halfWidth: 6, bottom: 11, top: 19 }, // art 8, 9..21
+      pig: { halfWidth: 12, bottom: 9, top: 22 }, // art 16, 7..24
+      rival: { halfWidth: 9, bottom: 2, top: 46 }, // art 11, 0..48
     },
     // Crossers run sideways num/den px for each px the rider moves forward.
     cross: {

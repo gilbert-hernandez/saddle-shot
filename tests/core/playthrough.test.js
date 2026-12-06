@@ -44,7 +44,8 @@ function playDay(day, seed) {
 const day1 = SEEDS.map((seed) => ({ day: 1, seed, ...playDay(1, seed) }));
 const later = [2, 3, 4, 5, 6, 7].flatMap((day) => LATER_SEEDS.map((seed) => ({ day, seed, ...playDay(day, seed) })));
 const runs = [...day1, ...later];
-const count = (type) => day1.reduce((n, r) => n + r.events.filter((e) => e.type === type).length, 0);
+// Over every ride: with boxes fitted to the art (SS-18) the test bot can get through Day 1 clean.
+const count = (type) => runs.reduce((n, r) => n + r.events.filter((e) => e.type === type).length, 0);
 
 describe('whole-course playthroughs', () => {
   it('ends every run, finished or out of horseshoes', () => {
