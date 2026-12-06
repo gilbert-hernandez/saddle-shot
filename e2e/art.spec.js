@@ -37,17 +37,23 @@ const objects = (page) =>
     })),
   );
 
-/** Frames each matching object showed over `samples` reads `everyFrames` frames apart. */
+/**
+ * Frames each matching object showed over `samples` reads `everyFrames` frames apart, for the objects
+ * on screen for at least 4 reads (one that scrolls in at the end has had no time to animate).
+ */
 async function framesSeen(page, match, samples = 12, everyFrames = 5) {
   const seen = new Map();
+  const reads = new Map();
   for (let i = 0; i < samples; i += 1) {
     for (const o of (await objects(page)).filter(match)) {
       const key = `${o.kind}@${o.row}`;
       if (!seen.has(key)) seen.set(key, new Set());
       seen.get(key).add(o.frame);
+      reads.set(key, (reads.get(key) ?? 0) + 1);
     }
     await waitFrames(page, everyFrames);
   }
+  for (const [key, n] of reads) if (n < 4) seen.delete(key);
   return seen;
 }
 
