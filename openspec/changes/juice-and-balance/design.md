@@ -74,6 +74,20 @@ Every `skill: 'test'` code path rides exactly as before (only refactored into sh
 
 *Alternative: a separate `balancer.js`.* That would duplicate the target-leading and steering helpers. *Alternative: make the test bot smarter.* That would change the stored runs and every whole-course test for reasons unrelated to the rules. *Alternative: a rule-based look-ahead (scan rows, guess jump timing).* The first try missed jumps after landing and moving obstacles; forecasting with the engine is exact and simpler.
 
+### 6a. Calibration (task 3.5, 2026-12-05)
+
+Gilbert rode Day 1 at Trot on seeds 1–5 (rules version 6), then I searched the slips over seeds 1–20 for the closest match:
+
+| Day 1 at Trot | Playtest (5 rides) | Bot, slips off | Bot, calibrated (20 seeds) |
+|---|---|---|---|
+| Finished | 40% (2 of 5) | 100% | 40% |
+| Crashes per ride | 2.2 | 0 | 2.4 |
+| Targets hit, finished rides | ~70% (29 and 32 of 44) | ~88% | 80% |
+
+The settings are `reactTicks` 20 (a third of a second), `jumpSlop` 18, `lapsePct` 75 and `aimSlop` 1. One tick of `aimSlop` is coarse: 0 gives 88% of targets, 1 gives 80% and 2 gives 56%, so 1 is the closest. Five rides is a small sample from one player who is still learning the game, so recalibrate after more playtests. The one-tick aim step is the reason the "stronger than the test bot" scenario was replaced: a bot calibrated to a person rides Day 1 about as well as the test bot does.
+
+This playtest is also the first balance finding: **Day 1 is too hard.** A player finishes it 40% of the time against a target of at least 90%.
+
 ### 7. Balance settings live outside the rules
 
 A new `src/config/balance.js` holds `referencePace` per day (`['trot', 'trot', 'canter', 'canter', 'canter', 'canter', 'canter']`) and `targets` (the ranges in the spec). These describe how we measure, not how the game plays, so changing them doesn't bump `RULES_VERSION` and can't move a score.

@@ -5,6 +5,7 @@ import { playRide } from '../src/core/replay.js';
 import { hashJson } from '../src/core/hash.js';
 import { createTournament, startDay } from '../src/core/tournament.js';
 import { BALANCE } from '../src/config/balance.js';
+import { PLAYER } from '../src/sim/autopilot.js';
 import {
   TICK_CAP,
   checkBalance,
@@ -119,19 +120,21 @@ describe('the balancing bot', () => {
   const report = simulate({ seeds: 2, start: 4 });
   const text = formatReport(report);
 
-  it('rides Day 1 at Trot at least as well as the test bot', { timeout: 60_000 }, () => {
-    const seeds = Array.from({ length: 20 }, (_, i) => i + 1);
-    const sum = (skill) => {
-      const rides = seeds.map((seed) => rideDay(1, seed, { skill }));
-      return {
-        finished: rides.filter((r) => r.state.finished).length,
-        crashes: rides.reduce((n, r) => n + r.crashes, 0),
-      };
-    };
-    const test = sum('test');
-    const player = sum('player');
-    expect(player.finished).toBeGreaterThanOrEqual(test.finished);
-    expect(player.crashes).toBeLessThanOrEqual(test.crashes);
+  it('makes mistakes only through its slips: with none it rides Day 1 clean', { timeout: 60_000 }, () => {
+    const slips = { ...PLAYER };
+    Object.assign(PLAYER, { reactTicks: 1, jumpSlop: 0, lapsePct: 0, aimSlop: 0 });
+    try {
+      for (let seed = 1; seed <= 10; seed += 1) {
+        const ride = rideDay(1, seed, { skill: 'player' });
+        expect({ seed, finished: ride.state.finished, crashes: ride.crashes }).toEqual({
+          seed,
+          finished: true,
+          crashes: 0,
+        });
+      }
+    } finally {
+      Object.assign(PLAYER, slips);
+    }
   });
 
   it('only presses keys: its rides replay from their inputs', () => {

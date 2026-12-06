@@ -37,11 +37,15 @@ For each day ridden from a fresh start the report SHALL give the reference pace,
 ## ADDED Requirements
 
 ### Requirement: Balancing bot
-The sim SHALL ride with a balancing bot that plays like a careful player: it SHALL predict where moving obstacles and targets will be, steer and jump around obstacles with more warning than the test bot, ride at the pace it is given, and SHALL follow the same inputs and rules as a player, so its rides are ordinary runs that replay from their inputs. The test bot used by the whole-course tests and the stored run records SHALL keep riding exactly as before.
+The sim SHALL ride with a balancing bot that plays like a player: it SHALL predict where moving obstacles and targets will be, steer and jump around obstacles, ride at the pace it is given, and SHALL follow the same inputs and rules as a player, so its rides are ordinary runs that replay from their inputs. Its mistakes SHALL come from configured slips (reacting late, jumping late, missing a coming crash, not watching the trail while aiming, letting go of a shot late), drawn from the seed and tick and never from the run's random numbers, and SHALL be calibrated so that on Day 1 at Trot it finishes, crashes and hits targets about as often as a playtester does. The test bot used by the whole-course tests and the stored run records SHALL keep riding exactly as before.
 
-#### Scenario: Stronger than the test bot
-- **WHEN** both bots ride Day 1 at Trot over the same 20 seeds
-- **THEN** the balancing bot finishes at least as many rides as the test bot and crashes no more often on average
+#### Scenario: Mistakes come only from its slips
+- **WHEN** the balancing bot rides Day 1 at Trot over 10 seeds with every slip turned off
+- **THEN** it finishes every ride without a crash
+
+#### Scenario: Calibrated against a playtest
+- **WHEN** the balancing bot rides Day 1 at Trot over the seeds a playtester rode
+- **THEN** its finish rate, crashes per ride and share of targets hit are close to the playtester's, and the settings and the playtest they match are written down
 
 #### Scenario: Balancing rides replay
 - **WHEN** a ride by the balancing bot is recorded and replayed from its inputs

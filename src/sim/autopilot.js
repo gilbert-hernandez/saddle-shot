@@ -47,15 +47,17 @@ export const PLAYER = {
   // it first looks at a plan that would crash, lapsePct times in 100 it doesn't notice until its next
   // look (once it has noticed, it stays alert until a plan rides clear). While it draws the bow it
   // watches its aim, not the trail: it doesn't look at its plan unless it is already alert.
-  reactTicks: 12,
-  jumpSlop: 6,
-  lapsePct: 25,
+  // Its shots slip too: it lets go of a draw 0..aimSlop ticks after the aim lands on the target.
+  reactTicks: 20,
+  jumpSlop: 18,
+  lapsePct: 75,
+  aimSlop: 1,
 };
 
 /** @typedef {{col: number, jump: boolean}} Plan a trail column to keep to, and whether to jump now */
 /**
- * @typedef {{plan?: Plan, checkAt?: number, jumpAt?: number, alert?: boolean}} Memory what the
- *   balancing bot carries from tick to tick
+ * @typedef {{plan?: Plan, checkAt?: number, jumpAt?: number, alert?: boolean, releaseAt?: number}} Memory
+ *   what the balancing bot carries from tick to tick
  */
 
 /**
@@ -223,7 +225,25 @@ function playerBot(state, course, pace, memory) {
       memory.jumpAt = undefined;
     }
   }
-  return mask | shoot(state, course);
+  return mask | slipShot(state, shoot(state, course), memory);
+}
+
+/**
+ * The balancing bot's shot: the test bot's, but let go 0..aimSlop ticks late.
+ * @param {import('../core/engine.js').State} state
+ * @param {number} shot the test bot's draw bits for this tick
+ * @param {Memory} memory
+ */
+function slipShot({ bow, tick, seed }, shot, memory) {
+  if (bow.side === 0) {
+    memory.releaseAt = undefined;
+    return shot;
+  }
+  const drawBit = bow.side < 0 ? INPUT.DRAW_LEFT : INPUT.DRAW_RIGHT;
+  if ((shot & drawBit) !== 0) return shot;
+  // The test bot lets go now: hold on a little longer.
+  memory.releaseAt ??= tick + (mix(seed, tick ^ 0x5bd1e995) % (PLAYER.aimSlop + 1));
+  return tick < memory.releaseAt ? shot | drawBit : shot;
 }
 
 /**
