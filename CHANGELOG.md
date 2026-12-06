@@ -4,6 +4,33 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.2.1] - 2026-12-05
+
+Juice and a balancing tool (SS-18). Crashes, dead-center hits and a rising crowd now have weight on screen, obstacle hitboxes fit david's art, and the sim gets a bot that plays like a person, with a check of the balance targets. Tuning the days themselves is left for later.
+
+### Added
+
+- **Screen shake on a crash:** the course view shakes; the HUD stays still.
+- **Hit-stop on a dead-center hit:** the ride holds for 80 ms. The held ticks run straight after, so runs, recorded inputs, scores and replays are the same with or without it.
+- **Arrow trails:** each arrow in flight leaves a short fading streak along its own path.
+- **Crowd cheer:** when the crowd multiplier goes up a level, the spectators cheer twice as fast for a second and the HUD crowd meter flashes.
+- **Reduced motion:** shake and hit-stop are skipped while the browser asks for reduced motion (`prefers-reduced-motion`). The trails, cheer and flash still play.
+- **A balancing bot for `npm run sim`:** it forecasts its route with the engine itself, so it handles moving obstacles exactly. To fail like a player does, it reacts a third of a second late, presses jumps a little late, sometimes misses a coming crash, doesn't watch the trail while aiming, and lets go of shots a tick late. These slips were calibrated against a Day 1 playtest at Trot (two finishes in five, about 2 crashes a ride). The whole-course tests and stored runs keep the old test bot, and a test pins it.
+- **Sim report:** each day is ridden at its reference pace (Trot on Days 1–2, Canter on Days 3–7) and shows its median time.
+- **`npm run sim -- --check`:** it holds the report to the balance targets in `src/config/balance.js` and names every target missed:
+  - times: Day 1 60–75 s, Day 7 100–120 s, never falling
+  - finish rates: Day 1 40–60%, Day 7 5–20%, never rising
+  - a finished Bonus Range worth at most half that day's course
+
+  The targets aren't met yet; tuning the days is deferred.
+
+### Changed
+
+- **Obstacle hitboxes fitted to david's art:** each box sits about 2 px inside what its strip draws, measured over every frame. Hay, fence, mud, squire, pig and rival boxes reached past the art before, so near misses could crash. A unit test reads the PNGs to keep it that way. Obstacles are noticeably more forgiving.
+- **The crash animation plays at 8 fps,** as david designed it (was 12).
+- **`rulesVersion` 7** (was 6), for the new hitboxes. The stored bot runs were recorded again. The local high-score table starts mode `tournament-r7`, so scores from 0.2.0 no longer show.
+- Dust at a gallop is dropped from SS-18: david draws it into the gallop strips.
+
 ## [0.2.0] - 2026-12-05
 
 David's art replaces the placeholders (SS-17), the art milestone's release: every graphic in the game, from the rider to the title screen, is now his SS-22 to SS-28 artwork, with animated course objects, impact effects, per-day scenery and a rider shadow.
