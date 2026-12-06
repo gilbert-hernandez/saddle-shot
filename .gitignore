@@ -8,3 +8,6 @@ playwright-report/
 videos/
 release/
 coverage/
+
+# arcade-sfx export (the WAVs are copied to src/assets/sfx/; the library JSON is the source)
+assets-src/sfx/export/

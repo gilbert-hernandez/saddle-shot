@@ -45,7 +45,7 @@ Export it through `src/config/index.js` like the other config.
 `soundsForTick(events) → string[]` turns one tick's events into sound keys, in order and de-duplicated:
 - It walks the list, holding a "pending landing". On `arrowLanded` it flushes any earlier pending landing as `arrowMiss`, then holds the new one. `targetHit` and `penaltyHit` clear it. At the end of the list it flushes the last one.
 - `targetHit` → ring band thunk, plus `bullseye` when `deadCenter`.
-- `crowdChanged` with `to < from` → `crowdGroan`. On a rise → `crowdCheer` only when the multiplier level goes up, reusing `crowdLevelUp` from `src/view/cheer.js`. A cheer on every meter rise would stack a 1.3 s sound on every inner hit.
+- `crowdChanged` with `to < from` and reason `crash` or `penalty` → `crowdGroan`. A volley spending the meter (reason `volley`) is silent; the twang covers it. Misses never move the meter. On a rise → `crowdCheer` only when the multiplier level goes up, reusing `crowdLevelUp` from `src/view/cheer.js`. A cheer on every meter rise would stack a 1.3 s sound on every inner hit.
 - `fired` → `bowRelease`. A volley's three `fired` events collapse through the de-duplication.
 - `drawStarted` → `bowDraw`, and the result also flags `stopDraw` for `fired` and `drawCancelled`.
 - The other events map one to one, as in the spec's table. `targetMissed`, `respawned` and anything unknown map to nothing.
@@ -58,9 +58,13 @@ A pure counter, `nextHoof(counter, state) → { counter, sound | null }`, called
 
 ### 6. The player: `src/audio/player.js`
 One module wraps Phaser's game-wide `SoundManager`, set up once in `BootScene` with `game.sound`.
-- `play(key)` does nothing when muted, before the first input, or while `sound.locked`. Otherwise it applies the minimum gap, calls `sound.play(key, { volume })`, and logs the key in dev builds.
+- `play(key)` does nothing when muted or before the first input. Otherwise it applies the minimum gap, calls `sound.play(key, { volume })`, and logs the key in dev builds. It does *not* check `sound.locked`. Checked in Phaser 4.2.1 (task 1.1):
+  - Phaser resumes the context from `document.body` listeners (touchstart/touchend/mousedown/mouseup/keydown).
+  - It clears `locked` only on the next game step, after `context.resume()` resolves.
+  - A gate on `locked` would therefore drop the confirm for the very first Enter.
+  - Once our capture-phase listener has seen a gesture, Phaser's own handler resumes the context in the same event. A sound started in that gap starts a few milliseconds late, not seconds late.
 - `startLoop`-style handling isn't needed. `bowDraw` keeps its `BaseSound` handle, so `stopDraw()` can stop it. `RideScene` also calls `stopDraw()` from `openPause`, and when the ride settles or shuts down.
-- **First input.** A capture-phase `keydown` / `pointerdown` listener on `window`, added in Boot, sets `unlocked = true` once. Phaser does its own WebAudio unlock on the same gestures. Sounds asked for before it are dropped, never queued, because we return before calling Phaser. (Phaser does queue sounds played while locked; that is why we must not call it then.)
+- **First input.** A capture-phase `keydown` / `pointerdown` listener on `window`, added in Boot, sets `unlocked = true` once. Phaser does its own WebAudio unlock on the same gestures. Sounds asked for before it are dropped, never queued, because we return before calling Phaser. A WebAudio sound started on the suspended context would play as soon as the context resumes, which is why we must not call Phaser then.
 - **Mute.** `toggleMute()` flips the flag, saves it through `src/audio/muteStore.js` (`load(storage)` / `save(storage, muted)`, with try/catch and storage injectable as in `scores.js`), calls `sound.stopAll()` when muting, and emits `game.events` `'sound-changed'` so open SOUND buttons relabel.
 - **M key.** A `window` `keydown` listener in Boot checks `event.code === SOUND.mutedKeyCode` and ignores repeats. It is global, so every screen gets it without per-scene bindings.
 - **Dev log.** In dev builds, `window.__SOUNDS__` is an array of `{ key, at }` (the ride tick when there is one, otherwise `performance.now()`). Browser tests read it and reset it with `length = 0`. In production it is not created, as with `__GAME__`.
@@ -76,11 +80,11 @@ Load every sound with `this.load.audio(key, url)` alongside the art. If a file i
 
 ## Risks / Trade-offs
 
-- **Headless Chromium has no audio device.** WebAudio still runs (the context starts suspended until a gesture) → the tests assert on the dev log, not on audio output, and they make a real input first. Verify early in implementation that `sound.locked` clears in headless Playwright after a key press. If it doesn't, the log records what the player *started*, decided before the Phaser call.
+- **Headless Chromium has no audio device.** WebAudio still runs (the context starts suspended until a gesture) → the tests assert on the dev log, not on audio output, and they make a real input first. The gate doesn't depend on `sound.locked` (decision 6), and the log records what the player *started*, decided at the Phaser call. So the tests don't depend on the headless audio context ever resuming.
 - **Too many overlapping sounds at a Gallop with a volley** → per-tick de-duplication plus `gapMs` on the long sounds (cheer, groan, fanfare). Tune volumes in the manual check.
 - **Global `window` listeners from Boot outlive scenes.** That is intended: one game, one page. The dev server's HMR can register them twice, so guard them with a module-level `installed` flag.
 - **`crowdLevelUp` lives in `src/view/`** → importing it from `src/audio/` is fine (both are view-side, and neither is core). If it grows Phaser imports, move it to `src/util/`.
-- **Phaser 4 sound API differences from 3.** The plan uses only `load.audio`, `sound.play`, `sound.add`, `stopAll` and `locked`. Check them against `node_modules/phaser` during the first task.
+- **Phaser 4 sound API differences from 3.** Checked in task 1.1: `load.audio`, `sound.play(key, config)` (an auto-destroying sound), `sound.add`, `stopAll`, `locked`/`unlocked` and `pauseOnBlur` behave as in Phaser 3.
 
 ## Migration Plan
 

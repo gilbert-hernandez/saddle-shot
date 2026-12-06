@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sound } from '../audio/player.js';
 import { COURSE, FLOW } from '../config/index.js';
 import { followLayout } from '../layout/followLayout.js';
 import { tournamentFrom } from '../util/runFlow.js';
@@ -33,9 +34,15 @@ export default class CourseIntroScene extends Phaser.Scene {
     });
     addSceneLabel(this);
     this.time.delayedCall(FLOW.introMs, () => this.next());
-    this.input.keyboard.on('keydown-ENTER', () => this.next());
-    this.input.keyboard.on('keydown-SPACE', () => this.next());
-    this.input.on('pointerup', () => this.next());
+    this.input.keyboard.on('keydown-ENTER', () => this.confirm());
+    this.input.keyboard.on('keydown-SPACE', () => this.confirm());
+    this.input.on('pointerup', () => this.confirm());
+  }
+
+  /** The player moves on (SS-19: with the confirm sound, which the timer doesn't play). */
+  confirm() {
+    if (!this.left) sound().play('uiSelect');
+    this.next();
   }
 
   next() {

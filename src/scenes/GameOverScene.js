@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sound } from '../audio/player.js';
 import { DEBUG, FLOW, RULES_VERSION } from '../config/index.js';
 import { followLayout } from '../layout/followLayout.js';
 import { runRecord } from '../core/record.js';
@@ -55,10 +56,13 @@ export default class GameOverScene extends Phaser.Scene {
     this.dayTexts = rows.map((row, i) => addText(this, at, row, { color: i === 0 ? colors.muted : colors.text }));
     this.summaryTexts = (this.breakdown?.summary ?? []).map((text) => addText(this, at, text, plain).setOrigin(0, 0.5));
     this.againButton = new Button(this, 0, 0, 'PLAY AGAIN', () => this.playAgain());
-    this.titleButton = new Button(this, 0, 0, 'TITLE', () => this.leave('Title'));
+    this.titleButton = new Button(this, 0, 0, 'TITLE', () => this.leave('Title'), { click: 'uiBack' });
     followLayout(this, (layout) => this.place(layout));
     addSceneLabel(this);
-    this.input.keyboard.on('keydown-ENTER', () => this.playAgain());
+    this.input.keyboard.on('keydown-ENTER', () => {
+      if (!this.left) sound().play('uiSelect');
+      this.playAgain();
+    });
     if (DEBUG.enabled) this.input.keyboard.on(`keydown-${DEBUG.keys.record}`, () => this.downloadRecord());
   }
 

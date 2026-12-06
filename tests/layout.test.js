@@ -428,3 +428,41 @@ describe('landscape touch controls (SS-16)', () => {
       for (const other of zones.slice(i + 1)) expect(overlaps(zone, other)).toBe(false);
   });
 });
+
+describe('SOUND button (SS-19)', () => {
+  const button = asset('ui_button');
+  const buttonBox = (at) => box(at.x, at.y, button.frameWidth, button.frameHeight);
+  const screens = [
+    { orientation: 'landscape', width: 960, height: 540, logo: 'ui_logo' },
+    { orientation: 'portrait', width: 360, height: 640, logo: 'ui_logo_small' },
+    { orientation: 'portrait', width: 360, height: 780, logo: 'ui_logo_small' },
+  ];
+  for (const { logo, ...size } of screens) {
+    describe(`at ${size.width}x${size.height}`, () => {
+      const layout = layoutFor(/** @type {any} */ (size));
+      const screen = box(size.width / 2, size.height / 2, size.width, size.height);
+      const { title, pause } = layout;
+
+      it('keeps the title SOUND button on screen, clear of everything else on the title', () => {
+        const sound = buttonBox(title.sound);
+        within(sound, screen);
+        within(textBox({ ...title.sound, size: 18 }, FLOW.sound.off), sound);
+        const others = {
+          logo: box(title.logo.x, title.logo.y, asset(logo).frameWidth, asset(logo).frameHeight),
+          logoText: textBox(title.logo, 'SADDLE SHOT'),
+          start: buttonBox(title.start),
+          best: textBox(title.best, 'BEST 99999'),
+          hint: textBox(title.hint, FLOW.hint),
+          version: box(title.version.x + 100, title.version.y - 8, 200, 16),
+        };
+        for (const [name, other] of Object.entries(others)) expect(overlaps(sound, other), name).toBe(false);
+      });
+
+      it('stacks the pause SOUND button under QUIT, on screen', () => {
+        within(buttonBox(pause.sound), screen);
+        expect(pause.sound.y - pause.quit.y).toBeGreaterThanOrEqual(button.frameHeight);
+        expect(pause.sound.x).toBe(pause.quit.x);
+      });
+    });
+  }
+});

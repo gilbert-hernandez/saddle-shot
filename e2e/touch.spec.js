@@ -153,6 +153,27 @@ test('the pause button pauses; a draw held through RESUME does not carry on', as
   expect(problems).toEqual([]);
 });
 
+test('SOUND on the pause menu mutes by tap (SS-19), and sound started after the first tap', async ({ page }) => {
+  const problems = await startByTouch(page);
+  // The tap on START was the first input, so its confirm sound started.
+  expect(await page.evaluate(() => window.__SOUNDS__.map((s) => s.key))).toContain('uiSelect');
+  await makeInvulnerable(page);
+  const { pause } = await touchLayout(page);
+  await touchDown(page, 5, pause.x, pause.y);
+  await touchUp(page, 5);
+  await waitForScene(page, 'Pause');
+  await page.waitForFunction(() => window.__GAME__.scene.getScene('Pause').ready);
+  await tapButton(page, 'Pause', 'soundButton');
+  await page.waitForFunction(() => window.__GAME__.scene.getScene('Pause').soundButton.label.text === 'SOUND: OFF');
+  expect(await page.evaluate(() => window.__GAME__.scene.isActive('Pause'))).toBe(true);
+  await page.evaluate(() => (window.__SOUNDS__.length = 0));
+  await tapButton(page, 'Pause', 'resumeButton');
+  await page.waitForFunction(() => !window.__GAME__.scene.isActive('Pause'));
+  await waitFrames(page, 30);
+  expect(await page.evaluate(() => window.__SOUNDS__)).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
 test('a ride played by touch replays to the same state from its recorded inputs', async ({ page }) => {
   const problems = await startByTouch(page);
   await spyEvents(page);

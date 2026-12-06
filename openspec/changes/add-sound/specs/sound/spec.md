@@ -36,7 +36,7 @@ During a course or Bonus Range, engine events SHALL play these sounds. Playing t
 | Riding into mud | splash |
 | A crash | crash |
 | The crowd multiplier rises a level | cheer |
-| The crowd meter drops | groan |
+| The crowd meter drops after a crash or a penalty hit (not when a Royal Volley spends it) | groan |
 | A Royal Volley becomes ready | herald fanfare |
 | An arrow bundle is picked up | pickup |
 | The course or range is finished | course clear |
@@ -60,6 +60,10 @@ The same sound SHALL play at most once per engine tick. A sound SHALL NOT start 
 #### Scenario: Royal Volley
 - **WHEN** a Royal Volley's three arrows are fired and all three hit outer rings on the same tick
 - **THEN** one twang and one outer thunk play
+
+#### Scenario: Volley spent
+- **WHEN** the player fires a ready Royal Volley and the crowd meter drops as it is spent
+- **THEN** the twang plays and the groan doesn't
 
 #### Scenario: Draw cancelled by a crash
 - **WHEN** the rider crashes while drawing

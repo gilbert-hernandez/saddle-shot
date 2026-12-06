@@ -1,4 +1,7 @@
 import Phaser from 'phaser';
+import { nextHoof } from '../audio/hoofbeats.js';
+import { sound } from '../audio/player.js';
+import { soundsForTick } from '../audio/sfxFor.js';
 import { DEBUG, FLOW, RIDE_KEYS, SUB, VIEW } from '../config/index.js';
 import { step } from '../core/engine.js';
 import { createInputLog, recordInput } from '../core/replay.js';
@@ -39,6 +42,9 @@ import { runSeed } from './runSeed.js';
 // SS-18: a crash shakes the course camera (the HUD has its own) and a dead-center hit holds the ticks
 // for a moment (hit-stop); the held ticks run afterwards, so nothing about the run changes. Both are
 // skipped while the browser prefers reduced motion.
+// SS-19: every tick's events play their sounds, and hoofbeats are counted on engine ticks, so a pause
+// or a hit-stop silences them. Sound only reads the engine state, so a run sounds the same on replay
+// and plays the same muted. The bow creak stops when the ride pauses, settles or leaves.
 
 /** @typedef {import('../core/engine.js').State} State */
 /** @typedef {import('../core/course.js').Course} Course */
@@ -72,6 +78,8 @@ export default class RideScene extends Phaser.Scene {
     this.stats = createRideStats();
     /** Set by anything that changes the engine state from outside the ride (SS-14). */
     this.edited = false;
+    /** Engine ticks into the current hoofbeat stride (SS-19). */
+    this.hoofCounter = 0;
   }
 
   /**
@@ -117,6 +125,7 @@ export default class RideScene extends Phaser.Scene {
     bindKeyboard(this, this.keyboard);
     this.input.keyboard.on('keydown-ESC', () => this.openPause());
     this.pauseOnFocusLoss();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => sound().stopDraw());
     this.draw(0);
     if (this.running) this.launchHud();
     /** Open Pause on the first frame, before any tick: the ride started while the player was away. */
@@ -185,6 +194,7 @@ export default class RideScene extends Phaser.Scene {
       const out = step(this.engine, mask, this.course);
       this.engine = out.state;
       this.stats = addRideEvents(this.stats, out.events);
+      this.playSounds(out.events);
       for (const event of out.events) {
         if (event.type === 'dryDraw') this.dryDrawAt = now;
         this.juice(event);
@@ -197,8 +207,26 @@ export default class RideScene extends Phaser.Scene {
     if (this.outcome === null) {
       this.outcome = courseOutcome(this.engine);
       // A scene timer, so pausing during the wait pauses it too.
-      if (this.outcome !== null) this.time.delayedCall(FLOW.endDelayMs, () => this.settled(this.engine));
+      if (this.outcome !== null) {
+        sound().stopDraw();
+        this.time.delayedCall(FLOW.endDelayMs, () => this.settled(this.engine));
+      }
     }
+  }
+
+  /**
+   * One engine tick's sounds and hoofbeat (SS-19), logged with the tick their events carry. Played
+   * before the view pieces, so a hit-stop that starts on this tick doesn't hold back the bell.
+   * @param {import('../core/engine.js').Event[]} events
+   */
+  playSounds(events) {
+    const player = sound();
+    // The tick the events happened on (the engine has already moved on to the next).
+    const tick = this.engine.tick - 1;
+    player.playTick(soundsForTick(events), tick);
+    const hoof = nextHoof(this.hoofCounter, this.engine);
+    this.hoofCounter = hoof.counter;
+    if (hoof.sound) player.play(hoof.sound, tick);
   }
 
   /**
@@ -234,6 +262,8 @@ export default class RideScene extends Phaser.Scene {
   openPause() {
     if (this.pauseOpen || !this.running) return;
     this.pauseOpen = true;
+    sound().stopDraw();
+    sound().play('uiBack');
     this.keyboard.releaseAll();
     this.scene.pause();
     this.scene.pause('UI');

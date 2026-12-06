@@ -60,7 +60,7 @@ GitHub Actions runs check, build and e2e on every push and pull request; a faile
 
 ```
 src/main.js                Phaser.Game config (960×540 or portrait 360×640–780, FIT, pixelArt, 4 touches, no physics)
-src/config/                tunables: rules (engine), display, course playfield, flow, layout, controls, view (drawing only)
+src/config/                tunables: rules (engine), display, course playfield, flow, layout, controls, view (drawing only), sound
 src/core/                  the pure engine: rng, input, rider, world, engine (no Phaser)
 src/util/fixedStep.js      frame time → whole 60 Hz engine ticks
 src/input/                 keys and touch → one engine input mask per tick (keyboard.js, touch.js), and the Phaser glue (bindKeyboard.js)
@@ -69,11 +69,14 @@ src/layout/                the screen in use and its layout (layout.js), followi
 src/assets/manifest.js     every graphic, plus validate()
 src/assets/placeholders.js generated stand-ins for missing art
 src/assets/img/            david's PNGs go here
+src/assets/sfx/            the sound effects (WAV), made with the arcade-sfx MCP
+src/audio/                 sound: events → sounds, hoofbeats, mute memory and the player
 src/scenes/                Boot → Preload → Title → CourseIntro → Course (+ UI) → BonusRange → Tally → GameOver, Pause
 tests/                     unit tests
 e2e/                       browser tests (Playwright) and their helpers
 scripts/                   record and release scripts
 ASSETS.md                  the art spec
+assets-src/sfx/            the sound library the WAVs are exported from
 PLAN.md                    the overall plan
 openspec/                  specs and changes
 ```
@@ -88,6 +91,7 @@ openspec/                  specs and changes
 | Draw right (hold) | K        |
 | Jump              | Space    |
 | Pause             | Esc      |
+| Sound on / off    | M        |
 
 **Touch** (SS-16): a thumb stick on the left (touch down anywhere in the steer zone and drag: sideways steers, up spurs, down reins; to change pace again, come back toward the middle and push again), hold-to-draw **L** and **R** buttons and a **jump** button on the right, and a pause button. Several fingers count at once, and a touch keeps what it holds if it slides off its button. Touch presses virtual keys (`CONTROLS.touch`) in the same input as the keyboard, so it makes the same masks, taps and double taps, and records and replays don't change. The thumb-stick thresholds are `CONTROLS.stick`. The touch logic is pure (`src/input/touch.js`); `src/ui/TouchControls.js` draws it in the HUD. Touch controls show only on phones and tablets (a finger as the primary pointer, or once the screen is touched), in either orientation. A desktop browser shows only the pause button, which also takes a mouse click; in a narrow desktop window the portrait strip stays empty.
 
@@ -329,6 +333,32 @@ Name and size the PNG as listed in [ASSETS.md](ASSETS.md), copy it into `src/ass
 - **Taking an Art ticket's delivery:** download its PNGs to a scratch folder (sources zips aren't committed), look at each one, copy them into `src/assets/img/`, and run `npm run art`. If a file is wrong, ask david to fix it. If the art is right and the spec should change, change `manifest.js`, `ASSETS.md` and the ticket together. Check the files in the game at 1× in both orientations, list them in [ART-LICENSE.md](ART-LICENSE.md), and commit per ticket.
 - **Releases need all of it:** from 0.2.0 on, `npm run release:check` refuses to tag while any file is missing or wrong.
 - **Testing placeholders:** in `npm run dev`, `?placeholders=key1,key2` keeps those keys as placeholders even when their PNG is in.
+
+## Sound
+
+Sound effects only (SS-19); there's no music. Ride sounds come from the engine's events (`src/audio/sfxFor.js`), so a replay sounds the same and sound never changes a run:
+
+- hoofbeats once per stride, quicker and heavier at each pace, silent in the air and after a crash (`src/audio/hoofbeats.js`, strides in `SOUND.strides`);
+- the bow's creak, twang and dry click;
+- a thunk by ring band, plus a bell for dead center, and a thud for a miss;
+- jump, landing, mud, crash, spur and rein;
+- the crowd's cheer (on a multiplier level-up) and groan (after a crash or penalty), the Royal Volley fanfare and the penalty sting;
+- pickups, course clear, time up and game over.
+
+Menus tick when the mouse moves onto a button, confirm on a press or Enter, and play a back sound on pausing and leaving.
+
+- **Mute:** press **M** on any screen, or the SOUND button on the title screen and the pause menu. The choice is kept in the browser (`localStorage` key `saddle-shot.sound`).
+- **No sound before the first input.** Nothing plays until the first key, click or tap; sounds from before it are dropped, not queued.
+- **The player:** everything plays through one player (`src/audio/player.js`, set up in Boot), by key from `SOUND.sounds` in `src/config/sound.js`, each with its volume and an optional minimum gap.
+- **Browser tests:** in `npm run dev`, `window.__SOUNDS__` lists every sound started (key, and the engine tick for ride sounds). Browser tests read it, since headless browsers have no audio device.
+
+**Editing the sounds:** the sounds were made with the arcade-sfx MCP. Their editable library is `assets-src/sfx/saddle-shot.sfx.json`.
+
+1. Import that library into the arcade-sfx tool, change or add presets, and export the pack.
+2. Save the library JSON back to `assets-src/sfx/`. The `export/` folder is ignored.
+3. Copy the WAVs into `src/assets/sfx/`.
+
+A new sound also needs an entry in `SOUND.sounds`; `npm test` fails while the list and the folder disagree.
 
 ## Version
 

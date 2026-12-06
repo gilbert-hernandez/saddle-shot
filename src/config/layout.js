@@ -20,6 +20,8 @@ export const LAYOUT = {
       hint: { x: 480, y: 460, size: 14 },
       debugHint: { x: 480, y: 484, size: 12 },
       version: { x: 8, bottom: 8, size: 14 },
+      // The SOUND toggle (SS-19), in the top-right corner, clear of the logo.
+      sound: { x: 870, y: 40 },
     },
     // The course intro: the day, "of 7" and the day's rules hint (SS-15).
     courseIntro: {
@@ -58,6 +60,7 @@ export const LAYOUT = {
       resume: { x: 480, y: 240 },
       restart: { x: 480, y: 300 },
       quit: { x: 480, y: 360 },
+      sound: { x: 480, y: 420 },
     },
     // The Bonus Range's intro card (SS-13), drawn over the waiting range.
     bonusRange: {
@@ -114,6 +117,7 @@ export const LAYOUT = {
       hint: { x: 180, y: 440, size: 12, wrap: 320 },
       debugHint: { x: 180, y: 500, size: 10, wrap: 320 },
       version: { x: 8, bottom: 8, size: 12 },
+      sound: { x: 268, y: 36 },
     },
     courseIntro: {
       day: { x: 180, y: 220, size: 48 },
@@ -144,6 +148,7 @@ export const LAYOUT = {
       resume: { x: 180, y: 240 },
       restart: { x: 180, y: 300 },
       quit: { x: 180, y: 360 },
+      sound: { x: 180, y: 420 },
     },
     bonusRange: {
       heading: { x: 180, y: 190, size: 32 },

@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
+import { sound } from '../audio/player.js';
 import { DEBUG, FLOW, RULES_VERSION } from '../config/index.js';
 import { followLayout } from '../layout/followLayout.js';
 import { createTournament } from '../core/tournament.js';
 import { showBest } from '../score/scores.js';
 import Button from '../ui/Button.js';
+import { addSoundButton } from '../ui/SoundButton.js';
 import { versionLabel } from '../util/version.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { runSeed } from './runSeed.js';
@@ -27,6 +29,7 @@ export default class TitleScene extends Phaser.Scene {
     this.logoText = addText(this, at, 'SADDLE SHOT', { color: FLOW.accentColor });
     this.logoImage = this.add.image(0, 0, 'ui_logo');
     this.startButton = new Button(this, 0, 0, 'START', () => this.start());
+    this.soundButton = addSoundButton(this);
     // The best in this rules version's score mode (SS-14), when one can be read.
     const best = showBest(RULES_VERSION);
     this.bestText =
@@ -41,8 +44,12 @@ export default class TitleScene extends Phaser.Scene {
       .setOrigin(0, 1);
     followLayout(this, (layout) => this.place(layout));
     addSceneLabel(this);
-    this.input.keyboard.on('keydown-ENTER', () => this.start());
-    this.input.keyboard.on('keydown-SPACE', () => this.start());
+    const confirm = () => {
+      sound().play('uiSelect');
+      this.start();
+    };
+    this.input.keyboard.on('keydown-ENTER', confirm);
+    this.input.keyboard.on('keydown-SPACE', confirm);
   }
 
   /** @param {import('../layout/layout.js').Layout} layout */
@@ -55,6 +62,7 @@ export default class TitleScene extends Phaser.Scene {
     this.logoImage.setTexture(logo).setPosition(title.logo.x, title.logo.y).setVisible(art);
     placeText(this.logoText, title.logo).setVisible(!art);
     this.startButton.setPosition(title.start.x, title.start.y);
+    this.soundButton.setPosition(title.sound.x, title.sound.y);
     if (this.bestText) placeText(this.bestText, title.best);
     placeText(this.hintText, title.hint);
     if (this.debugText) placeText(this.debugText, title.debugHint);

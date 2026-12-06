@@ -247,25 +247,49 @@ export function nextTarget(page, ride = 'Course') {
 
 /**
  * Hold J or K until the aim lands on a target (or the draw runs long, or the ride ends), then let
- * go: the same release the aim marker shows a player.
+ * go: the same release the aim marker shows a player. The release is decided on every engine tick,
+ * inside the page, as the ride reads its input for that tick, so slow frames can't carry the draw past
+ * the target. It only lets go of the key, so the ride's inputs stay recorded and replayable.
  */
 export async function shootAt(page, side, ride = 'Course') {
   const key = side < 0 ? 'j' : 'k';
+  await page.evaluate(
+    ([k, code]) => {
+      const { aimFor, targetAt } = /** @type {any} */ (window).__aim;
+      const scene = window.__GAME__.scene.getScene(k);
+      const input = scene.keyboard;
+      const shot = { released: false };
+      /** @type {any} */ (window).__shot = shot;
+      const letGo = () => {
+        const { bow, rider, world, finished, over } = scene.engine;
+        if (finished || over) return true;
+        if (bow.side === 0) return false;
+        if (bow.draw > 80) return true;
+        const aim = aimFor({ side: bow.side, x: rider.x, y: world.distance, speed: rider.speed, draw: bow.draw });
+        // Where moving targets will be when the arrow lands (SS-11).
+        const landing = { tick: scene.engine.tick + aim.flight, distance: world.distance + rider.speed * aim.flight };
+        return bow.draw >= 6 && targetAt(scene.course.objects, aim.x, aim.y, landing) !== null;
+      };
+      // For this shot only: before each tick's mask, let go of the draw key once the aim is right.
+      input.mask = () => {
+        if (letGo()) {
+          input.release(code);
+          shot.released = true;
+          delete input.mask;
+        }
+        return Object.getPrototypeOf(input).mask.call(input);
+      };
+    },
+    /** @type {[string, string]} */ ([ride, side < 0 ? 'KeyJ' : 'KeyK']),
+  );
   await page.keyboard.down(key);
-  await page.waitForFunction((k) => {
-    const { aimFor, targetAt } = /** @type {any} */ (window).__aim;
-    if (!window.__GAME__.scene.isActive(k)) return true;
-    const scene = window.__GAME__.scene.getScene(k);
-    const { bow, rider, world, finished, over } = scene.engine;
-    if (finished || over) return true;
-    if (bow.side === 0) return false;
-    if (bow.draw > 80) return true;
-    const aim = aimFor({ side: bow.side, x: rider.x, y: world.distance, speed: rider.speed, draw: bow.draw });
-    // Where moving targets will be when the arrow lands (SS-11).
-    const landing = { tick: scene.engine.tick + aim.flight, distance: world.distance + rider.speed * aim.flight };
-    return bow.draw >= 6 && targetAt(scene.course.objects, aim.x, aim.y, landing) !== null;
-  }, ride);
+  await page.waitForFunction(
+    (k) => /** @type {any} */ (window).__shot.released || !window.__GAME__.scene.isActive(k),
+    ride,
+  );
   await page.keyboard.up(key);
+  // A ride that ended before the release keeps no hook.
+  await page.evaluate((k) => delete window.__GAME__.scene.getScene(k).keyboard.mask, ride);
   await waitFrames(page, 2);
 }
 

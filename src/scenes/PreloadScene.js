@@ -3,13 +3,16 @@ import { MANIFEST } from '../assets/manifest.js';
 import { AVAILABLE_FILES } from '../assets/available.js';
 import { createPlaceholder } from '../assets/placeholders.js';
 import { forcedPlaceholders } from '../assets/forcedPlaceholders.js';
-import { DEBUG } from '../config/index.js';
+import { AVAILABLE_SOUNDS } from '../audio/available.js';
+import { DEBUG, SOUND } from '../config/index.js';
 import { currentLayout } from '../layout/layout.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { addText } from './text.js';
 
 // Loads every manifest entry whose PNG exists and generates placeholders for the rest. In dev builds
 // `?placeholders=key1,key2` keeps those keys as placeholders even when their PNG exists (SS-17).
+// It also loads every sound in the sound list (SS-19); a missing WAV is skipped, and the player
+// ignores its key.
 export default class PreloadScene extends Phaser.Scene {
   constructor() {
     super('Preload');
@@ -25,6 +28,10 @@ export default class PreloadScene extends Phaser.Scene {
       const { frameWidth, frameHeight } = entry;
       if (entry.type === 'spritesheet') this.load.spritesheet(entry.key, url, { frameWidth, frameHeight });
       else this.load.image(entry.key, url);
+    }
+    for (const [key, sound] of Object.entries(SOUND.sounds)) {
+      const url = AVAILABLE_SOUNDS[sound.file];
+      if (url) this.load.audio(key, url);
     }
   }
 

@@ -7,3 +7,4 @@ export { LAYOUT, SCREENS } from './layout.js';
 export { CONTROLS, RIDE_KEYS } from './controls.js';
 export { VIEW } from './view.js';
 export { REPLAY, SCORES } from './records.js';
+export { SOUND } from './sound.js';

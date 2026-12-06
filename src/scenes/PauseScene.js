@@ -3,6 +3,7 @@ import { FLOW } from '../config/index.js';
 import { followLayout } from '../layout/followLayout.js';
 import { createTournament } from '../core/tournament.js';
 import Button from '../ui/Button.js';
+import { addSoundButton } from '../ui/SoundButton.js';
 import { runSeed } from './runSeed.js';
 import { addSceneLabel } from './sceneLabel.js';
 import { addText, placeText } from './text.js';
@@ -10,7 +11,7 @@ import { addText, placeText } from './text.js';
 // Launched by a ride (Course, or BonusRange in SS-13), which is paused underneath along with its HUD:
 // by Esc, or by focus loss (SS-15). RESUME (or Esc) carries on; RESTART (SS-15) abandons the run for a
 // new tournament at the Day 1 intro, on a new run seed; QUIT abandons it for the title. An abandoned
-// run never reaches the end screen, so it records nothing (SS-14).
+// run never reaches the end screen, so it records nothing (SS-14). SOUND (SS-19) mutes or unmutes.
 export default class PauseScene extends Phaser.Scene {
   constructor() {
     super('Pause');
@@ -31,7 +32,9 @@ export default class PauseScene extends Phaser.Scene {
     this.restartButton = new Button(this, 0, 0, labels.restart, () =>
       this.abandon('CourseIntro', { tournament: createTournament(runSeed()) }),
     );
-    this.quitButton = new Button(this, 0, 0, labels.quit, () => this.abandon('Title'));
+    this.quitButton = new Button(this, 0, 0, labels.quit, () => this.abandon('Title'), { click: 'uiBack' });
+    // SS-19: mutes or unmutes and leaves the menu open.
+    this.soundButton = addSoundButton(this);
     // SS-16: placed for the screen in use, and again on a screen change (a rotation opens Pause).
     followLayout(this, ({ pause, screen }) => {
       this.dimmer.setSize(screen.width, screen.height);
@@ -39,6 +42,7 @@ export default class PauseScene extends Phaser.Scene {
       this.resumeButton.setPosition(pause.resume.x, pause.resume.y);
       this.restartButton.setPosition(pause.restart.x, pause.restart.y);
       this.quitButton.setPosition(pause.quit.x, pause.quit.y);
+      this.soundButton.setPosition(pause.sound.x, pause.sound.y);
     });
     addSceneLabel(this)?.setY(36);
     this.input.keyboard.on('keydown-ESC', () => {

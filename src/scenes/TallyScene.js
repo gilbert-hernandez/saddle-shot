@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sound } from '../audio/player.js';
 import { FLOW } from '../config/index.js';
 import { followLayout } from '../layout/followLayout.js';
 import Button from '../ui/Button.js';
@@ -44,7 +45,10 @@ export default class TallyScene extends Phaser.Scene {
       this.nextButton.setPosition(tally.next.x, tally.next.y);
     });
     addSceneLabel(this);
-    this.input.keyboard.on('keydown-ENTER', () => this.next());
+    this.input.keyboard.on('keydown-ENTER', () => {
+      if (!this.left) sound().play('uiSelect');
+      this.next();
+    });
   }
 
   next() {

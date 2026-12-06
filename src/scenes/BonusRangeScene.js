@@ -1,6 +1,7 @@
 import { FLOW, RULES } from '../config/index.js';
 import { rangeFor } from '../core/course.js';
 import { endRange, startRange } from '../core/tournament.js';
+import { sound } from '../audio/player.js';
 import Button from '../ui/Button.js';
 import { afterRange } from '../util/runFlow.js';
 import RideScene from './RideScene.js';
@@ -66,7 +67,11 @@ export default class BonusRangeScene extends RideScene {
       placeText(this.timeText, bonusRange.time);
       this.startButton.setPosition(bonusRange.next.x, bonusRange.next.y);
     });
-    this.input.keyboard.on('keydown-ENTER', () => this.begin());
+    this.input.keyboard.on('keydown-ENTER', () => {
+      // Enter does nothing once the ride runs, so it doesn't sound then either.
+      if (!this.running && !this.left) sound().play('uiSelect');
+      this.begin();
+    });
   }
 
   /** Take the card down, start the clock and put the HUD up. */

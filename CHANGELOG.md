@@ -4,6 +4,29 @@ All notable changes to Saddle Shot. The format follows [Keep a Changelog](https:
 
 Versioning is [SemVer](https://semver.org/) 0.x. Each Dev ticket bumps the patch, and the last ticket of a milestone bumps the minor (M1 = 0.1.0, M2 = 0.2.0, M3 = 0.3.0). Ticket numbers (SS-n) refer to the Saddle Shot project in Vikunja.
 
+## [0.2.2] - 2026-12-05
+
+Sound effects (SS-19). Every shot, hit, crash and crowd change can now be heard, with 28 original sounds made with the arcade-sfx MCP. Music is left out for now.
+
+### Added
+
+- **Ride sounds,** played from the engine's events, so runs, recorded inputs, scores and replays are the same with sound on, off or muted:
+  - hoofbeats once per stride, quicker at each pace, silent in the air and after a crash;
+  - the bow's creak while drawing, its twang on release, and a dry click with an empty quiver;
+  - a straw thunk by ring band (1–4, 5–7, 8–10), a bell on top for dead center, and a thud for a miss;
+  - jump, landing, mud splash, crash, spur jingle and rein;
+  - the crowd cheering on a multiplier level-up and groaning after a crash or penalty hit, the Royal Volley fanfare and a penalty sting;
+  - arrow pickups, course clear, time up and game over.
+- **Menu sounds:** a tick when the mouse moves onto a button, a confirm on a press or Enter, and a back sound on pausing, QUIT and TITLE.
+- **Mute:** M on any screen, or the new SOUND button on the title screen and the pause menu. The choice is remembered in the browser. The controls hint mentions M.
+- **No sound before the first input:** nothing plays until the first key, click or tap, and nothing that would have played earlier is played late.
+- The sound library (`assets-src/sfx/saddle-shot.sfx.json`) is in the repository, so the sounds can be edited and exported again; README explains how.
+
+### Changed
+
+- `rulesVersion` is unchanged (7): sound doesn't touch the engine.
+- Browser tests: the scripted shooter (`shootAt`) lets go of the draw on the exact engine tick its aim is on the target, so slow frames can no longer make a whole Bonus Range miss.
+
 ## [0.2.1] - 2026-12-05
 
 Juice and a balancing tool (SS-18). Crashes, dead-center hits and a rising crowd now have weight on screen, obstacle hitboxes fit david's art, and the sim gets a bot that plays like a person, with a check of the balance targets. Tuning the days themselves is left for later.

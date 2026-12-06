@@ -55,6 +55,8 @@ export const FLOW = {
   },
   // The pause menu's buttons (SS-15).
   pause: { resume: 'RESUME', restart: 'RESTART', quit: 'QUIT' },
+  // The SOUND toggle's label (SS-19), on the title screen and the pause menu.
+  sound: { on: 'SOUND: ON', off: 'SOUND: OFF' },
   // The HUD's draw meter label (SS-15): `DRAW`, or `DRAW L` / `DRAW R` while drawing.
   draw: 'DRAW',
   // One rules hint per day, shown on its course intro (SS-15). Index 0 is Day 1.
@@ -69,5 +71,5 @@ export const FLOW = {
   ],
   // The HUD's ROYAL VOLLEY notice blinks: shown this long, hidden this long.
   volleyBlinkMs: 250,
-  hint: 'A/D steer · W/S pace · J/K hold to draw · Space jump · Esc pause',
+  hint: 'A/D steer · W/S pace · J/K hold to draw · Space jump · Esc pause · M sound',
 };
