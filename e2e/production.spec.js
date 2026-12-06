@@ -46,10 +46,10 @@ test('production has no hook, no debug keys, and the plain version label', async
 });
 
 // SS-14: the record key does nothing in production. The run seed comes from the clock in production,
-// so the clock is fixed to a time whose seed is 75, where riding with no input loses Day 1 quickly.
+// so the clock is fixed to a time whose seed is 232, where riding with no input loses Day 1 soonest.
 test('production records the score but has no record download key', async ({ page }) => {
-  test.setTimeout(90_000);
-  await page.clock.setFixedTime(400 * 2 ** 32 + 75);
+  test.setTimeout(180_000);
+  await page.clock.setFixedTime(400 * 2 ** 32 + 232);
   await page.addInitScript(() => {
     const w = /** @type {any} */ (window);
     w.__texts = [];
@@ -65,7 +65,7 @@ test('production records the score but has no record download key', async ({ pag
   await page.keyboard.press('Enter');
   await expect.poll(texts).toContain('DAY 1');
   await page.keyboard.press('Enter');
-  await expect.poll(texts, { timeout: 60_000 }).toContain('GAME OVER');
+  await expect.poll(texts, { timeout: 150_000 }).toContain('GAME OVER');
   await expect.poll(texts).toContain('NEW BEST');
   let downloaded = false;
   page.on('download', () => (downloaded = true));

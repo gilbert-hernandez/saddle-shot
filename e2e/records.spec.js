@@ -3,9 +3,9 @@ import { openGame, startCourse, waitForScene, waitFrames } from './support.js';
 
 // SS-14: runs played with real input and no state edits leave a run record that verifies with the same
 // code Node uses, and record their score through Arcade Scores v1. With no input, the rider rides the
-// middle lane at Trot: on this seed it loses all three horseshoes on Day 1 in about 14 seconds, and on
-// FINISH_SEED it reaches the end of Day 1.
-const SEED = 75;
+// middle lane at Trot: on this seed it loses all three horseshoes on Day 1 in about 31 seconds of game time
+// (SS-18: since the hitboxes fit the art, no seed loses sooner), and on FINISH_SEED it reaches the end of Day 1.
+const SEED = 232;
 const FINISH_SEED = 19;
 const KEY = 'arcade.scores.v1.saddle-shot';
 const LAST = 'saddle-shot.lastRecord';
@@ -22,7 +22,7 @@ async function loseIdle(page) {
 }
 
 test('a lost run records its score and leaves a run record that verifies', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   const problems = await openGame(page, `/?seed=${SEED}`);
   expect(await text(page, 'Title', 'bestText')).toBeNull();
   await loseIdle(page);
@@ -32,7 +32,7 @@ test('a lost run records its score and leaves a run record that verifies', async
     const { RULES_VERSION } = await import('/src/config/rules.js');
     return `tournament-r${RULES_VERSION}`;
   });
-  expect(mode).toBe('tournament-r6');
+  expect(mode).toBe('tournament-r7');
   expect(await text(page, 'GameOver', 'scoreText')).toBe(`SCORE ${score}`);
   expect(await text(page, 'GameOver', 'bestText')).toBe('NEW BEST');
 
@@ -65,7 +65,7 @@ test('a lost run records its score and leaves a run record that verifies', async
 });
 
 test('a framed run is posted to the page that frames it', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   await page.goto(`/e2e/frame.html?seed=${SEED}`);
@@ -80,14 +80,14 @@ test('a framed run is posted to the page that frames it', async ({ page }) => {
   const score = await game.evaluate(() => window.__GAME__.scene.getScene('GameOver').score);
   await expect.poll(() => page.evaluate(() => window.__messages.length)).toBe(1);
   const [message] = await page.evaluate(() => window.__messages);
-  expect(message).toMatchObject({ type: 'arcade:score', game: 'saddle-shot', mode: 'tournament-r6', score });
+  expect(message).toMatchObject({ type: 'arcade:score', game: 'saddle-shot', mode: 'tournament-r7', score });
   const pending = await game.evaluate((k) => JSON.parse(localStorage.getItem(k)).pending, KEY);
   expect(pending.map((e) => e.id)).toEqual([message.id]);
   expect(problems).toEqual([]);
 });
 
 test('blocked storage leaves the end screen working with no best line', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', {
       get() {

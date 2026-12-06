@@ -20,7 +20,7 @@ import {
 // mobile-landscape projects): the game's size, where the HUD and the touch controls sit, switching
 // orientation mid-course and on the end screen, and a page that never scrolls or zooms.
 const SEED = 2026;
-const LOSE_SEED = 75; // with no input, Day 1 is lost in about 14 seconds (see records.spec.js)
+const LOSE_SEED = 232; // with no input, Day 1 is lost in about 31 seconds (see records.spec.js)
 const KEY = 'arcade.scores.v1.saddle-shot';
 
 /** The game size the window's shape calls for, as src/layout/layout.js picks it. */
@@ -164,7 +164,7 @@ test('a browser bar changing the portrait height re-places the course without pa
 });
 
 test('turning the phone on the end screen re-places it and records the score once', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   const problems = await openGame(page, `/?seed=${LOSE_SEED}`);
   await startCourseByTouch(page);
   await waitForScene(page, 'GameOver');
